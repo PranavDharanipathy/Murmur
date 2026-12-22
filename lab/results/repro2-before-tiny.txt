@@ -1,0 +1,15 @@
+model=tiny  real detection on hotwords.mp3: ('en', 0.9313058257102966)
+
+== A batched, English speech, language='ja'
+  15 words, longest 7 chars, longest duration 0.56s
+     Then |  you |  go |  into |  your |  comp |  few |  eye |  folder |  again |  in |  the |  comp |  few |  eye.
+
+== A sequential (reference)
+  15 words, longest 7 chars, longest duration 0.60s
+     Then |  you |  go |  into |  your |  comp |  few, |  I |  folder |  again |  in |  the |  comp |  few, |  I
+
+== B batched, English chunk then chunk decoded as Japanese
+  22 words, longest 10 chars, longest duration 1.48s
+     And |  so |  my |  fellow |  Americans |  ask |  not |  what |  your |  country |  can |  do |  for |  you, |  ask |  what |  you |  can |  do |  for |  your |  country.
+  1 words, longest 23 chars, longest duration 1.40s
+    今度のコンフギューアイフォーザーアイフォーザー

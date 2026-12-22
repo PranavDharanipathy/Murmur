@@ -1,0 +1,21 @@
+FAIL test_batched_transcribe E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+FAIL test_batched_word_timestamps_within_audio E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+FAIL test_cliptimestamps_segments E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+FAIL test_cliptimestamps_timings E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+FAIL test_empty_audio E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+FAIL test_hotwords E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+FAIL test_monotonic_timestamps E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+FAIL test_multilingual_transcription E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+FAIL test_prefix_with_timestamps E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+FAIL test_stereo_diarization E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+FAIL test_transcribe E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+FAIL test_vad E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+HANG test_download_model_in_cache 
+PASS test_available_models 
+PASS test_decode_audio_pcm16 
+PASS test_download_model 
+PASS test_split_on_unicode 
+PASS test_supported_languages 
+PASS test_suppressed_tokens_minus_1 
+PASS test_suppressed_tokens_minus_value 
+PASS test_transcribe_signature 

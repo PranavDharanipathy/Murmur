@@ -1,0 +1,15 @@
+model=small  real detection on hotwords.mp3: ('en', 0.9915164709091187)
+
+== A batched, English speech, language='ja'
+  11 words, longest 7 chars, longest duration 0.80s
+     Then |  you |  go |  into |  your |  ConfUi |  folder |  again |  in |  the |  ConfUi
+
+== A sequential (reference)
+  11 words, longest 7 chars, longest duration 0.78s
+     Then |  you |  go |  into |  your |  ConfUi |  folder |  again |  in |  the |  ConfUi
+
+== B batched, English chunk then chunk decoded as Japanese
+  22 words, longest 11 chars, longest duration 1.30s
+     And |  so, |  my |  fellow |  Americans, |  ask |  not |  what |  your |  country |  can |  do |  for |  you. |  Ask |  what |  you |  can |  do |  for |  your |  country.
+  13 words, longest 3 chars, longest duration 0.80s
+    コ | ンフ | ュ | ー | ア | イ | フ | ォ | ル | ダ | に | 行 | きます

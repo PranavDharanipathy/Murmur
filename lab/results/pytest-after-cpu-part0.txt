@@ -1,0 +1,41 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.14, pytest-7.4.4, pluggy-1.7.0 -- <lab>\venv-fw\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: <lab>\faster-whisper
+plugins: anyio-4.16.0, huggingface_hub-2.8.0, platformdirs-4.16.0
+collecting ... collected 8 items
+
+tests/test_tokenizer.py::test_suppressed_tokens_minus_1 PASSED           [ 12%]
+tests/test_transcribe.py::test_supported_languages PASSED                [ 25%]
+tests/test_transcribe.py::test_empty_audio PASSED                        [ 37%]
+tests/test_transcribe.py::test_decode_audio_pcm16 PASSED                 [ 50%]
+tests/test_transcribe.py::test_hotwords PASSED                           [ 62%]
+tests/test_transcribe.py::test_cliptimestamps_segments PASSED            [ 75%]
+tests/test_transcribe.py::test_batched_multilingual_word_splitting PASSED [ 87%]
+tests/test_utils.py::test_download_model_in_cache PASSED                 [100%]
+
+============================== warnings summary ===============================
+tests/test_utils.py::test_download_model_in_cache
+  <lab>\venv-fw\Lib\site-packages\huggingface_hub\file_download.py:153: UserWarning: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in <temp>\pytest-of-<user>\pytest-4\test_download_model_in_cache0\model. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
+  To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
+    warnings.warn(message)
+
+tests/test_utils.py::test_download_model_in_cache
+  <lab>\venv-fw\Lib\site-packages\huggingface_hub\file_download.py:153: UserWarning: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in <temp>\pytest-of-<user>\pytest-4\test_download_model_in_cache0\model\models--Systran--faster-whisper-tiny. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
+  To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
+    warnings.warn(message)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================== slowest durations ==============================
+107.39s call     tests/test_utils.py::test_download_model_in_cache
+3.11s call     tests/test_transcribe.py::test_hotwords
+2.15s call     tests/test_transcribe.py::test_cliptimestamps_segments
+2.11s call     tests/test_tokenizer.py::test_suppressed_tokens_minus_1
+1.95s call     tests/test_transcribe.py::test_batched_multilingual_word_splitting
+1.80s call     tests/test_transcribe.py::test_empty_audio
+0.34s call     tests/test_transcribe.py::test_supported_languages
+0.11s call     tests/test_transcribe.py::test_decode_audio_pcm16
+0.02s setup    tests/test_utils.py::test_download_model_in_cache
+
+(15 durations < 0.005s hidden.  Use -vv to show these durations.)
+================== 8 passed, 2 warnings in 119.38s (0:01:59) ==================

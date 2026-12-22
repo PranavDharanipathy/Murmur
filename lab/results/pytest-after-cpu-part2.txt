@@ -1,0 +1,27 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.14, pytest-7.4.4, pluggy-1.7.0 -- <lab>\venv-fw\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: <lab>\faster-whisper
+plugins: anyio-4.16.0, huggingface_hub-2.8.0, platformdirs-4.16.0
+collecting ... collected 7 items
+
+tests/test_tokenizer.py::test_split_on_unicode PASSED                    [ 14%]
+tests/test_transcribe.py::test_batched_transcribe PASSED                 [ 28%]
+tests/test_transcribe.py::test_vad PASSED                                [ 42%]
+tests/test_transcribe.py::test_multilingual_transcription PASSED         [ 57%]
+tests/test_transcribe.py::test_monotonic_timestamps PASSED               [ 71%]
+tests/test_transcribe.py::test_batched_word_timestamps_within_audio PASSED [ 85%]
+tests/test_utils.py::test_download_model PASSED                          [100%]
+
+============================== slowest durations ==============================
+13.08s call     tests/test_transcribe.py::test_batched_transcribe
+11.23s call     tests/test_transcribe.py::test_monotonic_timestamps
+4.28s call     tests/test_transcribe.py::test_multilingual_transcription
+2.07s call     tests/test_tokenizer.py::test_split_on_unicode
+2.05s call     tests/test_transcribe.py::test_batched_word_timestamps_within_audio
+0.93s call     tests/test_transcribe.py::test_vad
+0.24s call     tests/test_utils.py::test_download_model
+0.01s setup    tests/test_utils.py::test_download_model
+
+(13 durations < 0.005s hidden.  Use -vv to show these durations.)
+============================= 7 passed in 34.19s ==============================

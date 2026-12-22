@@ -1,0 +1,15 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+________________________________ test_hotwords ________________________________
+tests\test_transcribe.py:239: in test_hotwords
+    segments, info = model.transcribe(audio, hotwords="ComfyUI")
+faster_whisper\transcribe.py:977: in transcribe
+    ) = self.detect_language(
+faster_whisper\transcribe.py:1862: in detect_language
+    encoder_output = self.encode(
+faster_whisper\transcribe.py:1435: in encode
+    return self.model.encode(features, to_cpu=to_cpu)
+E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+=========================== short test summary info ===========================
+FAILED tests/test_transcribe.py::test_hotwords - RuntimeError: Library cublas...
+1 failed in 1.81s

@@ -1,0 +1,26 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.14, pytest-7.4.4, pluggy-1.7.0 -- <lab>\venv-fw\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: <lab>\faster-whisper
+plugins: anyio-4.16.0, huggingface_hub-2.8.0, platformdirs-4.16.0
+collecting ... collected 7 items
+
+tests/test_tokenizer.py::test_suppressed_tokens_minus_value PASSED       [ 14%]
+tests/test_transcribe.py::test_transcribe PASSED                         [ 28%]
+tests/test_transcribe.py::test_prefix_with_timestamps PASSED             [ 42%]
+tests/test_transcribe.py::test_stereo_diarization PASSED                 [ 57%]
+tests/test_transcribe.py::test_transcribe_signature PASSED               [ 71%]
+tests/test_transcribe.py::test_cliptimestamps_timings PASSED             [ 85%]
+tests/test_utils.py::test_download_model PASSED                          [100%]
+
+============================== slowest durations ==============================
+2.09s call     tests/test_transcribe.py::test_transcribe
+1.79s call     tests/test_transcribe.py::test_stereo_diarization
+1.38s call     tests/test_transcribe.py::test_cliptimestamps_timings
+1.32s call     tests/test_transcribe.py::test_prefix_with_timestamps
+1.30s call     tests/test_tokenizer.py::test_suppressed_tokens_minus_value
+0.36s call     tests/test_utils.py::test_download_model
+0.01s setup    tests/test_utils.py::test_download_model
+
+(14 durations < 0.005s hidden.  Use -vv to show these durations.)
+============================== 7 passed in 8.57s ==============================

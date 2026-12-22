@@ -1,0 +1,15 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+___________________________ test_batched_transcribe ___________________________
+tests\test_transcribe.py:67: in test_batched_transcribe
+    result, info = batched_model.transcribe(physcisworks_path, batch_size=16)
+faster_whisper\transcribe.py:480: in transcribe
+    ) = self.model.detect_language(
+faster_whisper\transcribe.py:1862: in detect_language
+    encoder_output = self.encode(
+faster_whisper\transcribe.py:1435: in encode
+    return self.model.encode(features, to_cpu=to_cpu)
+E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+=========================== short test summary info ===========================
+FAILED tests/test_transcribe.py::test_batched_transcribe - RuntimeError: Libr...
+1 failed in 2.38s

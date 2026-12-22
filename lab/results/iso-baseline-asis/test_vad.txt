@@ -1,0 +1,15 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+__________________________________ test_vad ___________________________________
+tests\test_transcribe.py:122: in test_vad
+    segments, info = model.transcribe(
+faster_whisper\transcribe.py:977: in transcribe
+    ) = self.detect_language(
+faster_whisper\transcribe.py:1862: in detect_language
+    encoder_output = self.encode(
+faster_whisper\transcribe.py:1435: in encode
+    return self.model.encode(features, to_cpu=to_cpu)
+E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+=========================== short test summary info ===========================
+FAILED tests/test_transcribe.py::test_vad - RuntimeError: Library cublas64_12...
+1 failed in 4.50s

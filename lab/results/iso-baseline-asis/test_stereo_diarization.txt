@@ -1,0 +1,15 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+___________________________ test_stereo_diarization ___________________________
+tests\test_transcribe.py:163: in test_stereo_diarization
+    segments, _ = model.transcribe(left)
+faster_whisper\transcribe.py:977: in transcribe
+    ) = self.detect_language(
+faster_whisper\transcribe.py:1862: in detect_language
+    encoder_output = self.encode(
+faster_whisper\transcribe.py:1435: in encode
+    return self.model.encode(features, to_cpu=to_cpu)
+E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+=========================== short test summary info ===========================
+FAILED tests/test_transcribe.py::test_stereo_diarization - RuntimeError: Libr...
+1 failed in 3.98s

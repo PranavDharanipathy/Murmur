@@ -1,0 +1,15 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+________________________ test_cliptimestamps_segments _________________________
+tests\test_transcribe.py:297: in test_cliptimestamps_segments
+    segments, info = pipeline.transcribe(audio, clip_timestamps=clip_timestamps)
+faster_whisper\transcribe.py:480: in transcribe
+    ) = self.model.detect_language(
+faster_whisper\transcribe.py:1862: in detect_language
+    encoder_output = self.encode(
+faster_whisper\transcribe.py:1435: in encode
+    return self.model.encode(features, to_cpu=to_cpu)
+E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+=========================== short test summary info ===========================
+FAILED tests/test_transcribe.py::test_cliptimestamps_segments - RuntimeError:...
+1 failed in 2.36s

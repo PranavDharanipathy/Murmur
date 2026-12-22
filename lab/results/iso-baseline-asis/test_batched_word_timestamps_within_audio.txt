@@ -1,0 +1,15 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+__________________ test_batched_word_timestamps_within_audio __________________
+tests\test_transcribe.py:340: in test_batched_word_timestamps_within_audio
+    segments, _ = pipeline.transcribe(clip, word_timestamps=True, vad_filter=False)
+faster_whisper\transcribe.py:480: in transcribe
+    ) = self.model.detect_language(
+faster_whisper\transcribe.py:1862: in detect_language
+    encoder_output = self.encode(
+faster_whisper\transcribe.py:1435: in encode
+    return self.model.encode(features, to_cpu=to_cpu)
+E   RuntimeError: Library cublas64_12.dll is not found or cannot be loaded
+=========================== short test summary info ===========================
+FAILED tests/test_transcribe.py::test_batched_word_timestamps_within_audio - ...
+1 failed in 2.23s
