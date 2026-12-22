@@ -1,0 +1,70 @@
+"""Run bench.py configurations one at a time and score them. Use the openai environment.
+
+usage: run_all.py SET.pkl OUT.jsonl REPEATS "MODE ENGINE MODEL DEVICE PRECISION BEAM MARGIN" ...
+Word error uses OpenAI's English normalizer. GPU memory is the peak over the level just
+before the run started, so other programs are subtracted if they stay constant.
+"""
+import json
+import os
+import subprocess
+import sys
+import threading
+
+import jiwer
+
+from whisper.normalizers import EnglishTextNormalizer
+
+here = os.path.dirname(os.path.abspath(__file__))
+venvs = os.path.abspath(os.path.join(here, "..", "..", ".."))
+SMI = ["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"]
+norm = EnglishTextNormalizer()
+data, out, repeats = sys.argv[1:4]
+
+
+def used():
+    return int(subprocess.run(SMI, capture_output=True, text=True).stdout.split()[0])
+
+
+for config in sys.argv[4:]:
+    mode, engine, model, device, precision, beam, margin = config.split()
+    env = "venv-oa" if engine == "openai" else "venv-fw"
+    python = os.path.join(venvs, env, "Scripts", "python.exe")
+    before = used()
+    peak = [before]
+    poll = subprocess.Popen(SMI + ["-lms", "100"], stdout=subprocess.PIPE, text=True)
+
+    def watch(p=poll, top=peak):
+        for line in p.stdout:
+            if line.strip().isdigit():
+                top[0] = max(top[0], int(line))
+
+    thread = threading.Thread(target=watch)
+    thread.start()
+    r = subprocess.run(
+        [python, os.path.join(here, "bench.py"), data, *config.split(), repeats],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    poll.kill()
+    thread.join()
+    line = next((x for x in r.stdout.splitlines() if x.startswith("JSON")), None)
+    if line is None:
+        print(f"{config}: FAILED rc={r.returncode}\n{r.stderr[-1500:]}", flush=True)
+        continue
+    d = json.loads(line[4:])
+    refs = [norm(x) for x in d["refs"]]
+    d["wer"] = round(100 * jiwer.wer(refs, [norm(x) for x in d["hyps"]]), 2)
+    d["words"] = sum(len(x.split()) for x in refs)
+    d["gpu_mb"] = peak[0] - before if device == "cuda" else None
+    d["gpu_before_mb"] = before
+    del d["refs"]
+    with open(out, "a", encoding="utf-8") as f:
+        f.write(json.dumps(d, ensure_ascii=False) + "\n")
+    best = min(d["totals"])
+    print(
+        f"{config:62s} total {best:7.2f}s  x{d['audio_s'] / best:6.1f}  "
+        f"WER {d['wer']:5.2f}%  median {d['ms_median']:7.1f}  p95 {d['ms_p95']:7.1f} ms  "
+        f"retried {d['retried']}  GPU {d['gpu_mb']}  RAM {d['ram_peak_mb']}",
+        flush=True,
+    )
