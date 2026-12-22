@@ -342,3 +342,52 @@ def test_batched_word_timestamps_within_audio(jfk_path):
 
         assert words
         assert words[-1].end <= duration
+
+
+def test_batched_multilingual_word_splitting(data_dir, jfk_path):
+    """Words must be split by the language of their own chunk, not of the first one."""
+
+    class ForceLastChunkToJapanese:
+        # The test data has no Japanese speech, so only the detected language of the last
+        # chunk is replaced. The model then decodes that chunk into Japanese script.
+        def __init__(self, model):
+            self._model = model
+
+        def __getattr__(self, name):
+            return getattr(self._model, name)
+
+        def detect_language(self, encoder_output):
+            results = self._model.detect_language(encoder_output)
+            results[-1] = [("<|ja|>", 1.0)]
+            return results
+
+    model = WhisperModel("tiny")
+    model.model = ForceLastChunkToJapanese(model.model)
+    pipeline = BatchedInferencePipeline(model=model)
+
+    english = decode_audio(jfk_path)
+    audio = np.concatenate(
+        [english, decode_audio(os.path.join(data_dir, "hotwords.mp3"))]
+    )
+    cut, end = len(english) / 16000, len(audio) / 16000
+
+    segments, _ = pipeline.transcribe(
+        audio,
+        language="en",
+        multilingual=True,
+        word_timestamps=True,
+        clip_timestamps=[{"start": 0.0, "end": cut}, {"start": cut, "end": end}],
+    )
+    english_segment, japanese_segment = list(segments)
+
+    # English is still split on spaces.
+    assert [word.word.strip() for word in english_segment.words] == (
+        english_segment.text.split()
+    )
+
+    # Japanese has no spaces, so it is split wherever the tokens are valid unicode.
+    japanese_words = [word.word for word in japanese_segment.words]
+    assert "".join(japanese_words) == japanese_segment.text
+    assert not japanese_segment.text.isascii()
+    assert len(japanese_words) > 5
+    assert max(len(word) for word in japanese_words) <= 5

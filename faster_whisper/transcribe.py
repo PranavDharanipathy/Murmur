@@ -166,6 +166,7 @@ class BatchedInferencePipeline:
                 options.prepend_punctuations,
                 options.append_punctuations,
                 self.last_speech_timestamp,
+                languages=[output["language"] for output in outputs],
             )
 
         return segmented_outputs
@@ -207,16 +208,21 @@ class BatchedInferencePipeline:
 
         encoder_output = self.model.encode(features)
         prompts = [prompt.copy() for _ in range(batch_size)]
+        languages = [tokenizer.language_code] * batch_size
 
         if options.multilingual:
             language_tokens = [
-                tokenizer.tokenizer.token_to_id(segment_langs[0][0])
+                segment_langs[0][0]
                 for segment_langs in self.model.model.detect_language(encoder_output)
             ]
             language_token_index = prompt.index(tokenizer.language)
 
             for i, language_token in enumerate(language_tokens):
-                prompts[i][language_token_index] = language_token
+                prompts[i][language_token_index] = tokenizer.tokenizer.token_to_id(
+                    language_token
+                )
+                # Strip out the markers, e.g. "<|en|>" -> "en"
+                languages[i] = language_token[2:-2]
 
         results = self.model.model.generate(
             encoder_output,
@@ -235,7 +241,7 @@ class BatchedInferencePipeline:
         )
 
         output = []
-        for result in results:
+        for result, language in zip(results, languages):
             # return scores
             seq_len = len(result.sequences_ids[0])
             cum_logprob = result.scores[0] * (seq_len**options.length_penalty)
@@ -245,6 +251,7 @@ class BatchedInferencePipeline:
                     avg_logprob=cum_logprob / (seq_len + 1),
                     no_speech_prob=result.no_speech_prob,
                     tokens=result.sequences_ids[0],
+                    language=language,
                 )
             )
 
@@ -1608,6 +1615,7 @@ class WhisperModel:
         prepend_punctuations: str,
         append_punctuations: str,
         last_speech_timestamp: float,
+        languages: Optional[List[str]] = None,
     ) -> float:
         if len(segments) == 0:
             return
@@ -1623,7 +1631,7 @@ class WhisperModel:
             text_tokens_per_segment.append(segment_tokens)
 
         alignments = self.find_alignment(
-            tokenizer, text_tokens, encoder_output, num_frames
+            tokenizer, text_tokens, encoder_output, num_frames, languages=languages
         )
         median_max_durations = []
         for alignment in alignments:
@@ -1737,9 +1745,15 @@ class WhisperModel:
         encoder_output: ctranslate2.StorageView,
         num_frames: int,
         median_filter_width: int = 7,
+        languages: Optional[List[str]] = None,
     ) -> List[dict]:
         if len(text_tokens) == 0:
             return []
+
+        # The segments of a batch can be in different languages, and the language
+        # decides how the tokens are split into words.
+        if languages is None:
+            languages = [tokenizer.language_code] * len(text_tokens)
 
         results = self.model.align(
             encoder_output,
@@ -1749,7 +1763,7 @@ class WhisperModel:
             median_filter_width=median_filter_width,
         )
         return_list = []
-        for result, text_token in zip(results, text_tokens):
+        for result, text_token, language in zip(results, text_tokens, languages):
             text_token_probs = result.text_token_probs
             alignments = result.alignments
             if len(alignments) == 0:
@@ -1762,7 +1776,7 @@ class WhisperModel:
             time_indices = np.array([pair[1] for pair in alignments])
 
             words, word_tokens = tokenizer.split_to_word_tokens(
-                text_token + [tokenizer.eot]
+                text_token + [tokenizer.eot], language
             )
             if len(word_tokens) <= 1:
                 # return on eot only
