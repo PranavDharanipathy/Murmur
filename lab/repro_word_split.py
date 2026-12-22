@@ -16,9 +16,8 @@ en = decode_audio(os.path.join(data, "jfk.flac"))
 ja = decode_audio(os.path.join(data, "hotwords.mp3"))
 model = WhisperModel(size, device=device, compute_type=ctype)
 pipe = BatchedInferencePipeline(model)
-print(
-    f"model={size} {device}/{ctype}  jfk={len(en)/16000:.2f}s hotwords={len(ja)/16000:.2f}s"
-)
+secs = [round(len(a) / 16000, 2) for a in (en, ja)]
+print(f"model={size} {device}/{ctype}  jfk={secs[0]}s hotwords={secs[1]}s")
 for name, a in (("jfk", en), ("hotwords", ja)):
     lang, p, _ = model.detect_language(a)
     print(f"  detect_language({name}) = {lang} p={p:.3f}")

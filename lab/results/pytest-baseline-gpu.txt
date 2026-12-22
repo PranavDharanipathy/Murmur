@@ -1,0 +1,60 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.14, pytest-7.4.4, pluggy-1.7.0 -- <lab>\venv-fw\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: <temp>\tmp.ln5RQ1oCpa
+plugins: anyio-4.16.0, huggingface_hub-2.8.0, platformdirs-4.16.0
+collecting ... collected 21 items
+
+tests/test_tokenizer.py::test_suppressed_tokens_minus_1 PASSED           [  4%]
+tests/test_tokenizer.py::test_suppressed_tokens_minus_value PASSED       [  9%]
+tests/test_tokenizer.py::test_split_on_unicode PASSED                    [ 14%]
+tests/test_transcribe.py::test_supported_languages PASSED                [ 19%]
+tests/test_transcribe.py::test_transcribe PASSED                         [ 23%]
+tests/test_transcribe.py::test_batched_transcribe PASSED                 [ 28%]
+tests/test_transcribe.py::test_empty_audio PASSED                        [ 33%]
+tests/test_transcribe.py::test_prefix_with_timestamps PASSED             [ 38%]
+tests/test_transcribe.py::test_vad PASSED                                [ 42%]
+tests/test_transcribe.py::test_decode_audio_pcm16 PASSED                 [ 47%]
+tests/test_transcribe.py::test_stereo_diarization PASSED                 [ 52%]
+tests/test_transcribe.py::test_multilingual_transcription PASSED         [ 57%]
+tests/test_transcribe.py::test_hotwords PASSED                           [ 61%]
+tests/test_transcribe.py::test_transcribe_signature PASSED               [ 66%]
+tests/test_transcribe.py::test_monotonic_timestamps FAILED               [ 71%]
+tests/test_transcribe.py::test_cliptimestamps_segments FAILED            [ 76%]
+tests/test_transcribe.py::test_cliptimestamps_timings PASSED             [ 80%]
+tests/test_transcribe.py::test_batched_word_timestamps_within_audio PASSED [ 85%]
+tests/test_utils.py::test_available_models PASSED                        [ 90%]
+tests/test_utils.py::test_download_model PASSED                          [ 95%]
+tests/test_utils.py::test_download_model_in_cache PASSED                 [100%]
+
+================================== FAILURES ===================================
+__________________________ test_monotonic_timestamps __________________________
+tests\test_transcribe.py:274: in test_monotonic_timestamps
+    assert word.end <= segments[i].end
+E   assert np.float64(177.04000000000002) <= 176.79999999999998
+E    +  where np.float64(177.04000000000002) = Word(start=np.float64(176.74), end=np.float64(177.04000000000002), word=' this.', probability=np.float64(0.9970703125)).end
+E    +  and   176.79999999999998 = Segment(id=44, seek=16576, start=np.float64(174.88), end=176.79999999999998, text=" I will close my eyes. I don't want to see this.", tokens=[50808, 286, 486, 1998, 452, 2575, 13, 286, 500, 380, 528, 281, 536, 341, 13, 50916], avg_logprob=-0.24241727349512718, compression_ratio=1.3986486486486487, no_speech_prob=0.007568359375, words=[Word(start=np.float64(174.88), end=np.float64(174.96), word=' I', probability=np.float64(0.72021484375)), Word(start=np.float64(174.96), end=np.float64(175.14), word=' will', probability=np.float64(0.275146484375)), Word(start=np.float64(175.14), end=np.float64(175.42), word=' close', probability=np.float64(0.99658203125)), Word(start=np.float64(175.42), end=np.float64(175.76), word=' my', probability=np.float64(0.99755859375)), Word(start=np.float64(175.76), end=np.float64(176.0), word=' eyes.', probability=np.float64(0.99755859375)), Word(start=np.float64(176.14), end=np.float64(176.14), word=' I', probability=np.float64(0.9951171875)), Word(start=np.float64(176.14), end=np.float64(176.28), word=" don't", probability=np.float64(0.992431640625)), Word(start=np.float64(176.28), end=np.float64(176.5), word=' want', probability=np.float64(0.8720703125)), Word(start=np.float64(176.5), end=np.float64(176.56), word=' to', probability=np.float64(0.99560546875)), Word(start=np.float64(176.56), end=np.float64(176.74), word=' see', probability=np.float64(0.98876953125)), Word(start=np.float64(176.74), end=np.float64(177.04000000000002), word=' this.', probability=np.float64(0.9970703125))], temperature=0.0).end
+________________________ test_cliptimestamps_segments _________________________
+tests\test_transcribe.py:304: in test_cliptimestamps_segments
+    assert segment.text == (
+E   AssertionError: assert ' and so my f... your country' == ' And so my f...your country.'
+E     -  And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+E     ?  ^                                                                  -                                     -
+E     +  and so my fellow Americans ask not what your country can do for you ask what you can do for your country
+E     ?  ^
+============================== warnings summary ===============================
+tests/test_utils.py::test_download_model_in_cache
+  <lab>\venv-fw\Lib\site-packages\huggingface_hub\file_download.py:153: UserWarning: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in <temp>\pytest-of-<user>\pytest-6\test_download_model_in_cache0\model. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
+  To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
+    warnings.warn(message)
+
+tests/test_utils.py::test_download_model_in_cache
+  <lab>\venv-fw\Lib\site-packages\huggingface_hub\file_download.py:153: UserWarning: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in <temp>\pytest-of-<user>\pytest-6\test_download_model_in_cache0\model\models--Systran--faster-whisper-tiny. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
+  To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
+    warnings.warn(message)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_transcribe.py::test_monotonic_timestamps - assert np.float6...
+FAILED tests/test_transcribe.py::test_cliptimestamps_segments - AssertionErro...
+============ 2 failed, 19 passed, 2 warnings in 165.68s (0:02:45) =============
