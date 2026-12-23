@@ -6,3 +6,11 @@ final2: 8.5 min, 4 speakers, 1280 words, 113 phrases
 14 speakers already used, 12 fresh
 final2: 28.7 min, 12 speakers, 4597 words, 396 phrases
 final3: 30.0 min, 9 speakers, 4878 words, 390 phrases
+other: 27.1 min, 33 speakers, 4502 words, 368 phrases
+4469088: from 31.4 of 77 min, 838 words
+4474506: from 19.7 of 66 min, 925 words
+4479944: from 40.8 of 65 min, 854 words
+4481952: from 22.6 of 62 min, 878 words
+4482613: from 42.8 of 67 min, 892 words
+4483937: from 40.0 of 61 min, 742 words
+unscripted: 30.7 min, 6 calls, 5129 words, 331 phrases

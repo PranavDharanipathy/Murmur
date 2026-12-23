@@ -136,6 +136,10 @@ Murmur writes the phrase without the list, and writes it a second time only if a
 
 *Slower than usual (221 and 273 ms in the round 8 run). Against those, Murmur is about 4.0x and 2.1x faster. "Unused speech" is 30 minutes from 9 of round 8's 12 speakers. The word error gap is about 2 words in 4927.
 
+## 10. Round 10, December 23: TheWhisper
+
+[TheWhisper large-v3-turbo](https://huggingface.co/TheStageAI/thewhisper-large-v3-turbo) by TheStage AI (CC BY 4.0) is a retrained turbo. The rule was to stop unless it made at least 10% fewer word errors than stock turbo in plain faster-whisper (greedy, 30 s windows, 14 used speakers, 5283 words). It made 2.29% against 2.27%, at the same speed, so the round stopped at its first step. The new speech sets (`other`, `unscripted`) were not used.
+
 ## Live app
 
 `lab/murmur/live.py` transcribes from the microphone on this PC only and saves nothing. Measured by playing 5 recordings (10.8 min, 137 phrases) through it at normal speed: Murmur's own work after a phrase ends took 67 ms at the median and 269 ms in the slowest 5%, with 2.57% word error. The simulated figures above are lower than this. The 0.3 s pause that ends a phrase comes on top.
@@ -175,7 +179,7 @@ powershell -File lab/murmur/make_names.ps1 lab/murmur/names.json ../speech/names
 # benchmarks and experiment rounds
 bash lab/murmur/baseline_gpu.sh
 . lab/murmur/env.sh
-../venv-oa/Scripts/python lab/murmur/experiments.py run lab/murmur/rounds/round1.json   # then round2 to round9
+../venv-oa/Scripts/python lab/murmur/experiments.py run lab/murmur/rounds/round1.json   # then round2 to round10
 ../venv-oa/Scripts/python lab/murmur/experiments.py final lab/murmur/rounds/round1.json
 bash lab/murmur/finals.sh
 ```

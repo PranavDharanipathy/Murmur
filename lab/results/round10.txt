@@ -1,0 +1,4 @@
+  faster-whisper baseline                      median  215.1  p95  262.0 ms  WER  2.27%  retried 0/0  GPU 1950 MB
+  [gate] TheWhisper in plain faster-whisper, 30 s windows median  213.2  p95  259.2 ms  WER  2.29%  retried 0/0  GPU 1950 MB
+      -> stopped the round: less than 10% fewer word errors than stock turbo
+winner on the tuning set: None

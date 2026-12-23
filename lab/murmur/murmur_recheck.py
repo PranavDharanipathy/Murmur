@@ -10,6 +10,7 @@ is not much less sure of it, so a loose match cannot push a name in.
 """
 import difflib
 import re
+import time
 
 import ctranslate2
 import numpy as np
@@ -60,6 +61,8 @@ class MurmurRecheck(MurmurStitch):
         super().__init__(*args, **kw)
         self.drop = drop
         self.checked = self.changed = 0
+        self.second_s = 0.0  # time spent on second passes so far
+        self.parts = dict(encoder_ms=0.0, decoder_ms=0.0, tokens=0)  # running totals
         tok = self._tokenizer("en")[0]
 
         def is_rare(word):
@@ -84,9 +87,14 @@ class MurmurRecheck(MurmurStitch):
         x = np.full((1, mel.shape[0], frames), mel.min(), np.float32)
         n = min(frames, mel.shape[1])
         x[0, :, :n] = mel[:, :n]
+        began = time.perf_counter()
         features = self.w.model.encode(ctranslate2.StorageView.from_array(x))
+        encoded = time.perf_counter()
         cap = int(16 + 8 * seconds)
         r = self._write(features, prompt, suppress, cap, beam_size)
+        self.parts["encoder_ms"] += 1e3 * (encoded - began)
+        self.parts["decoder_ms"] += 1e3 * (time.perf_counter() - encoded)
+        self.parts["tokens"] += len(r.sequences_ids[0])
         text = tok.decode(r.sequences_ids[0]).strip()
         self.score = r.scores[0]
         bad = len(r.sequences_ids[0]) >= cap or r.scores[0] < self.min_logprob
@@ -95,9 +103,11 @@ class MurmurRecheck(MurmurStitch):
         likely = self.shortlist(text)
         if likely:
             self.checked += 1
+            began = time.perf_counter()
             hint = [tok.sot_prev] + tok.encode(" " + ", ".join(likely))
             again = self._write(features, hint + prompt, suppress, cap, beam_size)
             second = tok.decode(again.sequences_ids[0]).strip()
+            self.second_s += time.perf_counter() - began
             has_name = any(
                 re.search(rf"\b{re.escape(n)}\b", second, re.I) for n in likely
             )

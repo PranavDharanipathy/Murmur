@@ -242,6 +242,7 @@ print(
             load_s=round(load_s, 2),
             ms_median=round(float(np.median(ms)), 1),
             ms_p95=round(float(np.percentile(ms, 95)), 1),
+            ms_max=round(float(np.max(ms)), 1),
             retried=f"{retried[0] // repeats}/{retried[1] // repeats}",
             ram_peak_mb=round(psutil.Process().memory_info().peak_wset / 2**20),
             refs=[i["ref"] for i in items],

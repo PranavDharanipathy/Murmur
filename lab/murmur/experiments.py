@@ -32,7 +32,7 @@ LOG = os.path.join(HERE, "..", "results", "experiments.jsonl")
 SPEECH = os.path.join(HERE, "..", "..", "..", "speech")
 
 BOLD_GAIN = 1.5  # a high-risk idea must aim at least this far beyond the current best
-GOAL = 4.0  # times faster than faster-whisper, per phrase, median and slowest 5%
+GOAL = 6.0  # times faster than faster-whisper, per phrase, median and slowest 5%
 # The goal also needs FEWER word errors than faster-whisper on the same phrases. An idea
 # up to this many points worse is kept as a building block, but never counts as a success.
 MAX_WER_LOSS = 1.0

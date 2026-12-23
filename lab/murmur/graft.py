@@ -19,11 +19,15 @@ from safetensors.torch import load_file, save_file
 base_dir, acft_dir, stock, share, out, ct2 = sys.argv[1:7]
 share = float(share)
 stock = torch.load(stock, map_location="cpu", weights_only=True)["model_state_dict"]
-acft = load_file(os.path.join(acft_dir, "model.safetensors"))
+acft = {  # by openai-whisper's names, because the two models prefix theirs differently
+    openai_name(k): v
+    for k, v in load_file(os.path.join(acft_dir, "model.safetensors")).items()
+}
 mixed, moved = {}, 0
 for key, value in load_file(os.path.join(base_dir, "model.safetensors")).items():
-    if key.startswith("model.encoder."):
-        change = acft[key].float() - stock[openai_name(key)].float()
+    name = openai_name(key)
+    if name.startswith("encoder."):
+        change = acft[name].float() - stock[name].float()
         assert change.shape == value.shape, key
         value = value.float() + share * change
         moved += 1
@@ -37,5 +41,7 @@ with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(out))) as t
     TransformersConverter(tmp, copy_files=["preprocessor_config.json"]).convert(
         out, quantization="float16", force=True
     )
-shutil.copy(os.path.join(ct2, "tokenizer.json"), out)
+own = os.path.join(base_dir, "tokenizer.json")  # the base model's words, if it has them
+shutil.copy(own if os.path.exists(own) else os.path.join(ct2, "tokenizer.json"), out)
+assert moved > 400, moved
 print(f"{os.path.basename(out)}: {moved} encoder tensors changed, share {share}")

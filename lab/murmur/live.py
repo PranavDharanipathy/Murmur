@@ -6,7 +6,7 @@ saved, and nothing is sent anywhere.
 
 usage (from the repo root):
   ../venv-fw/Scripts/python lab/murmur/live.py                      the app
-  ../venv-fw/Scripts/python lab/murmur/live.py --replay SET.pkl N   measure on N recordings
+  ../venv-fw/Scripts/python lab/murmur/live.py --replay SET.pkl N [awake]   measure on N recordings
                                                     played at normal speed, no microphone
 
 Names go in the box on the left, one per line. Add how a name is said after "=", for
@@ -58,6 +58,35 @@ class SpeechDetector:
         return float(np.ravel(out)[-1])
 
 
+class Awake:
+    """Keeps the graphics card from slowing down while someone is talking.
+
+    A tiny run is made when speech starts, and again when 0.4 s of speech has passed since
+    the card last worked. Nothing runs during silence.
+    """
+
+    def __init__(self, poke, every_s=0.4):
+        self.poke, self.every_s, self.last = poke, every_s, None
+
+    def worked(self, now):  # call after any real run
+        self.last = now
+
+    def heard(self, speech, now):  # call for every block
+        if not speech or (self.last is not None and now - self.last < self.every_s):
+            return False
+        self.poke()
+        self.last = now
+        return True
+
+
+def poker(model, mels):
+    """A tiny run: the encoder on one second of silence. Does not wait for the result."""
+    import ctranslate2
+
+    silence = np.full((1, mels, 100), -1.5, np.float32)
+    return lambda: model.encode(ctranslate2.StorageView.from_array(silence))
+
+
 class Phrase:
     """One phrase, transcribed in overlapping windows while it is still being said."""
 
@@ -91,7 +120,7 @@ class Phrase:
 class Live:
     """Takes blocks of sound, calls `show(text, wait_ms, work_ms, seconds)` per phrase."""
 
-    def __init__(self, names, said, show):
+    def __init__(self, names, said, show, awake=False):
         from murmur_recheck import MurmurRecheck
         from sound_names import SoundNames
 
@@ -112,6 +141,9 @@ class Live:
         self.engine.clip(np.zeros(RATE * 2, np.float32))
         self.detect = SpeechDetector()
         self.blocks = queue.Queue()
+        self.pokes = 0
+        model = self.engine.w.model
+        self.awake = Awake(poker(model, model.n_mels)) if awake else None
 
     def run(self, running):
         lead = []  # a little sound from before speech was noticed
@@ -122,6 +154,8 @@ class Live:
             except queue.Empty:
                 continue
             speech = self.detect(block)
+            if self.awake:
+                self.pokes += self.awake.heard(speech > 0.5, time.perf_counter())
             if phrase is None:
                 lead = (lead + [block])[-7:]
                 if speech > 0.5:
@@ -133,11 +167,16 @@ class Live:
             seconds = len(spoken) * BLOCK / RATE
             if not ended and seconds < LONGEST_S:
                 if self.blocks.qsize() < 3:  # never fall behind the speaker
+                    before = phrase.done_s
                     phrase.listen(np.concatenate(spoken))
+                    if self.awake and phrase.done_s != before:
+                        self.awake.worked(time.perf_counter())
                 continue
             keep = len(spoken) - max(0, quiet - 6) if ended else len(spoken)
             text = self.fix(phrase.listen(np.concatenate(spoken[:keep]), last=True))
             now = time.perf_counter()
+            if self.awake:
+                self.awake.worked(now)
             stopped = heard_at - (quiet * BLOCK / RATE if ended else 0)
             if text:
                 wait, work = 1e3 * (now - stopped), 1e3 * (now - heard_at)
@@ -156,7 +195,28 @@ def read_names(text):
     return names, said
 
 
-def replay(path, count):
+def watch_card(stop, log):
+    """Clock, power state and power every 50 ms, with the time of each reading."""
+    import subprocess
+
+    query = "--query-gpu=clocks.sm,pstate,power.draw,utilization.gpu"
+    p = subprocess.Popen(
+        ["nvidia-smi", query, "--format=csv,noheader,nounits", "-lms", "50"],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    for line in p.stdout:
+        try:
+            clock, state, power, busy = (x.strip() for x in line.split(","))
+            log.append((time.perf_counter(), float(clock), state, float(power)))
+        except ValueError:
+            pass
+        if stop.is_set():
+            break
+    p.kill()
+
+
+def replay(path, count, awake=False):
     """Play recordings at normal speed through the live code and report the real delay."""
     sys.path.insert(0, HERE)
     with open(path, "rb") as f:
@@ -165,10 +225,13 @@ def replay(path, count):
 
     def show(text, wait, work, seconds):
         texts.append(text)
-        rows.append((wait, work, seconds))
+        rows.append((wait, work, seconds, time.perf_counter()))
         print(f"{seconds:5.1f} s  work {work:5.0f} ms  {text[:90]}", flush=True)
 
-    live, on, hyps = Live([], {}, show), [True], []
+    live, on, hyps = Live([], {}, show, awake), [True], []
+    card, stop = [], threading.Event()
+    watcher = threading.Thread(target=watch_card, args=(stop, card))
+    watcher.start()
     worker = threading.Thread(target=live.run, args=(lambda: on[0],))
     worker.start()
     for item in items:
@@ -183,9 +246,20 @@ def replay(path, count):
         hyps.append(" ".join(texts))
     on[0] = False
     worker.join()
+    stop.set()
+    watcher.join()
     work = [r[1] for r in rows]
+    at = np.array([c[0] for c in card])
+    detail = []  # the card's clock and state just before each phrase's last run began
+    for wait, ms, seconds, end in rows:
+        i = max(0, int(np.searchsorted(at, end - ms / 1e3)) - 1)
+        detail.append((round(seconds, 2), round(ms, 1), card[i][1], card[i][2]))
     result = dict(
         phrases=len(rows),
+        awake=awake,
+        pokes=live.pokes,
+        power_mean_w=round(float(np.mean([c[3] for c in card])), 1),
+        detail=detail,
         work_median_ms=round(float(np.median(work)), 1),
         work_p95_ms=round(float(np.percentile(work, 95)), 1),
         wait_median_ms=round(float(np.median([r[0] for r in rows])), 1),
@@ -290,6 +364,7 @@ def app():
 
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1] == "--replay":
-        replay(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 3)
+        count = int(sys.argv[3]) if len(sys.argv) > 3 else 3
+        replay(sys.argv[2], count, awake="awake" in sys.argv)
     else:
         app()

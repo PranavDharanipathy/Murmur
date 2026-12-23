@@ -54,9 +54,9 @@ def test_next_round_must_say_what_was_learned():
 
 def test_failures_are_judged_not_hidden():
     base = dict(ms_median=100, ms_p95=200, wer=5.0)
-    good = dict(ms_median=25, ms_p95=45, wer=4.5)
+    good = dict(ms_median=16, ms_p95=32, wer=4.5)
     assert experiments.judge(IDEA, good, base)["verdict"] == "goal met"
-    for short in (dict(wer=5.0), dict(ms_median=30), dict(ms_p95=60)):
+    for short in (dict(wer=5.0), dict(ms_median=25), dict(ms_p95=45)):
         verdict = experiments.judge(IDEA, dict(good, **short), base)["verdict"]
         assert verdict == "promising"
     assert experiments.judge(IDEA, dict(good, wer=6.5), base)["verdict"] == "failed"
@@ -68,8 +68,8 @@ def test_failures_are_judged_not_hidden():
 
 def test_winner_is_not_chosen_by_speed_alone():
     fast = dict(speedup=9.0, speedup_p95=2.0, wer_loss=0.9)
-    close = dict(speedup=4.2, speedup_p95=4.1, wer_loss=0.1)
-    accurate = dict(speedup=4.2, speedup_p95=3.9, wer_loss=-0.2)
+    close = dict(speedup=6.2, speedup_p95=6.1, wer_loss=0.1)
+    accurate = dict(speedup=6.2, speedup_p95=5.9, wer_loss=-0.2)
     assert max(fast, close, accurate, key=experiments.rank) == accurate
     assert experiments.rank(close) > experiments.rank(fast)
 

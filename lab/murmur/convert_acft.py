@@ -23,4 +23,5 @@ if a != b:
     print(
         "differences:", [(i, x, y) for i, (x, y) in enumerate(zip(a, b)) if x != y][:5]
     )
-shutil.copy(os.path.join(stock, "tokenizer.json"), out)
+own = os.path.join(src, "tokenizer.json")  # a retrained model may have changed words
+shutil.copy(own if os.path.exists(own) else os.path.join(stock, "tokenizer.json"), out)
