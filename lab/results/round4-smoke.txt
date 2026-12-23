@@ -1,0 +1,2 @@
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,ahead=1,hold=2 total    5.13s  x  24.1  WER 193.05%  names 19/32 false 37  rare 2/2  median    48.5  p95    71.0 ms  retried 2/40  GPU 1950  RAM 1758
+clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0,ahead=1,hold=3,names=1 total    5.59s  x  22.1  WER 155.96%  names 30/32 false 40  rare 2/2  median    55.3  p95    73.1 ms  retried 0/40  GPU 1854  RAM 1758

@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 
 import jiwer
 
@@ -30,7 +31,15 @@ def used():
 for config in sys.argv[4:]:
     mode, engine, model, device, precision, beam, options = config.split()
     env = "venv-oa" if engine in ("openai", "murmur-torch") else "venv-fw"
+    child = dict(os.environ)
+    if (
+        engine == "parakeet" and device == "cuda"
+    ):  # GPU build, using PyTorch's CUDA files
+        env = "venv-sherpa"
+        cuda = os.path.join(venvs, "venv-oa", "Lib", "site-packages", "torch", "lib")
+        child["PATH"] = cuda + os.pathsep + child["PATH"]
     python = os.path.join(venvs, env, "Scripts", "python.exe")
+    time.sleep(float(os.environ.get("COOLDOWN", "0")))  # let the laptop cool first
     before = used()
     peak = [before]
     poll = subprocess.Popen(SMI + ["-lms", "100"], stdout=subprocess.PIPE, text=True)
@@ -47,6 +56,7 @@ for config in sys.argv[4:]:
         capture_output=True,
         text=True,
         encoding="utf-8",
+        env=child,
     )
     poll.kill()
     thread.join()
@@ -61,6 +71,9 @@ for config in sys.argv[4:]:
     d.update(score(d["set"], refs, [norm(x) for x in d["hyps"]], norm))
     d["gpu_mb"] = peak[0] - before if device == "cuda" else None
     d["gpu_before_mb"] = before
+    if device == "cuda" and d["gpu_mb"] < 200:
+        print(f"{config}: FAILED ran on the processor, not the GPU", flush=True)
+        continue
     del d["refs"]
     with open(out, "a", encoding="utf-8") as f:
         f.write(json.dumps(d, ensure_ascii=False) + "\n")

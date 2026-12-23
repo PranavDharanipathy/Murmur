@@ -1,0 +1,31 @@
+== phrases, final speakers
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0 total   19.38s  x  64.6  WER  2.15%  names 46/66 false 0  rare 203/213  median    50.8  p95   118.2 ms  retried 2/309  GPU 2241  RAM 1827
+clips fw ../models/fw-turbo cuda float16 1 -                   total   69.19s  x  18.1  WER  2.12%  names 48/66 false 0  rare 201/213  median   219.4  p95   267.0 ms  retried 0/0  GPU 2363  RAM 1827
+clips parakeet ../models/parakeet-gpu cuda float32 1 -         total   49.20s  x  25.4  WER  1.86%  names 52/66 false 0  rare 197/213  median   152.3  p95   244.9 ms  retried 0/0  GPU 3644  RAM 1182
+clips parakeet ../models/parakeet-fp32 cuda float32 1 -        total   37.85s  x  33.1  WER  1.92%  names 52/66 false 0  rare 196/213  median   136.3  p95   187.1 ms  retried 0/0  GPU 3715  RAM 1497
+clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0,eager=5,context=0 total   19.97s  x  62.7  WER  2.84%  names 45/66 false 0  rare 199/213  median    41.3  p95    73.8 ms  retried 4/309  GPU 2110  RAM 1827
+clips parakeet ../models/parakeet/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 cpu int8 1 - total  108.26s  x  11.6  WER  1.78%  names 50/66 false 0  rare 198/213  median   342.5  p95   716.5 ms  retried 0/0  GPU None  RAM 1078
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0 total   16.68s  x  75.0  WER  2.15%  names 46/66 false 0  rare 203/213  median    47.8  p95   106.8 ms  retried 2/309  GPU 2635  RAM 1827
+== names, final
+-- names-final
+clips fw ../models/fw-turbo cuda float16 5 -                   total   11.47s  x  14.4  WER  4.83%  names 28/48 false 0  rare 6/6  median   204.5  p95   218.8 ms  retried 0/0  GPU 1545  RAM 1760
+clips fw ../models/fw-turbo cuda float16 5 names=1             total   46.85s  x   3.5  WER  1.93%  names 40/48 false 0  rare 6/6  median   214.5  p95  1766.3 ms  retried 0/0  GPU 1952  RAM 1761
+clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0 total    4.06s  x  40.8  WER  4.83%  names 28/48 false 0  rare 6/6  median    43.6  p95   156.1 ms  retried 0/56  GPU 1821  RAM 1761
+clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0,names=1 total    2.57s  x  64.4  WER  1.93%  names 40/48 false 0  rare 6/6  median    46.8  p95    53.0 ms  retried 0/56  GPU 1453  RAM 1761
+clips parakeet ../models/parakeet-gpu cuda float32 1 -         total    4.68s  x  35.3  WER  5.56%  names 26/48 false 0  rare 6/6  median    73.0  p95   137.2 ms  retried 0/0  GPU 3652  RAM 1116
+-- final
+clips fw ../models/fw-turbo cuda float16 5 -                   total   72.72s  x  17.2  WER  2.09%  names 49/66 false 0  rare 201/213  median   220.5  p95   271.9 ms  retried 0/0  GPU 2396  RAM 1827
+clips fw ../models/fw-turbo cuda float16 5 names=1             total   94.35s  x  13.3  WER  1.63%  names 64/66 false 1  rare 200/213  median   223.1  p95  1176.0 ms  retried 0/0  GPU 2399  RAM 1827
+clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0 total   19.16s  x  65.3  WER  2.29%  names 46/66 false 0  rare 202/213  median    49.5  p95   114.7 ms  retried 1/309  GPU 2271  RAM 1827
+clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0,names=1 total   25.46s  x  49.1  WER  2.66%  names 64/66 false 3  rare 197/213  median    57.7  p95   250.2 ms  retried 1/309  GPU 2336  RAM 1827
+clips parakeet ../models/parakeet-gpu cuda float32 1 -         total   57.30s  x  21.8  WER  1.86%  names 52/66 false 0  rare 197/213  median   150.6  p95   350.8 ms  retried 0/0  GPU 3705  RAM 1183
+== CPU, whole recordings, tuning speakers
+file openai tiny cpu float32 5 -                               total   71.00s  x   9.2  WER  7.04%  names 24/50 false 0  rare 82/98  median 14887.9  p95 16143.8 ms  retried 0/0  GPU None  RAM 979
+file fw tiny cpu float32 5 -                                   total   22.61s  x  28.8  WER  7.04%  names 24/50 false 0  rare 82/98  median  5043.3  p95  5520.0 ms  retried 0/0  GPU None  RAM 425
+file fw tiny cpu int8 5 -                                      total   14.25s  x  45.6  WER  6.98%  names 24/50 false 0  rare 82/98  median  3043.6  p95  3299.5 ms  retried 0/0  GPU None  RAM 326
+file fw-batched tiny cpu int8 5 -                              total   12.32s  x  52.8  WER  6.37%  names 23/50 false 0  rare 79/98  median  2567.4  p95  2888.4 ms  retried 0/0  GPU None  RAM 640
+file openai small cpu float32 5 -                              total  370.02s  x   1.8  WER  3.63%  names 30/50 false 0  rare 88/98  median 75050.6  p95 88926.2 ms  retried 0/0  GPU None  RAM 2018
+file fw small cpu float32 5 -                                  total  115.25s  x   5.6  WER  3.63%  names 30/50 false 0  rare 88/98  median 24308.9  p95 26473.0 ms  retried 0/0  GPU None  RAM 1256
+file fw small cpu int8 5 -                                     total   71.48s  x   9.1  WER  3.13%  names 31/50 false 0  rare 90/98  median 15530.9  p95 17171.1 ms  retried 0/0  GPU None  RAM 756
+file fw-batched small cpu int8 5 -                             total   53.31s  x  12.2  WER  3.46%  names 30/50 false 0  rare 90/98  median 10971.9  p95 12304.5 ms  retried 0/0  GPU None  RAM 1251
+== all finished

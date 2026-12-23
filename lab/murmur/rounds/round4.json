@@ -1,0 +1,59 @@
+{
+ "round": 4,
+ "repeats": 3,
+ "limit_s": 240,
+ "baseline": "clips fw ../models/fw-turbo cuda float16 1 -",
+ "learned": "Cut pieces give a very short delay, but short leftovers have too little context. Only pieces from 4 s with beam 5 stayed within 1 point, and still made more word errors than faster-whisper. So the audio must stay whole. CTranslate2 replays given words one at a time, so a running draft needs PyTorch, which took 39 of 43 given words in one step (248 to 42 ms) but is slower per word (5.6 against 2.1 ms). Round 3's baseline was disturbed, so its slowest-5% ratios are not used.",
+ "ideas": [
+  {
+   "name": "running draft every 1 s, hold 2 words (PyTorch)",
+   "risk": "high",
+   "hypothesis": "The final pass hears the whole phrase but writes only the last few words.",
+   "expected_speedup": 4.5,
+   "chance_of_success": 0.35,
+   "stop_condition": "slower than round 1's winner",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur-torch ../models/acft-turbo-openai.pt cuda float16 1 margin=1,ahead=1,hold=2"
+  },
+  {
+   "name": "running draft every 1 s, hold 3 words (PyTorch)",
+   "risk": "high",
+   "hypothesis": "Holding back more words protects against cut-off endings.",
+   "expected_speedup": 4.0,
+   "chance_of_success": 0.35,
+   "stop_condition": "under 3x",
+   "stop_below_speedup": 3.0,
+   "config": "clips murmur-torch ../models/acft-turbo-openai.pt cuda float16 1 margin=1,ahead=1,hold=3"
+  },
+  {
+   "name": "running draft every 0.5 s, hold 2 words (PyTorch)",
+   "risk": "high",
+   "hypothesis": "More drafts leave fewer words for the end.",
+   "expected_speedup": 5.0,
+   "chance_of_success": 0.3,
+   "stop_condition": "slower than round 1's winner",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur-torch ../models/acft-turbo-openai.pt cuda float16 1 margin=1,ahead=0.5,hold=2"
+  },
+  {
+   "name": "no running draft (PyTorch, control)",
+   "risk": "low",
+   "hypothesis": "Same engine without the draft, to see what the draft itself gives.",
+   "expected_speedup": 2.0,
+   "chance_of_success": 0.5,
+   "stop_condition": "control, kept either way",
+   "stop_below_speedup": 0.0,
+   "config": "clips murmur-torch ../models/acft-turbo-openai.pt cuda float16 1 margin=1,group=0"
+  },
+  {
+   "name": "eager pieces from 5 s, beam 5",
+   "risk": "high",
+   "hypothesis": "Longer pieces keep more context than the 4 s that nearly worked.",
+   "expected_speedup": 5.0,
+   "chance_of_success": 0.3,
+   "stop_condition": "slower than 4x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0,eager=5,context=0"
+  }
+ ]
+}

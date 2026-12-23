@@ -1,0 +1,12 @@
+  faster-whisper baseline                      median  225.7  p95  449.0 ms  WER  2.57%  retried 0/0  GPU 3103 MB
+  [high] eager pieces from 3 s, with context   median   27.4  p95  201.6 ms  WER  4.52%  retried 12/134  GPU 1281 MB
+      -> failed 8.24x (expected 5.0x) too many extra word errors
+  [high] eager pieces from 3 s, no context     median   28.3  p95  233.7 ms  WER  4.02%  retried 14/134  GPU 2271 MB
+      -> failed 7.98x (expected 5.0x) too many extra word errors
+  [high] eager pieces from 2 s, with context   median   22.2  p95  212.2 ms  WER  6.37%  retried 14/134  GPU 2025 MB
+      -> failed 10.17x (expected 5.5x) too many extra word errors
+  [high] eager pieces from 4 s, beam 5         median   34.4  p95   54.0 ms  WER  3.52%  retried 3/134  GPU 2267 MB
+      -> promising 6.56x (expected 4.5x) not more accurate than faster-whisper
+  [high] eager pieces from 3 s, beam 5         median   27.4  p95  196.9 ms  WER  4.36%  retried 9/134  GPU 1865 MB
+      -> failed 8.24x (expected 4.8x) too many extra word errors
+winner on the tuning set: eager pieces from 4 s, beam 5

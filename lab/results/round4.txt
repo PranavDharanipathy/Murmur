@@ -1,0 +1,12 @@
+  faster-whisper baseline                      median  221.5  p95  271.3 ms  WER  2.57%  retried 0/0  GPU 2186 MB
+  [high] running draft every 1 s, hold 2 words (PyTorch) median   41.6  p95   64.0 ms  WER  3.91%  retried 0/134  GPU 5126 MB
+      -> failed 5.32x (expected 4.5x) too many extra word errors
+  [high] running draft every 1 s, hold 3 words (PyTorch) median   50.6  p95  107.2 ms  WER  3.02%  retried 0/134  GPU 5553 MB
+      -> promising 4.38x (expected 4.0x) not yet 4x, not more accurate than faster-whisper
+  [high] running draft every 0.5 s, hold 2 words (PyTorch) median   43.5  p95   61.5 ms  WER  4.80%  retried 0/134  GPU 5241 MB
+      -> failed 5.09x (expected 5.0x) too many extra word errors
+  [low] no running draft (PyTorch, control)    median  100.7  p95  230.5 ms  WER  2.35%  retried 0/134  GPU 5106 MB
+      -> promising 2.2x (expected 2.0x) not yet 4x
+  [high] eager pieces from 5 s, beam 5         median   40.7  p95   74.4 ms  WER  3.35%  retried 2/134  GPU 1975 MB
+      -> promising 5.44x (expected 5.0x) not yet 4x, not more accurate than faster-whisper
+winner on the tuning set: eager pieces from 5 s, beam 5

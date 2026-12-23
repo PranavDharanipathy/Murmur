@@ -2,11 +2,12 @@
 
 usage: mbench.py SET.pkl MODE ENGINE MODEL DEVICE PRECISION BEAM OPTIONS REPEATS
 MODE: file (whole recordings) | clips (one phrase at a time, as in live use)
-ENGINE: openai | fw | fw-batched | murmur | murmur-torch | parakeet (CPU only)
+ENGINE: openai | fw | fw-batched | murmur | murmur-torch | parakeet
 OPTIONS: "-" or a comma list of margin=SECONDS, fill=0 or 1, group=N, names=1,
     piece=SECONDS (split longer phrases and run the pieces together),
     eager=SECONDS (transcribe pieces of at least this length while speech goes on; the
-    delay is then simulated, see murmur_eager.py), context=0 (no text from earlier pieces)
+    delay is then simulated, see murmur_eager.py), context=0 (no text from earlier pieces),
+    ahead=SECONDS (running draft every so often, see murmur_ahead.py), hold=WORDS
 """
 import json
 import os
@@ -54,14 +55,16 @@ def load():
         from murmur_torch import MurmurTorch
 
         torch.set_num_threads(THREADS)
-        mt = MurmurTorch(
-            model,
-            device=device,
-            dtype=torch.float16 if precision == "float16" else torch.float32,
-            margin_s=margin,
-            group=int(opt.get("group", 10)),
-            names=names,
-        )
+        dtype = torch.float16 if precision == "float16" else torch.float32
+        kw = dict(device=device, dtype=dtype, margin_s=margin, names=names)
+        if "ahead" in opt:
+            from murmur_ahead import MurmurAhead
+
+            hold = int(opt.get("hold", 2))
+            mt = MurmurAhead(model, step_s=float(opt["ahead"]), hold=hold, **kw)
+            delay_of.append(mt)
+        else:
+            mt = MurmurTorch(model, group=int(opt.get("group", 10)), **kw)
 
         def squeezed(x):
             text, again = mt.clip(x)
@@ -83,15 +86,23 @@ def load():
             joiner=part("joiner"),
             tokens=os.path.join(model, "tokens.txt"),
             num_threads=THREADS,
+            provider=device,
             model_type="nemo_transducer",
         )
 
         def one(x):
+            if device == "cuda" and mode == "clips":  # whole seconds, see below
+                x = np.pad(x, (0, -len(x) % 16000))
             s = rec.create_stream()
             s.accept_waveform(16000, x)
             rec.decode_stream(s)
             return s.result.text
 
+        if device == "cuda" and mode == "clips":
+            # The GPU library tunes itself again for every new clip length, which costs
+            # about 0.6 s. Lengths are rounded up to whole seconds and tuned here first.
+            for seconds in range(1, 18):
+                one(np.zeros(seconds * 16000, np.float32))
         return one
     kw = dict(device=device, compute_type=precision, cpu_threads=THREADS)
     if engine == "murmur":

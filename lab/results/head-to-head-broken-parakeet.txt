@@ -1,0 +1,8 @@
+clips fw ../models/fw-turbo cuda float16 1 -                   total   68.04s  x  18.4  WER  2.12%  names 48/66 false 0  rare 201/213  median   216.1  p95   262.2 ms  retried 0/0  GPU 1833  RAM 1826
+clips parakeet ../models/parakeet-fp16/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-fp16 cuda float16 1 - total  222.05s  x   5.6  WER 100.00%  names 0/66 false 0  rare 0/213  median   771.8  p95  1274.5 ms  retried 0/0  GPU 2925  RAM 1642
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0 total   22.39s  x  55.9  WER  2.15%  names 46/66 false 0  rare 203/213  median    62.2  p95   154.8 ms  retried 2/309  GPU 2405  RAM 1827
+clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0 total   18.63s  x  67.2  WER  2.29%  names 46/66 false 0  rare 202/213  median    54.7  p95   119.5 ms  retried 1/309  GPU 1952  RAM 1827
+clips fw ../models/fw-turbo cuda float16 5 -                   total   69.95s  x  17.9  WER  2.09%  names 49/66 false 0  rare 201/213  median   224.2  p95   279.0 ms  retried 0/0  GPU 2312  RAM 1827
+file parakeet ../models/parakeet-fp16/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-fp16 cuda float16 1 -: FAILED rc=3221225477
+
+clips fw ../models/fw-turbo cuda float16 1 -                   total   65.88s  x  19.0  WER  2.12%  names 48/66 false 0  rare 201/213  median   210.2  p95   256.0 ms  retried 0/0  GPU 1950  RAM 1826

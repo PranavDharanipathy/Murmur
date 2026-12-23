@@ -93,7 +93,7 @@ class MurmurTorch:
         frames = 2 * FULL if full else min(2 * FULL, short)
         x = self._encode(self._mel(audio, frames))
         rest = self.silence[:, x.shape[1] :]
-        if rest.shape[1] == 0:
+        if rest.shape[1] == 0 or self.group == 0:  # 0: plain window, for ACFT weights
             return x, None
         if self.group <= 1:
             return torch.cat([x, rest], 1), None
@@ -103,7 +103,8 @@ class MurmurTorch:
         bias = torch.tensor(bias, device=self.device, dtype=self.dtype)
         return x, bias[None, None, None]
 
-    def _decode(self, memory, bias, cap):
+    def _decode(self, memory, bias, cap, settled=()):
+        """Write the text. `settled` tokens are taken as given, all in one step."""
         d = self.m.decoder
         heads = self.m.dims.n_text_head
 
@@ -119,7 +120,7 @@ class MurmurTorch:
         ]
         past = [None] * len(d.blocks)
         out, total, pos = [], 0.0, 0
-        ids = torch.tensor([self.prompt], device=self.device)
+        ids = torch.tensor([self.prompt + list(settled)], device=self.device)
         table = d.token_embedding.weight.t()
         while True:
             x = d.token_embedding(ids)
@@ -141,7 +142,7 @@ class MurmurTorch:
                 x = x + b.mlp(b.mlp_ln(x))
             logits = (d.ln(x[:, -1]) @ table.to(x.dtype)).float()[0]
             logits[self.block] = -torch.inf
-            if not out:
+            if not out and not settled:
                 logits[self.first] = -torch.inf
             score, token = logits.log_softmax(-1).max(-1)
             # one trip from the GPU
@@ -153,7 +154,8 @@ class MurmurTorch:
             if len(out) >= cap or pos >= self.m.dims.n_text_ctx:
                 break
             ids = torch.tensor([[token]], device=self.device)
-        text = self.tok.decode(out).strip()
+        self.tokens = list(settled) + out
+        text = self.tok.decode(self.tokens).strip()
         raw = text.encode()
         ratio = len(raw) / len(zlib.compress(raw)) if raw else 0.0
         bad = (
