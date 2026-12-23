@@ -1,0 +1,99 @@
+{
+ "round": 1,
+ "repeats": 3,
+ "limit_s": 240,
+ "baseline": "clips fw ../models/fw-turbo cuda float16 1 -",
+ "about": "First GPU test of short windows with the full-size turbo model. Baseline is greedy faster-whisper, its fastest one-phrase setting.",
+ "ideas": [
+  {
+   "name": "silence-fill, 1 s margin",
+   "risk": "high",
+   "hypothesis": "The decoder needs a full 30 s window, but the empty part can be encoder output saved once from silence.",
+   "expected_speedup": 2.0,
+   "chance_of_success": 0.4,
+   "stop_condition": "under 1.5x: the encoder is not where the time goes",
+   "stop_below_speedup": 1.5,
+   "config": "clips murmur ../models/fw-turbo cuda float16 1 margin=1"
+  },
+  {
+   "name": "silence-fill, 0.5 s margin",
+   "risk": "high",
+   "hypothesis": "Half a second after the phrase is enough context for the last word.",
+   "expected_speedup": 2.2,
+   "chance_of_success": 0.3,
+   "stop_condition": "under 1.5x",
+   "stop_below_speedup": 1.5,
+   "config": "clips murmur ../models/fw-turbo cuda float16 1 margin=0.5"
+  },
+  {
+   "name": "silence-fill, 2.56 s margin",
+   "risk": "medium",
+   "hypothesis": "A longer margin is safer for the last word and costs little on a GPU.",
+   "expected_speedup": 1.8,
+   "chance_of_success": 0.5,
+   "stop_condition": "under 1.5x",
+   "stop_below_speedup": 1.5,
+   "config": "clips murmur ../models/fw-turbo cuda float16 1 margin=2.56"
+  },
+  {
+   "name": "squeezed silence, group 10",
+   "risk": "high",
+   "hypothesis": "Averaging every 10 silent positions, with log(10) added to their attention score, leaves the text unchanged and makes each text step cheaper.",
+   "expected_speedup": 2.5,
+   "chance_of_success": 0.25,
+   "stop_condition": "not faster than group 1",
+   "stop_below_speedup": 1.5,
+   "config": "clips murmur-torch large-v3-turbo cuda float16 1 margin=1,group=10"
+  },
+  {
+   "name": "squeezed silence, group 1 (control)",
+   "risk": "low",
+   "hypothesis": "Same code without the squeeze, to see what the squeeze itself gives.",
+   "expected_speedup": 1.8,
+   "chance_of_success": 0.5,
+   "stop_condition": "control, kept either way",
+   "stop_below_speedup": 0.0,
+   "config": "clips murmur-torch large-v3-turbo cuda float16 1 margin=1,group=1"
+  },
+  {
+   "name": "ACFT weights, plain window, 1 s margin",
+   "risk": "medium",
+   "hypothesis": "Weights fine-tuned for short windows need no fill.",
+   "expected_speedup": 2.2,
+   "chance_of_success": 0.4,
+   "stop_condition": "under 1.5x",
+   "stop_below_speedup": 1.5,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0"
+  },
+  {
+   "name": "ACFT weights, plain window, 2.56 s margin",
+   "risk": "medium",
+   "hypothesis": "The publisher tested with 2.56 s of padding.",
+   "expected_speedup": 2.0,
+   "chance_of_success": 0.5,
+   "stop_condition": "under 1.5x",
+   "stop_below_speedup": 1.5,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=2.56,fill=0"
+  },
+  {
+   "name": "stock weights, plain window, 5 s margin",
+   "risk": "medium",
+   "hypothesis": "A long margin may stop stock weights from running away.",
+   "expected_speedup": 1.6,
+   "chance_of_success": 0.3,
+   "stop_condition": "under 1.5x",
+   "stop_below_speedup": 1.5,
+   "config": "clips murmur ../models/fw-turbo cuda float16 1 margin=5,fill=0"
+  },
+  {
+   "name": "Parakeet on the CPU (comparison)",
+   "risk": "medium",
+   "hypothesis": "Nvidia's model may beat Whisper even without the GPU.",
+   "expected_speedup": 1.0,
+   "chance_of_success": 0.4,
+   "stop_condition": "comparison, kept either way",
+   "stop_below_speedup": 0.0,
+   "config": "clips parakeet ../models/parakeet/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 cpu int8 1 -"
+  }
+ ]
+}

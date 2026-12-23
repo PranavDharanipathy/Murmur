@@ -1,0 +1,2 @@
+tuning: 10.8 min, 5 speakers, 1780 words, 134 phrases, median 3.7 s, max 12.2 s
+final: 20.9 min, 9 speakers, 3482 words, 309 phrases, median 3.3 s, max 13.1 s

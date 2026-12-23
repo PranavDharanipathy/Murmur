@@ -1,7 +1,8 @@
-"""Run bench.py configurations one at a time and score them. Use the openai environment.
+"""Run mbench.py configurations one at a time and score them. Use the openai environment.
 
-usage: run_all.py SET.pkl OUT.jsonl REPEATS "MODE ENGINE MODEL DEVICE PRECISION BEAM MARGIN" ...
-Word error uses OpenAI's English normalizer. GPU memory is the peak over the level just
+usage: run_all.py SET.pkl OUT.jsonl REPEATS "MODE ENGINE MODEL DEVICE PRECISION BEAM OPTIONS"...
+Word error uses OpenAI's English normalizer. Names and other rare words are scored on their
+own (see names.py). GPU memory is the peak over the level just
 before the run started, so other programs are subtracted if they stay constant.
 """
 import json
@@ -12,6 +13,7 @@ import threading
 
 import jiwer
 
+from names import score
 from whisper.normalizers import EnglishTextNormalizer
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -26,8 +28,8 @@ def used():
 
 
 for config in sys.argv[4:]:
-    mode, engine, model, device, precision, beam, margin = config.split()
-    env = "venv-oa" if engine == "openai" else "venv-fw"
+    mode, engine, model, device, precision, beam, options = config.split()
+    env = "venv-oa" if engine in ("openai", "murmur-torch") else "venv-fw"
     python = os.path.join(venvs, env, "Scripts", "python.exe")
     before = used()
     peak = [before]
@@ -41,7 +43,7 @@ for config in sys.argv[4:]:
     thread = threading.Thread(target=watch)
     thread.start()
     r = subprocess.run(
-        [python, os.path.join(here, "bench.py"), data, *config.split(), repeats],
+        [python, os.path.join(here, "mbench.py"), data, *config.split(), repeats],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -56,6 +58,7 @@ for config in sys.argv[4:]:
     refs = [norm(x) for x in d["refs"]]
     d["wer"] = round(100 * jiwer.wer(refs, [norm(x) for x in d["hyps"]]), 2)
     d["words"] = sum(len(x.split()) for x in refs)
+    d.update(score(d["set"], refs, [norm(x) for x in d["hyps"]], norm))
     d["gpu_mb"] = peak[0] - before if device == "cuda" else None
     d["gpu_before_mb"] = before
     del d["refs"]
@@ -64,7 +67,9 @@ for config in sys.argv[4:]:
     best = min(d["totals"])
     print(
         f"{config:62s} total {best:7.2f}s  x{d['audio_s'] / best:6.1f}  "
-        f"WER {d['wer']:5.2f}%  median {d['ms_median']:7.1f}  p95 {d['ms_p95']:7.1f} ms  "
+        f"WER {d['wer']:5.2f}%  names {d['names_right']}/{d['names_total']} "
+        f"false {d['names_false']}  rare {d['rare_right']}/{d['rare_total']}  "
+        f"median {d['ms_median']:7.1f}  p95 {d['ms_p95']:7.1f} ms  "
         f"retried {d['retried']}  GPU {d['gpu_mb']}  RAM {d['ram_peak_mb']}",
         flush=True,
     )

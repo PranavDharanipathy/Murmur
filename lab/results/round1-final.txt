@@ -1,0 +1,3 @@
+  faster-whisper baseline                      median  213.5  p95  253.3 ms  WER  2.12%  retried 0/0  GPU 2686 MB
+  ACFT weights, plain window, 1 s margin       median   44.6  p95  100.3 ms  WER  2.15%  retried 2/309  GPU 1952 MB
+{'verdict': 'promising', 'reason': 'not yet 4x, not more accurate than faster-whisper', 'speedup': 4.79, 'speedup_p95': 2.53, 'wer_loss': 0.03}

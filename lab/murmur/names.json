@@ -1,0 +1,62 @@
+{
+  "about": "Names and unusual words for the synthetic names test. Each has an IPA pronunciation, so the Windows voices say it properly instead of guessing from the spelling. 'opaque' means the usual English pronunciation does not match what the spelling suggests. 'invented' words exist in no dictionary. Tuning and final names never overlap. Pronunciations are common ones; many names have others.",
+  "tuning": [
+    ["Siobhan", "ʃɪvˈɔn", "opaque", "I asked {} to bring the tickets this evening."],
+    ["Nguyen", "wɪn", "opaque", "Doctor {} will see you after lunch."],
+    ["Worcester", "wˈʊstər", "opaque", "The train to {} leaves at nine."],
+    ["Hermione", "hərmˈaɪəni", "opaque", "My sister {} plays the violin."],
+    ["Cholmondeley", "tʃˈʌmli", "opaque", "We stayed near {} for the weekend."],
+    ["Joaquin", "wɑkˈin", "opaque", "Please send the invoice to {} today."],
+    ["Aoife", "ˈifə", "opaque", "I think {} already left the office."],
+    ["Beauchamp", "bˈitʃəm", "opaque", "Mister {} signed the letter yesterday."],
+    ["Priyanka", "prijˈɑŋkə", "plain", "Can you ask {} about the budget?"],
+    ["Okonkwo", "oʊkˈɑŋkwoʊ", "plain", "The speech by {} was very good."],
+    ["Thaddeus", "θˈædiəs", "plain", "Her brother {} moved to Boston."],
+    ["Zelenka", "zəlˈɛŋkə", "plain", "They played music by {} last night."],
+    ["Quillbrix", "kwˈɪlbrɪks", "invented", "We are testing {} on the new laptop."],
+    ["Dorvane", "dɔrvˈeɪn", "invented", "The doctor told me to take {} twice a day."],
+    ["Snorpel", "snˈɔrpəl", "invented", "The children named the robot {} at school."],
+    ["Velmira", "vɛlmˈɪrə", "invented", "The ship called {} arrived this morning."]
+  ],
+  "final": [
+    ["Niamh", "niv", "opaque", "I had coffee with {} on Tuesday."],
+    ["Saoirse", "sˈɜrʃə", "opaque", "The part went to {} in the end."],
+    ["Leicester", "lˈɛstər", "opaque", "My parents live in {} now."],
+    ["Gloucester", "glˈɔstər", "opaque", "The road to {} was closed all day."],
+    ["Featherstonehaugh", "fˈænʃɔ", "opaque", "We met Colonel {} at the station."],
+    ["Xiomara", "zioʊmˈɑrə", "opaque", "I will ask {} to call you back."],
+    ["Sean", "ʃɔn", "opaque", "The keys are with {} next door."],
+    ["Caoimhe", "kwˈivə", "opaque", "The first prize went to {} again."],
+    ["Yosemite", "joʊsˈɛmɪti", "opaque", "We drove to {} in the summer."],
+    ["Schuyler", "skˈaɪlər", "opaque", "The meeting with {} starts at ten."],
+    ["Mainwaring", "mˈænərɪŋ", "opaque", "Captain {} wrote the report."],
+    ["Llewellyn", "luˈɛlɪn", "opaque", "I gave the book to {} last week."],
+    ["Anjali", "ˈɑndʒəli", "plain", "The design was made by {} last year."],
+    ["Adebayo", "ɑdəbˈaɪoʊ", "plain", "Professor {} teaches on Fridays."],
+    ["Bartholomew", "bɑrθˈɑləmju", "plain", "The house belongs to {} and his wife."],
+    ["Takahashi", "tɑkəhˈɑʃi", "plain", "Can you forward this to {} please?"],
+    ["Kowalczyk", "kəvˈɑltʃɪk", "opaque", "The repair was done by {} yesterday."],
+    ["Evangeline", "ɪvˈændʒəlin", "plain", "Her daughter {} starts school soon."],
+    ["Brontavia", "brɑntˈeɪviə", "invented", "We are flying to {} next month."],
+    ["Zemphora", "zɛmfˈɔrə", "invented", "The nurse gave him {} for the pain."],
+    ["Trindlewick", "trˈɪndəlwɪk", "invented", "The company {} opened a new shop."],
+    ["Kasplo", "kˈæsploʊ", "invented", "Please install {} before you begin."],
+    ["Orvexal", "ɔrvˈɛksəl", "invented", "The project is called {} for now."],
+    ["Mibbleton", "mˈɪbəltən", "invented", "The bus stops in {} at noon."]
+  ],
+  "decoys": [
+    "Ptolemy", "Marjoribanks", "Imogen", "Ruaridh", "Tchaikovsky", "Oluwaseun", "Desrosiers",
+    "Fionnuala", "Hyacinth", "Magdalen", "Szymanski", "Iphigenia", "Glorbane", "Pexalith",
+    "Wendover", "Kirkcudbright"
+  ],
+  "no_name_sentences": [
+    "I will bring the tickets this evening.",
+    "The road was closed all day because of the snow.",
+    "Can you ask them about the budget before lunch?",
+    "We drove to the lake in the summer and stayed a week.",
+    "The meeting starts at ten, so please do not be late.",
+    "She gave the book back to the library last week.",
+    "The repair took longer than we expected yesterday.",
+    "My parents live near the station now."
+  ]
+}

@@ -1,0 +1,20 @@
+  faster-whisper baseline                      median  226.4  p95  278.7 ms  WER  2.57%  retried 0/0  GPU 2394 MB
+  [high] silence-fill, 1 s margin              median   91.3  p95  361.7 ms  WER  4.08%  retried 35/134  GPU 2062 MB
+      -> failed 2.48x (expected 2.0x) too many extra word errors
+  [high] silence-fill, 0.5 s margin            median  100.7  p95  242.3 ms  WER  5.42%  retried 48/134  GPU 2753 MB
+      -> failed 2.25x (expected 2.2x) too many extra word errors
+  [medium] silence-fill, 2.56 s margin         median   60.8  p95  154.3 ms  WER  3.13%  retried 4/134  GPU 2249 MB
+      -> promising 3.72x (expected 1.8x) not yet 4x, not more accurate than faster-whisper
+  [high] squeezed silence, group 10            median  106.6  p95  297.2 ms  WER  3.13%  retried 28/134  GPU 5220 MB
+      -> promising 2.12x (expected 2.5x) not yet 4x, not more accurate than faster-whisper
+  [low] squeezed silence, group 1 (control)    median   77.1  p95  173.8 ms  WER 11.56%  retried 6/134  GPU 5272 MB
+      -> failed 2.94x (expected 1.8x) too many extra word errors
+  [medium] ACFT weights, plain window, 1 s margin median   49.4  p95  122.6 ms  WER  2.35%  retried 1/134  GPU 1914 MB
+      -> promising 4.58x (expected 2.2x) not yet 4x
+  [medium] ACFT weights, plain window, 2.56 s margin median   53.7  p95  127.2 ms  WER  2.40%  retried 0/134  GPU 1988 MB
+      -> promising 4.22x (expected 2.0x) not yet 4x
+  [medium] stock weights, plain window, 5 s margin median   68.7  p95  294.7 ms  WER  5.08%  retried 10/134  GPU 2404 MB
+      -> failed 3.3x (expected 1.6x) too many extra word errors
+  [medium] Parakeet on the CPU (comparison)    median  228.9  p95  493.2 ms  WER  2.01%  retried 0/0  GPU None MB
+      -> promising 0.99x (expected 1.0x) not yet 4x
+winner on the tuning set: ACFT weights, plain window, 1 s margin

@@ -1,12 +1,17 @@
-"""Murmur 0.1 prototype: low-latency Whisper for short speech, on CTranslate2.
+"""Murmur 0.2: low-latency Whisper for short speech, on CTranslate2.
 
-Written by another Claude session; only formatting and comments were changed here.
+Method by another Claude session; reviewed, reformatted and adapted here (the tokenizer is
+kept between phrases instead of being rebuilt for each one).
 
-Whisper pads every clip to 30 seconds, so a 2 second sentence pays for 30. Murmur encodes
-only the clip plus a small margin, caps the output length, and runs the clip again with
-the full window when the short result looks wrong. Stock Whisper weights are not reliable
-on short windows; weights fine-tuned for them ("ACFT") are meant to be used.
+Whisper pads every clip to 30 seconds, so a 2 second sentence pays for 30. Murmur runs the
+encoder on the clip plus a small margin, then fills the rest of the 30 seconds with encoder
+output saved once from silence. The decoder still sees a full window, so stock weights
+should keep working. With fill=False the decoder gets the plain short window, which is
+meant for weights fine-tuned for it ("ACFT").
+
+A clip is decoded again with the full window if its result looks wrong.
 """
+import functools
 import zlib
 
 import ctranslate2
@@ -24,21 +29,32 @@ class Murmur:
         model,
         device="cpu",
         compute_type="int8",
-        margin_s=5.0,
+        margin_s=1.0,
         min_logprob=-1.0,
         max_compression=2.0,
+        fill=True,
+        names=(),
         **kw,
     ):
         self.w = WhisperModel(model, device=device, compute_type=compute_type, **kw)
         self.margin_s = margin_s
         self.min_logprob = min_logprob
         self.max_compression = max_compression
+        self.names = ", ".join(names)  # expected names, given to the decoder as context
+        self.silence = None
+        if fill:
+            silent = np.zeros(16000 * 30, np.float32)
+            self.silence = self._encode(self.w.feature_extractor(silent)[:, :FULL])
 
-    def _decode(self, mel, frames, tok, seconds, beam_size):
-        x = np.full((mel.shape[0], frames), mel.min(), np.float32)
-        n = min(frames, mel.shape[1])
-        x[:, :n] = mel[:, :n]
-        cap = int(16 + 8 * seconds)
+    @functools.lru_cache(maxsize=8)
+    def _tokenizer(self, language):
+        multi = self.w.model.is_multilingual
+        tok = Tokenizer(
+            self.w.hf_tokenizer,
+            multi,
+            task="transcribe",
+            language=language if multi else None,
+        )
         suppress = set(tok.non_speech_tokens) | {
             tok.transcribe,
             tok.translate,
@@ -46,13 +62,34 @@ class Murmur:
             tok.sot_prev,
             tok.sot_lm,
         }
-        # CTranslate2 stops at half of max_length for Whisper
+        prompt = list(tok.sot_sequence) + [tok.no_timestamps]
+        if self.names:
+            prompt = [tok.sot_prev] + tok.encode(" " + self.names)[:220] + prompt
+        return tok, sorted(suppress), prompt
+
+    def _encode(self, mel):
+        mel = np.ascontiguousarray(mel[None], np.float32)
+        out = self.w.model.encode(ctranslate2.StorageView.from_array(mel), to_cpu=True)
+        return np.array(out)
+
+    def _decode(self, mel, frames, language, seconds, beam_size):
+        tok, suppress, prompt = self._tokenizer(language)
+        x = np.full((mel.shape[0], frames), mel.min(), np.float32)
+        n = min(frames, mel.shape[1])
+        x[:, :n] = mel[:, :n]
+        cap = int(16 + 8 * seconds)
+        if frames < FULL and self.silence is not None:
+            enc = self._encode(x)
+            x = np.concatenate([enc, self.silence[:, enc.shape[1] :]], axis=1)
+        else:
+            x = x[None]
+        # CTranslate2 stops at the smaller of max_length / 2 and max_length - prompt
         r = self.w.model.generate(
-            ctranslate2.StorageView.from_array(x[None]),
-            [list(tok.sot_sequence) + [tok.no_timestamps]],
+            ctranslate2.StorageView.from_array(np.ascontiguousarray(x)),
+            [prompt],
             beam_size=beam_size,
-            max_length=min(448, 2 * (cap + 4)),
-            suppress_tokens=sorted(suppress),
+            max_length=min(448, max(2 * (cap + 4), len(prompt) + cap + 4)),
+            suppress_tokens=suppress,
             return_scores=True,
         )[0]
         ids = r.sequences_ids[0]
@@ -68,20 +105,13 @@ class Murmur:
 
     def clip(self, audio, language="en", beam_size=1, full=False):
         """Transcribe one 16 kHz mono float32 clip, up to 30 s. Returns (text, retried)."""
-        multi = self.w.model.is_multilingual
-        tok = Tokenizer(
-            self.w.hf_tokenizer,
-            multi,
-            task="transcribe",
-            language=language if multi else None,
-        )
         seconds = len(audio) / 16000
         n = len(audio) // 160
         mel = self.w.feature_extractor(audio)[:, : max(n, 1)]
         short = min(FULL, (n + int(self.margin_s * 100) + 1) // 2 * 2)
         if full or short == FULL:
-            return self._decode(mel, FULL, tok, seconds, beam_size)[0], False
-        text, bad = self._decode(mel, short, tok, seconds, beam_size)
+            return self._decode(mel, FULL, language, seconds, beam_size)[0], False
+        text, bad = self._decode(mel, short, language, seconds, beam_size)
         if bad:
-            return self._decode(mel, FULL, tok, seconds, beam_size)[0], True
+            return self._decode(mel, FULL, language, seconds, beam_size)[0], True
         return text, False

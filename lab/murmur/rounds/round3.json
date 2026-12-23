@@ -1,0 +1,59 @@
+{
+ "round": 3,
+ "repeats": 3,
+ "limit_s": 240,
+ "baseline": "clips fw ../models/fw-turbo cuda float16 1 -",
+ "learned": "Cutting long phrases and running the pieces side by side lifted the slowest 5% from 2.3x to 3.1x, but lost 5 to 6 more words in 1780, and 2.5 s pieces lost far more. int8 and a shorter margin gave no speed. Beam 5 helped accuracy and names a little for about 10% of speed. Repeated runs vary by 10 to 15%, so small gains are not evidence.",
+ "ideas": [
+  {
+   "name": "eager pieces from 3 s, with context",
+   "risk": "high",
+   "hypothesis": "If finished pieces are transcribed while the person is still talking, only the last piece is left at the end. Context keeps the text joined up.",
+   "expected_speedup": 5.0,
+   "chance_of_success": 0.3,
+   "stop_condition": "slower than 4x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,eager=3"
+  },
+  {
+   "name": "eager pieces from 3 s, no context",
+   "risk": "high",
+   "hypothesis": "Context may not be needed, or may even cause repeats.",
+   "expected_speedup": 5.0,
+   "chance_of_success": 0.25,
+   "stop_condition": "slower than 4x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,eager=3,context=0"
+  },
+  {
+   "name": "eager pieces from 2 s, with context",
+   "risk": "high",
+   "hypothesis": "Shorter pieces leave less work at the end; context may repair the damage seen with 2.5 s pieces.",
+   "expected_speedup": 5.5,
+   "chance_of_success": 0.2,
+   "stop_condition": "slower than 4x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,eager=2"
+  },
+  {
+   "name": "eager pieces from 4 s, beam 5",
+   "risk": "high",
+   "hypothesis": "Longer pieces and a wider search aim for accuracy first.",
+   "expected_speedup": 4.5,
+   "chance_of_success": 0.3,
+   "stop_condition": "slower than 4x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0,eager=4"
+  },
+  {
+   "name": "eager pieces from 3 s, beam 5",
+   "risk": "high",
+   "hypothesis": "The best of speed and accuracy, if beam 5 stays cheap on short pieces.",
+   "expected_speedup": 4.8,
+   "chance_of_success": 0.3,
+   "stop_condition": "slower than 4x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0,eager=3"
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+file openai tiny cuda float16 5 0                              total   50.98s  x  24.5  WER  5.87%  median  5793.8  p95  7106.4 ms  retried 0/0  GPU 1138  RAM 2113
+file fw tiny cuda float16 5 0                                  total   10.73s  x 116.6  WER  5.96%  median  1258.9  p95  1581.6 ms  retried 0/0  GPU 286  RAM 971
+file fw tiny cuda int8_float16 5 0                             total   16.90s  x  74.0  WER  6.16%  median  1676.6  p95  2599.1 ms  retried 0/0  GPU 919  RAM 970
+file fw-batched tiny cuda float16 5 0                          total    5.02s  x 249.4  WER  5.93%  median   576.5  p95   628.1 ms  retried 0/0  GPU 478  RAM 951
+file openai small cuda float16 5 0                             total   95.96s  x  13.0  WER  3.12%  median 11317.4  p95 13144.3 ms  retried 0/0  GPU 2377  RAM 2615
+file fw small cuda float16 5 0                                 total   29.04s  x  43.1  WER  3.15%  median  3411.3  p95  4529.1 ms  retried 0/0  GPU 1442  RAM 971
+file fw small cuda int8_float16 5 0                            total   36.21s  x  34.6  WER  3.38%  median  4200.6  p95  4905.0 ms  retried 0/0  GPU 666  RAM 983
+file fw-batched small cuda float16 5 0                         total   10.63s  x 117.7  WER  2.72%  median  1246.2  p95  1336.6 ms  retried 0/0  GPU 1183  RAM 997
+file openai large-v3-turbo cuda float16 5 0                    total   85.30s  x  14.7  WER  1.78%  median 11922.7  p95 21045.7 ms  retried 0/0  GPU 6019  RAM 4001
+file openai large-v3-turbo cuda float16 1 0                    total   33.64s  x  37.2  WER  1.66%  median  3809.7  p95  4555.4 ms  retried 0/0  GPU 5735  RAM 4001
+file fw ../models/fw-turbo cuda float16 5 0                    total   22.23s  x  56.3  WER  1.78%  median  2532.3  p95  3093.4 ms  retried 0/0  GPU 2014  RAM 1826
+file fw ../models/fw-turbo cuda int8_float16 5 0               total   21.25s  x  58.9  WER  1.63%  median  2501.3  p95  4775.5 ms  retried 0/0  GPU 1862  RAM 2078
+file fw ../models/fw-turbo cuda float16 1 0                    total   19.64s  x  63.7  WER  1.83%  median  2426.2  p95  2624.5 ms  retried 0/0  GPU 1950  RAM 1827
+file fw-batched ../models/fw-turbo cuda float16 5 0            total   15.23s  x  82.2  WER  1.49%  median  1849.7  p95  1956.4 ms  retried 0/0  GPU 2622  RAM 1826
+file fw-batched ../models/fw-turbo cuda int8_float16 5 0       total   28.33s  x  44.2  WER  1.52%  median  1727.6  p95  8211.7 ms  retried 0/0  GPU 2564  RAM 2078

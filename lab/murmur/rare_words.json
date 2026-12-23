@@ -1,0 +1,5 @@
+{
+  "about": "Names in the human recordings, labelled by hand from the transcripts before looking at any engine's output. Other rare words are found automatically: words Whisper's tokenizer has to split, minus these names and contractions.",
+  "tuning": "beauregard bennydeck betsy catherine charleston davis delaunay donald harry kaliko kenton kitty leonidas lincoln morton nomes polychrome presty randal ruby ruggedo sumter sydenham sydney talbot waverley",
+  "final": "alexander ambrosch antonia birdikins cosette crofton fuchs grethel hansel jake jean jim karl lombroso lucy madge michaelis modoc ossipon otto peter shasta shimerda shimerdas stevie tony valjean verloc virginia wilson yulka yundt"
+}

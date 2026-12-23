@@ -1,0 +1,16 @@
+  faster-whisper baseline                      median  217.8  p95  272.0 ms  WER  2.57%  retried 0/0  GPU 2687 MB
+  [high] split over 4 s, pieces side by side   median   47.2  p95   86.8 ms  WER  2.90%  retried 1/134  GPU 2108 MB
+      -> promising 4.61x (expected 5.0x) not yet 4x, not more accurate than faster-whisper
+  [high] split over 6 s, pieces side by side   median   48.6  p95   92.6 ms  WER  2.85%  retried 1/134  GPU 1793 MB
+      -> promising 4.48x (expected 4.8x) not yet 4x, not more accurate than faster-whisper
+  [high] split over 2.5 s, pieces side by side median   50.1  p95  106.4 ms  WER  4.47%  retried 6/134  GPU 1952 MB
+      -> failed 4.35x (expected 5.5x) too many extra word errors
+  [medium] 0.5 s margin                        median   56.6  p95  145.5 ms  WER  2.18%  retried 3/134  GPU 2422 MB
+      -> stopped 3.85x (expected 4.8x) slower than 4x
+  [high] no margin                             ERROR IndexError: list index out of range
+      -> failed -x (expected 5.0x) IndexError: list index out of range
+  [medium] int8 with float16                   median   53.5  p95  134.2 ms  WER  2.62%  retried 1/134  GPU 1289 MB
+      -> promising 4.07x (expected 4.8x) not yet 4x, not more accurate than faster-whisper
+  [low] beam 5                                 median   56.1  p95  155.6 ms  WER  2.23%  retried 1/134  GPU 2112 MB
+      -> promising 3.88x (expected 3.0x) not yet 4x
+winner on the tuning set: split over 4 s, pieces side by side

@@ -1,8 +1,12 @@
 """One Murmur-test configuration in one process. Prints a JSON line.
 
-usage: bench.py SET.pkl MODE ENGINE MODEL DEVICE PRECISION BEAM MARGIN REPEATS
+usage: mbench.py SET.pkl MODE ENGINE MODEL DEVICE PRECISION BEAM OPTIONS REPEATS
 MODE: file (whole recordings) | clips (one phrase at a time, as in live use)
-ENGINE: openai | fw | fw-batched | murmur | parakeet (CPU only)
+ENGINE: openai | fw | fw-batched | murmur | murmur-torch | parakeet (CPU only)
+OPTIONS: "-" or a comma list of margin=SECONDS, fill=0 or 1, group=N, names=1,
+    piece=SECONDS (split longer phrases and run the pieces together),
+    eager=SECONDS (transcribe pieces of at least this length while speech goes on; the
+    delay is then simulated, see murmur_eager.py), context=0 (no text from earlier pieces)
 """
 import json
 import os
@@ -14,9 +18,17 @@ import numpy as np
 import psutil
 
 THREADS = 12
-data, mode, engine, model, device, precision, beam, margin, repeats = sys.argv[1:10]
-beam, margin, repeats = int(beam), float(margin), int(repeats)
+data, mode, engine, model, device, precision, beam, options, repeats = sys.argv[1:10]
+beam, repeats = int(beam), int(repeats)
+opt = dict(x.split("=") for x in options.split(",") if "=" in x)
+margin = float(opt.get("margin", 1.0))
+names = []
+if opt.get("names") == "1":
+    from names import expected_names
+
+    names = expected_names(os.path.basename(data)[:-4])
 retried = [0, 0]
+delay_of = []  # an engine that works during speech reports its own delay
 
 
 def load():
@@ -34,7 +46,30 @@ def load():
             fp16=fp16,
             condition_on_previous_text=False,
             without_timestamps=mode == "clips",
+            initial_prompt=", ".join(names) or None,
         )["text"]
+    if engine == "murmur-torch":
+        import torch
+
+        from murmur_torch import MurmurTorch
+
+        torch.set_num_threads(THREADS)
+        mt = MurmurTorch(
+            model,
+            device=device,
+            dtype=torch.float16 if precision == "float16" else torch.float32,
+            margin_s=margin,
+            group=int(opt.get("group", 10)),
+            names=names,
+        )
+
+        def squeezed(x):
+            text, again = mt.clip(x)
+            retried[0] += again
+            retried[1] += 1
+            return text
+
+        return squeezed
     if engine == "parakeet":
         import sherpa_onnx
 
@@ -61,8 +96,21 @@ def load():
     kw = dict(device=device, compute_type=precision, cpu_threads=THREADS)
     if engine == "murmur":
         from murmur import Murmur
+        from murmur_split import MurmurSplit
 
-        mm = Murmur(model, margin_s=margin, **kw)
+        kw.update(margin_s=margin, fill=opt.get("fill", "1") == "1", names=names)
+        if "eager" in opt:
+            from murmur_eager import MurmurEager
+
+            context = opt.get("context", "1") == "1"
+            mm = MurmurEager(
+                model, min_piece_s=float(opt["eager"]), context=context, **kw
+            )
+            delay_of.append(mm)
+        elif "piece" in opt:
+            mm = MurmurSplit(model, max_piece_s=float(opt["piece"]), **kw)
+        else:
+            mm = Murmur(model, **kw)
 
         def run(x):
             text, again = mm.clip(x, beam_size=beam)
@@ -74,7 +122,7 @@ def load():
     from faster_whisper import BatchedInferencePipeline, WhisperModel
 
     m = WhisperModel(model, **kw)
-    opts = dict(language="en", beam_size=beam)
+    opts = dict(language="en", beam_size=beam, hotwords=", ".join(names) or None)
     if engine == "fw-batched":
         m, opts["batch_size"] = BatchedInferencePipeline(m), 8
     else:
@@ -97,15 +145,17 @@ for x in work[0][:3]:  # untimed warm-up
 retried[:] = [0, 0]
 totals, delays = [], []
 for _ in range(repeats):
-    hyps, spent = [], []
+    hyps, spent, compute = [], [], 0.0
     for parts in work:
         texts = []
         for x in parts:
             t = time.perf_counter()
             texts.append(fn(x))
-            spent.append(time.perf_counter() - t)
+            took = time.perf_counter() - t
+            compute += took
+            spent.append(delay_of[0].delay if delay_of else took)
         hyps.append(" ".join(texts))
-    totals.append(sum(spent))
+    totals.append(compute)
     delays.append(spent)
 ms = 1000 * np.median(np.array(delays), axis=0)  # median over repeats, per phrase
 print(
@@ -119,7 +169,7 @@ print(
             device=device,
             precision=precision,
             beam=beam,
-            margin=margin if engine == "murmur" else None,
+            options=options,
             audio_s=sum(len(i["audio"]) for i in items) / 16000,
             totals=[round(x, 3) for x in totals],
             load_s=round(load_s, 2),

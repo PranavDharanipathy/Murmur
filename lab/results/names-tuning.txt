@@ -1,0 +1,14 @@
+== names-tuning
+clips fw ../models/fw-turbo cuda float16 5 -                   total    9.02s  x  13.7  WER  4.97%  names 18/32 false 0  rare 2/2  median   223.1  p95   248.3 ms  retried 0/0  GPU 2190  RAM 1758
+clips fw ../models/fw-turbo cuda float16 5 names=1             total    9.20s  x  13.4  WER  1.32%  names 28/32 false 0  rare 2/2  median   223.8  p95   276.4 ms  retried 0/0  GPU 1949  RAM 1758
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0 total    1.89s  x  65.4  WER  4.64%  names 20/32 false 0  rare 2/2  median    45.8  p95    61.1 ms  retried 0/40  GPU 1977  RAM 1758
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,names=1 total    2.02s  x  61.4  WER  1.66%  names 27/32 false 0  rare 2/2  median    49.4  p95    64.5 ms  retried 0/40  GPU 1912  RAM 1758
+clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0,names=1 total    2.00s  x  61.8  WER  0.66%  names 30/32 false 0  rare 2/2  median    48.2  p95    57.1 ms  retried 0/40  GPU 1761  RAM 1758
+clips parakeet ../models/parakeet/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 cpu int8 1 - total    8.89s  x  13.9  WER  4.64%  names 19/32 false 0  rare 2/2  median   219.9  p95   262.8 ms  retried 0/0  GPU None  RAM 837
+== tuning
+clips fw ../models/fw-turbo cuda float16 5 -                   total   31.98s  x  20.3  WER  2.40%  names 31/50 false 0  rare 94/98  median   229.2  p95   298.2 ms  retried 0/0  GPU 2216  RAM 1790
+clips fw ../models/fw-turbo cuda float16 5 names=1             total   35.13s  x  18.5  WER  1.40%  names 47/50 false 0  rare 95/98  median   229.3  p95   477.2 ms  retried 0/0  GPU 2139  RAM 1790
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0 total    8.63s  x  75.4  WER  2.35%  names 32/50 false 0  rare 94/98  median    54.0  p95   131.4 ms  retried 1/134  GPU 2236  RAM 1790
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,names=1 total    8.45s  x  77.0  WER  1.51%  names 45/50 false 0  rare 95/98  median    50.8  p95   134.2 ms  retried 1/134  GPU 1974  RAM 1790
+clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0,names=1 total    9.02s  x  72.2  WER  1.62%  names 46/50 false 0  rare 94/98  median    54.8  p95   144.8 ms  retried 0/134  GPU 1981  RAM 1790
+clips parakeet ../models/parakeet/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 cpu int8 1 - total   38.55s  x  16.9  WER  2.01%  names 34/50 false 0  rare 92/98  median   242.2  p95   543.7 ms  retried 0/0  GPU None  RAM 1026

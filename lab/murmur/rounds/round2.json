@@ -1,0 +1,79 @@
+{
+ "round": 2,
+ "repeats": 3,
+ "limit_s": 240,
+ "baseline": "clips fw ../models/fw-turbo cuda float16 1 -",
+ "learned": "ACFT weights with a plain short window won: 4.6x on the median with slightly fewer word errors, but only 2.3x on the slowest 5%. Silence fill made many phrases need a second pass on turbo, unlike the small cloud model. Profiling shows text generation, about 2.1 ms per token in sequence, now dominates long phrases.",
+ "ideas": [
+  {
+   "name": "split over 4 s, pieces side by side",
+   "risk": "high",
+   "hypothesis": "Cutting long phrases at quiet moments and decoding the pieces as one batch makes the wait depend on the longest piece, not the phrase.",
+   "expected_speedup": 5.0,
+   "chance_of_success": 0.3,
+   "stop_condition": "slower than the round 1 winner's 4x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,piece=4"
+  },
+  {
+   "name": "split over 6 s, pieces side by side",
+   "risk": "high",
+   "hypothesis": "Fewer cuts lose fewer words and still halve the longest waits.",
+   "expected_speedup": 4.8,
+   "chance_of_success": 0.4,
+   "stop_condition": "slower than 4x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,piece=6"
+  },
+  {
+   "name": "split over 2.5 s, pieces side by side",
+   "risk": "high",
+   "hypothesis": "Whisper may need very little context per piece.",
+   "expected_speedup": 5.5,
+   "chance_of_success": 0.1,
+   "stop_condition": "slower than 4x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,piece=2.5"
+  },
+  {
+   "name": "0.5 s margin",
+   "risk": "medium",
+   "hypothesis": "The fine-tuned weights may need even less silence after the phrase.",
+   "expected_speedup": 4.8,
+   "chance_of_success": 0.4,
+   "stop_condition": "slower than 4x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=0.5,fill=0"
+  },
+  {
+   "name": "no margin",
+   "risk": "high",
+   "hypothesis": "The weights were trained on windows cut to the speech, so no silence may be needed.",
+   "expected_speedup": 5.0,
+   "chance_of_success": 0.2,
+   "stop_condition": "slower than 4x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=0,fill=0"
+  },
+  {
+   "name": "int8 with float16",
+   "risk": "medium",
+   "hypothesis": "Smaller numbers may speed up each text step.",
+   "expected_speedup": 4.8,
+   "chance_of_success": 0.3,
+   "stop_condition": "slower than 4x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda int8_float16 1 margin=1,fill=0"
+  },
+  {
+   "name": "beam 5",
+   "risk": "low",
+   "hypothesis": "A wider search may fix some word errors at a cost in speed.",
+   "expected_speedup": 3.0,
+   "chance_of_success": 0.3,
+   "stop_condition": "control, kept either way",
+   "stop_below_speedup": 0.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0"
+  }
+ ]
+}
