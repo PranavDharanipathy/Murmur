@@ -1,0 +1,60 @@
+{
+ "round": 7,
+ "repeats": 3,
+ "limit_s": 300,
+ "baseline": "clips fw ../models/fw-turbo cuda float16 1 -",
+ "about": "Limits are the 10%, 20% and 50% points of Murmur's confidence on the tuning set. Chosen in advance for the final speakers: the 20% limit, with and without windows.",
+ "learned": "An offline study suggested that Murmur's confidence does not find its errors and that Parakeet's delay breaks the slowest-5% goal. The user asked for the idea to be run in full anyway, so it is built and measured here. For round 6's names results see the log.",
+ "ideas": [
+  {
+   "name": "second opinion for the least confident 10%",
+   "risk": "high",
+   "hypothesis": "A few doubtful phrases hold most of the errors.",
+   "expected_speedup": 4.2,
+   "chance_of_success": 0.05,
+   "stop_condition": "under 3.0x",
+   "stop_below_speedup": 3.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,second=-0.2111"
+  },
+  {
+   "name": "second opinion for the least confident 20%",
+   "risk": "high",
+   "hypothesis": "A wider net catches more errors while the typical phrase stays fast.",
+   "expected_speedup": 4.0,
+   "chance_of_success": 0.1,
+   "stop_condition": "under 3.0x",
+   "stop_below_speedup": 3.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,second=-0.1286"
+  },
+  {
+   "name": "second opinion for the least confident 50%",
+   "risk": "high",
+   "hypothesis": "Accuracy near Parakeet's own, if speed is given up.",
+   "expected_speedup": 1.5,
+   "chance_of_success": 0.1,
+   "stop_condition": "under 1.0x",
+   "stop_below_speedup": 1.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,second=-0.0669"
+  },
+  {
+   "name": "4 s windows, second opinion for 10%",
+   "risk": "high",
+   "hypothesis": "Windows save the time that Parakeet costs.",
+   "expected_speedup": 4.2,
+   "chance_of_success": 0.05,
+   "stop_condition": "under 3.0x",
+   "stop_below_speedup": 3.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,second=-0.2111,windows=1"
+  },
+  {
+   "name": "4 s windows, second opinion for 20%",
+   "risk": "high",
+   "hypothesis": "As above with a wider net.",
+   "expected_speedup": 4.0,
+   "chance_of_success": 0.1,
+   "stop_condition": "under 3.0x",
+   "stop_below_speedup": 3.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,second=-0.1286,windows=1"
+  }
+ ]
+}

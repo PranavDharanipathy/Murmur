@@ -1,0 +1,50 @@
+{
+ "round": 6,
+ "repeats": 3,
+ "limit_s": 240,
+ "baseline": "clips fw ../models/fw-turbo cuda float16 1 names=1",
+ "about": "Every engine gets the same expected-names list, so faster-whisper is not put at a disadvantage.",
+ "learned": "Overlapping windows passed 4x on both the median and the slowest 5% for the first time, with 4 more word errors than faster-whisper on the tuning set. Most remaining errors are name spellings.",
+ "ideas": [
+  {
+   "name": "4 s windows, list matched by sound",
+   "risk": "high",
+   "hypothesis": "Fixing names after transcription costs almost nothing and leaves other words alone.",
+   "expected_speedup": 4.5,
+   "chance_of_success": 0.3,
+   "stop_condition": "under 4.0x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=4,step=2,sound=1"
+  },
+  {
+   "name": "4 s windows, list as context",
+   "risk": "high",
+   "hypothesis": "The list as context helps every window spell names.",
+   "expected_speedup": 4.2,
+   "chance_of_success": 0.3,
+   "stop_condition": "under 4.0x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=4,step=2,names=1"
+  },
+  {
+   "name": "4 s windows, list both ways",
+   "risk": "high",
+   "hypothesis": "Context finds unusual names, sound matching catches the rest.",
+   "expected_speedup": 4.2,
+   "chance_of_success": 0.35,
+   "stop_condition": "under 4.0x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=4,step=2,names=1,sound=1"
+  },
+  {
+   "name": "5 s windows, list both ways",
+   "risk": "high",
+   "hypothesis": "The most accurate window with the most help.",
+   "expected_speedup": 4.0,
+   "chance_of_success": 0.3,
+   "stop_condition": "under 3.5x",
+   "stop_below_speedup": 3.5,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=5,step=2.5,names=1,sound=1"
+  }
+ ]
+}

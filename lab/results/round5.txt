@@ -1,0 +1,10 @@
+  faster-whisper baseline                      median  224.1  p95  277.9 ms  WER  2.57%  retried 0/0  GPU 1955 MB
+  [high] overlapping windows, 6 s every 3 s    median   91.4  p95  171.6 ms  WER  2.51%  retried 1/134  GPU 2147 MB
+      -> stopped 2.45x (expected 4.5x) under 4.0x
+  [high] overlapping windows, 5 s every 2.5 s  median   54.1  p95   76.6 ms  WER  2.57%  retried 1/134  GPU 2420 MB
+      -> promising 4.14x (expected 4.5x) not yet 4x, not more accurate than faster-whisper
+  [high] overlapping windows, 4 s every 2 s    median   48.3  p95   61.8 ms  WER  2.79%  retried 1/134  GPU 1952 MB
+      -> promising 4.64x (expected 4.8x) not more accurate than faster-whisper
+  [high] overlapping windows, 5 s every 2 s, beam 5 median   63.8  p95   91.7 ms  WER  2.40%  retried 1/134  GPU 2421 MB
+      -> stopped 3.51x (expected 4.3x) under 4.0x
+winner on the tuning set: overlapping windows, 4 s every 2 s

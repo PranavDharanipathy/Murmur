@@ -64,3 +64,11 @@ def test_failures_are_judged_not_hidden():
         "stopped"
     )
     assert experiments.judge(IDEA, {"error": "x"}, base)["verdict"] == "failed"
+
+
+def test_winner_is_not_chosen_by_speed_alone():
+    fast = dict(speedup=9.0, speedup_p95=2.0, wer_loss=0.9)
+    close = dict(speedup=4.2, speedup_p95=4.1, wer_loss=0.1)
+    accurate = dict(speedup=4.2, speedup_p95=3.9, wer_loss=-0.2)
+    assert max(fast, close, accurate, key=experiments.rank) == accurate
+    assert experiments.rank(close) > experiments.rank(fast)

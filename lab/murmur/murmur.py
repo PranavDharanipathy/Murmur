@@ -93,6 +93,7 @@ class Murmur:
             return_scores=True,
         )[0]
         ids = r.sequences_ids[0]
+        self.score = r.scores[0]  # average log probability, for callers that need doubt
         text = tok.decode(ids).strip()
         raw = text.encode()
         ratio = len(raw) / len(zlib.compress(raw)) if raw else 0.0

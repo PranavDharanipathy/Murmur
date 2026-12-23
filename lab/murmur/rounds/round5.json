@@ -1,0 +1,49 @@
+{
+ "round": 5,
+ "repeats": 3,
+ "limit_s": 240,
+ "baseline": "clips fw ../models/fw-turbo cuda float16 1 -",
+ "learned": "Running drafts and pieces while talking reach about 4x but lose words at cut-off places. A second opinion from Parakeet was dropped after an offline study: confidence does not find the errors. Most remaining errors are spellings of names that cannot be heard, which only a names list can fix. So: keep every word whole, and keep the final step short.",
+ "ideas": [
+  {
+   "name": "overlapping windows, 6 s every 3 s",
+   "risk": "high",
+   "hypothesis": "Every word is heard whole in at least one window, and the last window costs the same for any phrase length.",
+   "expected_speedup": 4.5,
+   "chance_of_success": 0.35,
+   "stop_condition": "under 4.0x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=6,step=3"
+  },
+  {
+   "name": "overlapping windows, 5 s every 2.5 s",
+   "risk": "high",
+   "hypothesis": "Shorter windows cap the slowest phrases lower.",
+   "expected_speedup": 4.5,
+   "chance_of_success": 0.25,
+   "stop_condition": "under 4.0x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=5,step=2.5"
+  },
+  {
+   "name": "overlapping windows, 4 s every 2 s",
+   "risk": "high",
+   "hypothesis": "The shortest window that may still have enough context.",
+   "expected_speedup": 4.8,
+   "chance_of_success": 0.15,
+   "stop_condition": "under 4.0x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=4,step=2"
+  },
+  {
+   "name": "overlapping windows, 5 s every 2 s, beam 5",
+   "risk": "high",
+   "hypothesis": "More overlap and a wider search for accuracy.",
+   "expected_speedup": 4.3,
+   "chance_of_success": 0.3,
+   "stop_condition": "under 4.0x",
+   "stop_below_speedup": 4.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 5 margin=1,fill=0,window=5,step=2"
+  }
+ ]
+}

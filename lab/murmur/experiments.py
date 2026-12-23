@@ -152,6 +152,16 @@ def judge(idea, result, base):
     return dict(verdict="goal met", reason="", **scores)
 
 
+def rank(verdict):
+    """More parts of the goal met is better, then fewer word errors. Not speed alone."""
+    parts = (
+        (verdict["speedup"] >= GOAL)
+        + (verdict["speedup_p95"] >= GOAL)
+        + (verdict["wer_loss"] < 0)
+    )
+    return parts, -verdict["wer_loss"]
+
+
 def show(label, r):
     if "error" in r:
         print(f"  {label:44s} ERROR {r['error']}", flush=True)
@@ -197,17 +207,17 @@ def run(plan):
             f"(expected {idea['expected_speedup']}x) {verdict['reason']}"
         )
         if verdict["verdict"] in ("promising", "goal met"):
-            kept.append((verdict["speedup"], idea["name"], idea["config"]))
+            kept.append((*rank(verdict), idea["name"], idea["config"]))
     winner = max(kept, default=None)
     append(
         dict(
             event="summary",
             round=plan["round"],
-            winner=winner and dict(name=winner[1], config=winner[2]),
-            speedup=winner and winner[0],
+            winner=winner and dict(name=winner[2], config=winner[3]),
+            goal_parts_met=winner and winner[0],
         )
     )
-    print("winner on the tuning set:", winner and winner[1])
+    print("winner on the tuning set:", winner and winner[2])
 
 
 def final(plan):

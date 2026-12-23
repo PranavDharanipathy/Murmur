@@ -1,0 +1,3 @@
+  faster-whisper baseline                      median  222.6  p95  285.7 ms  WER  2.12%  retried 0/0  GPU 2547 MB
+  overlapping windows, 4 s every 2 s           median   46.6  p95   69.1 ms  WER  2.52%  retried 3/309  GPU 2141 MB
+{'verdict': 'promising', 'reason': 'not more accurate than faster-whisper', 'speedup': 4.78, 'speedup_p95': 4.13, 'wer_loss': 0.4}

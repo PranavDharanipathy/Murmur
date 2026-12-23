@@ -3,11 +3,15 @@
 usage: mbench.py SET.pkl MODE ENGINE MODEL DEVICE PRECISION BEAM OPTIONS REPEATS
 MODE: file (whole recordings) | clips (one phrase at a time, as in live use)
 ENGINE: openai | fw | fw-batched | murmur | murmur-torch | parakeet
-OPTIONS: "-" or a comma list of margin=SECONDS, fill=0 or 1, group=N, names=1,
+OPTIONS: "-" or a comma list of margin=SECONDS, fill=0 or 1, group=N, names=1 (list as context),
+    sound=1 (list matched by sound afterwards),
     piece=SECONDS (split longer phrases and run the pieces together),
     eager=SECONDS (transcribe pieces of at least this length while speech goes on; the
     delay is then simulated, see murmur_eager.py), context=0 (no text from earlier pieces),
-    ahead=SECONDS (running draft every so often, see murmur_ahead.py), hold=WORDS
+    ahead=SECONDS (running draft every so often, see murmur_ahead.py), hold=WORDS,
+    window=SECONDS, step=SECONDS (overlapping windows, see murmur_stitch.py),
+    second=LIMIT, windows=1 (Parakeet redoes doubtful phrases, see murmur_second.py; the
+    'retried' count is then the number of phrases sent to Parakeet)
 """
 import json
 import os
@@ -110,7 +114,24 @@ def load():
         from murmur_split import MurmurSplit
 
         kw.update(margin_s=margin, fill=opt.get("fill", "1") == "1", names=names)
-        if "eager" in opt:
+        if "second" in opt:
+            from murmur_second import MurmurSecond
+
+            mm = MurmurSecond(
+                model,
+                os.path.join(os.path.dirname(model), "parakeet-fp32"),
+                float(opt["second"]),
+                windows=opt.get("windows") == "1",
+                **kw,
+            )
+            delay_of.append(mm)
+        elif "window" in opt:
+            from murmur_stitch import MurmurStitch
+
+            window, step = float(opt["window"]), float(opt.get("step", 3))
+            mm = MurmurStitch(model, window_s=window, step_s=step, **kw)
+            delay_of.append(mm)
+        elif "eager" in opt:
             from murmur_eager import MurmurEager
 
             context = opt.get("context", "1") == "1"
@@ -142,6 +163,12 @@ def load():
     return lambda x: " ".join(s.text for s in m.transcribe(x, **opts)[0])
 
 
+sound_fix = None
+if opt.get("sound") == "1":  # same list, used after transcription instead of as context
+    from names import expected_names
+    from sound_names import SoundNames
+
+    sound_fix = SoundNames(expected_names(os.path.basename(data)[:-4]))
 with open(data, "rb") as f:
     items = pickle.load(f)
 if mode == "file":
@@ -161,13 +188,16 @@ for _ in range(repeats):
         texts = []
         for x in parts:
             t = time.perf_counter()
-            texts.append(fn(x))
+            text = fn(x)
+            texts.append(sound_fix(text) if sound_fix else text)
             took = time.perf_counter() - t
             compute += took
             spent.append(delay_of[0].delay if delay_of else took)
         hyps.append(" ".join(texts))
     totals.append(compute)
     delays.append(spent)
+if delay_of and hasattr(delay_of[0], "close"):
+    delay_of[0].close()
 ms = 1000 * np.median(np.array(delays), axis=0)  # median over repeats, per phrase
 print(
     "JSON"

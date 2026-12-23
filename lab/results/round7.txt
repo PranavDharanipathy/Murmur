@@ -1,0 +1,12 @@
+  faster-whisper baseline                      median  222.5  p95  280.5 ms  WER  2.57%  retried 0/0  GPU 1950 MB
+  [high] second opinion for the least confident 10% median   63.1  p95  163.2 ms  WER  2.23%  retried 14/134  GPU 5275 MB
+      -> promising 3.53x (expected 4.2x) not yet 4x
+  [high] second opinion for the least confident 20% median   72.6  p95  201.3 ms  WER  2.07%  retried 27/134  GPU 5275 MB
+      -> promising 3.06x (expected 4.0x) not yet 4x
+  [high] second opinion for the least confident 50% median  129.4  p95  299.6 ms  WER  1.90%  retried 67/134  GPU 5271 MB
+      -> promising 1.72x (expected 1.5x) not yet 4x
+  [high] 4 s windows, second opinion for 10%   median   50.8  p95  191.8 ms  WER  2.68%  retried 19/134  GPU 5271 MB
+      -> promising 4.38x (expected 4.2x) not yet 4x, not more accurate than faster-whisper
+  [high] 4 s windows, second opinion for 20%   median   56.7  p95  259.1 ms  WER  2.40%  retried 44/134  GPU 5279 MB
+      -> promising 3.92x (expected 4.0x) not yet 4x
+winner on the tuning set: 4 s windows, second opinion for 10%

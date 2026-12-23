@@ -1,0 +1,4 @@
+clips fw ../models/fw-turbo cuda float16 1 -                   total   69.02s  x  18.1  WER  2.12%  names 48/66 false 0  rare 201/213  median   220.5  p95   268.5 ms  retried 0/0  GPU 1950  RAM 1827
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,second=-0.1286 total   27.46s  x  45.6  WER  2.00%  names 51/66 false 0  rare 198/213  median    65.9  p95   230.9 ms  retried 69/309  GPU 5277  RAM 1828
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,second=-0.1286,windows=1 total   39.11s  x  32.0  WER  2.21%  names 51/66 false 0  rare 194/213  median    56.2  p95   252.6 ms  retried 87/309  GPU 5271  RAM 1827
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=4,step=2 total   26.58s  x  47.1  WER  2.52%  names 45/66 false 0  rare 198/213  median    49.5  p95    68.0 ms  retried 3/309  GPU 1952  RAM 1828

@@ -1,4 +1,4 @@
-# Results, December 22, 2026
+# Results, December 22 and 23, 2026
 
 Hardware: AMD Ryzen AI 9 HX 370 (12 cores), 31 GB RAM, NVIDIA RTX 5070 Laptop (8 GB, 55 W limit), driver 617.42, Windows 11, plugged in, Performance power mode.
 Software: Python 3.12.14, faster-whisper at 6195942, CTranslate2 4.9.4, openai-whisper 20250625, PyTorch 2.11.0+cu128, sherpa-onnx 2.0.4+cuda12.cudnn9. 12 CPU threads for every engine.
@@ -58,7 +58,7 @@ int8_float16 was not faster than float16 one by one, except turbo at beam 5 (21.
 | Parakeet v2 int8, CPU | 343 ms | 717 ms | 1.78% | 50/66 | - |
 
 Runs vary: Murmur's median was 45 to 62 ms across the evening. Differences of a few tenths of a point in word error are a handful of words and may be chance.
-Goal (4x on median and slowest 5%, fewer word errors): not met.
+Goal (4x on median and slowest 5%, fewer word errors): not met. Section 7 has later versions.
 
 ## 5. Names, final set, exact spelling
 
@@ -75,6 +75,30 @@ In human speech the list lowered faster-whisper's word error (2.09 to 1.63%) but
 ## 6. Experiments
 
 `lab/results/experiments.jsonl` holds every plan, result, failure and aborted round. `python lab/murmur/experiments.py log` prints them.
+
+## 7. Rounds 5 to 7, December 23
+
+New versions: overlapping windows (`murmur_stitch.py`), names matched by sound after transcription (`sound_names.py`), and Parakeet as a second opinion for doubtful phrases (`murmur_second.py`). Delays with windows are simulated from recordings. All on the GPU, greedy, 309 phrases from the final speakers.
+
+| No names list | Median | Slowest 5% | Word error |
+|---|---|---|---|
+| faster-whisper, two sessions | 221-223 ms | 269-286 ms | 2.12% |
+| Murmur, 4 s windows, two sessions | 47-50 ms (4.5-4.8x) | 68-69 ms (3.9-4.1x) | 2.52% |
+| Murmur, Parakeet for doubtful phrases | 66 ms (3.3x) | 231 ms (1.2x) | 2.00% |
+| Same with 4 s windows | 56 ms (3.9x) | 253 ms (1.1x) | 2.21% |
+
+| Same names list for all | Median | Slowest 5% | Word error | Names |
+|---|---|---|---|---|
+| faster-whisper | 226-229 ms | 275-285 ms | 1.80% | 63/66 |
+| Murmur, 4 s windows, list as context and by sound | 57 ms (4.0x) | 93 ms (3.0x) | 2.29% | 63/66 |
+| Murmur, 5 s windows, list both ways | 60 ms (3.8x) | 99 ms (2.8x) | 2.15% | 63/66 |
+
+| Hard names, synthetic voices, same list | Median | Slowest 5% | Word error | Names |
+|---|---|---|---|---|
+| faster-whisper | 223-231 ms | 238-244 ms | 1.93% | 40/48 |
+| Murmur, 4 s windows, list both ways | 57 ms (4.1x) | 66 ms (3.7x) | 0.97% | 44/48 |
+
+On the tuning speakers, 5 s windows with the list beat faster-whisper (1.40 against 1.62%). That did not hold on the final speakers. The final speakers have now been used for several rounds, so the next round needs new ones.
 
 ## Commands
 
@@ -111,7 +135,7 @@ powershell -File lab/murmur/make_names.ps1 lab/murmur/names.json ../speech/names
 # benchmarks and experiment rounds
 bash lab/murmur/baseline_gpu.sh
 . lab/murmur/env.sh
-../venv-oa/Scripts/python lab/murmur/experiments.py run lab/murmur/rounds/round1.json   # then round2 to round4
+../venv-oa/Scripts/python lab/murmur/experiments.py run lab/murmur/rounds/round1.json   # then round2 to round7
 ../venv-oa/Scripts/python lab/murmur/experiments.py final lab/murmur/rounds/round1.json
 bash lab/murmur/finals.sh
 ```
