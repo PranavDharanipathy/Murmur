@@ -5,6 +5,7 @@ MODE: file (whole recordings) | clips (one phrase at a time, as in live use)
 ENGINE: openai | fw | fw-batched | murmur | murmur-torch | parakeet
 OPTIONS: "-" or a comma list of margin=SECONDS, fill=0 or 1, group=N, names=1 (list as context),
     sound=1 (list matched by sound afterwards),
+    said=1 (with sound=1: use the user's pronunciations too),
     piece=SECONDS (split longer phrases and run the pieces together),
     eager=SECONDS (transcribe pieces of at least this length while speech goes on; the
     delay is then simulated, see murmur_eager.py), context=0 (no text from earlier pieces),
@@ -165,10 +166,12 @@ def load():
 
 sound_fix = None
 if opt.get("sound") == "1":  # same list, used after transcription instead of as context
-    from names import expected_names
+    from names import expected_names, pronunciations
     from sound_names import SoundNames
 
-    sound_fix = SoundNames(expected_names(os.path.basename(data)[:-4]))
+    dataset = os.path.basename(data)[:-4]
+    said = pronunciations(dataset) if opt.get("said") == "1" else None
+    sound_fix = SoundNames(expected_names(dataset), said=said)
 with open(data, "rb") as f:
     items = pickle.load(f)
 if mode == "file":

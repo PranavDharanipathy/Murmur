@@ -1,0 +1,3 @@
+  faster-whisper baseline                      median  221.3  p95  272.5 ms  WER  1.94%  retried 0/0  GPU 1950 MB
+  6 s windows every 2 s, list by sound and pronunciation median   51.0  p95   87.0 ms  WER  2.35%  retried 4/396  GPU 1952 MB
+{'verdict': 'promising', 'reason': 'not yet 4x, not more accurate than faster-whisper', 'speedup': 4.34, 'speedup_p95': 3.13, 'wer_loss': 0.41}

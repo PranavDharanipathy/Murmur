@@ -1,6 +1,6 @@
 """Save each phrase's text, time and confidence for one engine, for offline studies.
 
-usage: collect.py SET.pkl OUT.json murmur|parakeet MODEL BEAM
+usage: collect.py SET.pkl OUT.json murmur|parakeet MODEL BEAM [MARGIN FILL]
 """
 import json
 import pickle
@@ -15,7 +15,15 @@ with open(data, "rb") as f:
 if engine == "murmur":
     from murmur import Murmur
 
-    mm = Murmur(model, "cuda", "float16", margin_s=1.0, fill=False, cpu_threads=12)
+    margin, fill = (sys.argv[6:8] + ["1", "0"])[:2] if len(sys.argv) > 7 else (1, "0")
+    mm = Murmur(
+        model,
+        "cuda",
+        "float16",
+        margin_s=float(margin),
+        fill=fill == "1",
+        cpu_threads=12,
+    )
 
     def run(x):
         text, again = mm.clip(x, beam_size=int(beam))

@@ -29,3 +29,29 @@ def test_leaves_other_words_alone(text):
 def test_skips_names_that_sound_the_same():
     both = SoundNames(["Catherine", "Katharine"])
     assert both("Cathryn left") == "Cathryn left"
+
+
+SAID = {
+    "Cholmondeley": "chumley",
+    "Featherstonehaugh": ["fan shaw", "fanshaw"],
+    "Caoimhe": ["kweeva", "keeva"],
+}
+say = SoundNames(["Cholmondeley", "Featherstonehaugh", "Caoimhe"], said=SAID)
+
+
+@pytest.mark.parametrize(
+    "heard, right",
+    [
+        ("We stayed near Chumlee.", "We stayed near Cholmondeley."),
+        ("Colonel Fanshaw left.", "Colonel Featherstonehaugh left."),
+        ("Met Fan Shaw there.", "Met Featherstonehaugh there."),
+        ("went to Kweva again", "went to Caoimhe again"),
+    ],
+)
+def test_uses_pronunciations(heard, right):
+    assert say(heard) == right
+
+
+@pytest.mark.parametrize("text", ["The Family left.", "Kevin and Eva", "a fan show"])
+def test_pronunciations_leave_other_words_alone(text):
+    assert say(text) == text

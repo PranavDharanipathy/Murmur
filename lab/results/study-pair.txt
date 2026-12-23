@@ -1,0 +1,12 @@
+443 phrases, 5283 words
+acft                               errors 117 = 2.21%  median  48.0  slowest 5% 116.6 ms redone 3
+blend0.25                          errors 454 = 8.59%  median  74.2  slowest 5% 302.3 ms redone 138
+blend0.5                           errors 289 = 5.47%  median  55.3  slowest 5% 270.9 ms redone 59
+blend0.75                          errors 144 = 2.73%  median  54.4  slowest 5% 245.6 ms redone 23
+stock-fill                         errors 166 = 3.14%  median  63.0  slowest 5% 203.9 ms redone 12
+stock-30s                          errors 116 = 2.20%  median 210.5  slowest 5% 261.4 ms redone 0
+acft or blend0.25, surer one       errors 238 = 4.51%  median 147.8  slowest 5% 343.4 ms differ 84
+acft or blend0.5, surer one        errors 173 = 3.27%  median 110.8  slowest 5% 303.3 ms differ 60
+acft or blend0.75, surer one       errors 119 = 2.25%  median 106.0  slowest 5% 277.1 ms differ 21
+acft or stock-fill, surer one      errors 118 = 2.23%  median 113.6  slowest 5% 299.3 ms differ 64
+acft or stock-30s, surer one       errors 117 = 2.21%  median 259.6  slowest 5% 372.8 ms differ 33

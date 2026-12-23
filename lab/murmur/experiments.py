@@ -177,7 +177,7 @@ def run(plan):
     check(plan, read_log())
     digest = plan_hash(plan)
     append(dict(event="plan", round=plan["round"], plan_hash=digest, plan=plan))
-    data = os.path.join(SPEECH, "tuning.pkl")
+    data = os.path.join(SPEECH, plan.get("tuning_set", "tuning") + ".pkl")
     limit = plan.get("limit_s", 180)
     base = measure(plan["baseline"], data, plan.get("repeats", 3), limit)
     show("faster-whisper baseline", base)
@@ -229,7 +229,7 @@ def final(plan):
     ]
     if winner is None:
         raise SystemExit("this round has no winner")
-    data = os.path.join(SPEECH, "final.pkl")
+    data = os.path.join(SPEECH, plan.get("final_set", "final") + ".pkl")
     base = measure(plan["baseline"], data, 3, 600)
     result = measure(winner["config"], data, 3, 600)
     show("faster-whisper baseline", base)

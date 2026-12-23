@@ -23,7 +23,13 @@ def spoken_names(dataset):
 
 
 def expected_names(dataset):
-    return sorted(spoken_names(dataset) + _load("names.json")["decoys"])
+    return sorted(set(spoken_names(dataset) + _load("names.json")["decoys"]))
+
+
+def pronunciations(dataset):
+    """Pronunciations for the listed names that have one."""
+    said = _load("names.json")["said"]
+    return {n: said[n] for n in expected_names(dataset) if n in said}
 
 
 def rare_words(refs, names):

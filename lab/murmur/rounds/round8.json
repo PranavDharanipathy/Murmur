@@ -1,0 +1,62 @@
+{
+ "round": 8,
+ "repeats": 2,
+ "limit_s": 420,
+ "tuning_set": "tuning2",
+ "final_set": "final2",
+ "baseline": "clips fw ../models/fw-turbo cuda float16 1 names=1",
+ "about": "Same names list for all. Tuned on the 14 used speakers; the 12 fresh speakers are only for the winner.",
+ "learned": "Rounds 6 and 7: the list as context slows long phrases, and Parakeet as a second opinion ruins the slowest 5%. Studies: blending weights and running both sets fail, but ACFT alone on whole phrases is as accurate as full turbo (117 against 116 errors). So the lost accuracy comes from joining windows.",
+ "ideas": [
+  {
+   "name": "5 s windows every 1.5 s, list by sound and pronunciation",
+   "risk": "high",
+   "hypothesis": "More overlap joins windows more safely, and leaving the list out of the context keeps the last window short.",
+   "expected_speedup": 4.3,
+   "chance_of_success": 0.3,
+   "stop_condition": "under 3.5x",
+   "stop_below_speedup": 3.5,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=5,step=1.5,sound=1,said=1"
+  },
+  {
+   "name": "5 s windows every 1.5 s, list every way",
+   "risk": "high",
+   "hypothesis": "The same with the list as context for names that are heard wrong.",
+   "expected_speedup": 4.0,
+   "chance_of_success": 0.3,
+   "stop_condition": "under 3.5x",
+   "stop_below_speedup": 3.5,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=5,step=1.5,names=1,sound=1,said=1"
+  },
+  {
+   "name": "4 s windows every 1 s, list every way",
+   "risk": "high",
+   "hypothesis": "Short last window, with three quarters of it already heard before.",
+   "expected_speedup": 4.3,
+   "chance_of_success": 0.25,
+   "stop_condition": "under 3.5x",
+   "stop_below_speedup": 3.5,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=4,step=1,names=1,sound=1,said=1"
+  },
+  {
+   "name": "6 s windows every 2 s, list by sound and pronunciation",
+   "risk": "medium",
+   "hypothesis": "Most phrases fit in one window and need no join at all.",
+   "expected_speedup": 3.8,
+   "chance_of_success": 0.4,
+   "stop_condition": "under 3.0x",
+   "stop_below_speedup": 3.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=6,step=2,sound=1,said=1"
+  },
+  {
+   "name": "no windows, list every way (control)",
+   "risk": "low",
+   "hypothesis": "The accuracy to aim for.",
+   "expected_speedup": 4.0,
+   "chance_of_success": 0.5,
+   "stop_condition": "under 0.0x",
+   "stop_below_speedup": 0.0,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,names=1,sound=1,said=1"
+  }
+ ]
+}

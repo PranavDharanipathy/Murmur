@@ -58,7 +58,7 @@ int8_float16 was not faster than float16 one by one, except turbo at beam 5 (21.
 | Parakeet v2 int8, CPU | 343 ms | 717 ms | 1.78% | 50/66 | - |
 
 Runs vary: Murmur's median was 45 to 62 ms across the evening. Differences of a few tenths of a point in word error are a handful of words and may be chance.
-Goal (4x on median and slowest 5%, fewer word errors): not met. Section 7 has later versions.
+Goal (4x on median and slowest 5%, fewer word errors): not met. Sections 7 and 8 have later versions.
 
 ## 5. Names, final set, exact spelling
 
@@ -100,6 +100,29 @@ New versions: overlapping windows (`murmur_stitch.py`), names matched by sound a
 
 On the tuning speakers, 5 s windows with the list beat faster-whisper (1.40 against 1.62%). That did not hold on the final speakers. The final speakers have now been used for several rounds, so the next round needs new ones.
 
+## 8. Round 8, December 23: fresh speakers and pronunciations
+
+Settings were chosen on the 14 speakers used before. The 12 fresh speakers (28.7 min, 396 phrases, 4630 words after normalizing) were used once. For phrases longer than one window the delay is simulated from recordings; for shorter ones it is measured.
+
+| 12 fresh speakers | Median | Slowest 5% | Word error | Names |
+|---|---|---|---|---|
+| faster-whisper, no list | 280 ms* | 376 ms* | 2.48% | 94/124 |
+| Murmur, 5 s windows every 1.5 s, no list | 45 ms | 68 ms | 2.53% | 92/124 |
+| faster-whisper, list as context | 221 ms | 273 ms | 1.94% | 110/124 |
+| Murmur, 6 s windows every 2 s, list by sound (round winner) | 51 ms (4.3x) | 87 ms (3.1x) | 2.35% | 106/124 |
+
+*This run was unusually slow. Against the 221 and 273 ms of the other run, Murmur without a list is 5.0x and 4.0x faster.
+
+| Hard names, synthetic voices | Median | Slowest 5% | Word error | Names |
+|---|---|---|---|---|
+| faster-whisper, list as context | 219 ms | 231 ms | 1.93% | 40/48 |
+| Murmur, list by sound, with pronunciations | 42 ms (5.2x) | 49 ms (4.7x) | 0.48% | 46/48 |
+| Murmur, list as context and by sound, with pronunciations | 44 ms (4.9x) | 54 ms (4.3x) | 0.00% | 48/48 |
+
+The hard-names test favours Murmur in one way: the pronunciations it is given describe the same sounds the synthetic voices were told to make, and faster-whisper has no such feature.
+
+Studies on the 14 used speakers (`lab/results/study-pair.txt`): blending ACFT and stock weights, and running both, did not help. ACFT alone makes 117 errors on whole phrases, stock turbo with its full window 116.
+
 ## Commands
 
 ```bash
@@ -135,7 +158,7 @@ powershell -File lab/murmur/make_names.ps1 lab/murmur/names.json ../speech/names
 # benchmarks and experiment rounds
 bash lab/murmur/baseline_gpu.sh
 . lab/murmur/env.sh
-../venv-oa/Scripts/python lab/murmur/experiments.py run lab/murmur/rounds/round1.json   # then round2 to round7
+../venv-oa/Scripts/python lab/murmur/experiments.py run lab/murmur/rounds/round1.json   # then round2 to round8
 ../venv-oa/Scripts/python lab/murmur/experiments.py final lab/murmur/rounds/round1.json
 bash lab/murmur/finals.sh
 ```

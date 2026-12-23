@@ -1,0 +1,12 @@
+  faster-whisper baseline                      median  233.6  p95  563.8 ms  WER  1.93%  retried 0/0  GPU 2385 MB
+  [high] 5 s windows every 1.5 s, list by sound and pronunciation median   57.9  p95   87.0 ms  WER  1.95%  retried 3/443  GPU 2076 MB
+      -> promising 4.03x (expected 4.3x) not more accurate than faster-whisper
+  [high] 5 s windows every 1.5 s, list every way median   60.9  p95  100.0 ms  WER  2.04%  retried 16/443  GPU 1987 MB
+      -> promising 3.84x (expected 4.0x) not yet 4x, not more accurate than faster-whisper
+  [high] 4 s windows every 1 s, list every way median   58.8  p95   96.6 ms  WER  2.23%  retried 24/443  GPU 2102 MB
+      -> promising 3.97x (expected 4.3x) not yet 4x, not more accurate than faster-whisper
+  [medium] 6 s windows every 2 s, list by sound and pronunciation median   57.0  p95   99.7 ms  WER  1.93%  retried 3/443  GPU 1952 MB
+      -> promising 4.1x (expected 3.8x) not more accurate than faster-whisper
+  [low] no windows, list every way (control)   median   50.0  p95  126.5 ms  WER  2.03%  retried 13/443  GPU 1952 MB
+      -> promising 4.67x (expected 4.0x) not more accurate than faster-whisper
+winner on the tuning set: 6 s windows every 2 s, list by sound and pronunciation
