@@ -42,7 +42,12 @@ for config in sys.argv[4:]:
     time.sleep(float(os.environ.get("COOLDOWN", "0")))  # let the laptop cool first
     before = used()
     peak = [before]
-    poll = subprocess.Popen(SMI + ["-lms", "100"], stdout=subprocess.PIPE, text=True)
+    poll = subprocess.Popen(
+        SMI + ["-lms", "100"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
 
     def watch(p=poll, top=peak):
         for line in p.stdout:

@@ -109,21 +109,25 @@ def measure(config, data, repeats, limit_s):
     if os.path.exists(out):
         os.remove(out)
     args = [os.path.join(HERE, "run_all.py"), data, out, str(repeats), config]
+    p = subprocess.Popen(
+        [sys.executable, *args],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     try:
-        r = subprocess.run(
-            [sys.executable, *args],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=limit_s,
-        )
+        printed = p.communicate(timeout=limit_s)[0]
     except subprocess.TimeoutExpired:
+        # Stop everything this run started, or the wait for its output never ends.
+        stop = ["taskkill", "/F", "/T", "/PID", str(p.pid)]
+        subprocess.run(stop, capture_output=True)
         return {"error": f"stopped after {limit_s} s"}
     if not os.path.exists(out):
         # Keep only the last line: tracebacks contain local folder names.
-        lines = (r.stdout + r.stderr).strip().splitlines()
-        return {"error": lines[-1][:200] if lines else f"exit code {r.returncode}"}
+        lines = printed.strip().splitlines()
+        return {"error": lines[-1][:200] if lines else f"exit code {p.returncode}"}
     result = read_log(out)[0]
     del result["hyps"]
     return result
@@ -184,8 +188,28 @@ def run(plan):
     if "error" in base:
         raise SystemExit("baseline failed, round not started")
     append(dict(event="baseline", round=plan["round"], result=base))
-    kept = []
+    gate = plan.get("gate")
+    if gate:  # a cheap first test that can end the round
+        first = measure(gate["config"], data, plan.get("repeats", 3), limit)
+        show(f"[gate] {gate['name']}", first)
+        passed = (
+            "error" not in first and first["wer"] <= base["wer"] * gate["max_ratio"]
+        )
+        append(dict(event="gate", round=plan["round"], passed=passed, result=first))
+        print("      ->", "passed" if passed else f"stopped the round: {gate['rule']}")
+        if not passed:
+            append(dict(event="summary", round=plan["round"], winner=None))
+            print("winner on the tuning set: None")
+            return
+    kept, tried = [], []
     for idea in plan["ideas"]:
+        if "add_to_most_accurate" in idea:  # builds on the best idea so far
+            if not tried:
+                print(f"  {idea['name']}: skipped, nothing before it was fast enough")
+                append(dict(event="skipped", round=plan["round"], idea=idea["name"]))
+                continue
+            best = max(tried)[1]
+            idea = dict(idea, config=best + "," + idea["add_to_most_accurate"])
         result = measure(idea["config"], data, plan.get("repeats", 3), limit)
         verdict = judge(idea, result, base)
         append(
@@ -208,6 +232,7 @@ def run(plan):
         )
         if verdict["verdict"] in ("promising", "goal met"):
             kept.append((*rank(verdict), idea["name"], idea["config"]))
+            tried.append((-verdict["wer_loss"], idea["config"]))
     winner = max(kept, default=None)
     append(
         dict(

@@ -6,11 +6,13 @@ ENGINE: openai | fw | fw-batched | murmur | murmur-torch | parakeet
 OPTIONS: "-" or a comma list of margin=SECONDS, fill=0 or 1, group=N, names=1 (list as context),
     sound=1 (list matched by sound afterwards),
     said=1 (with sound=1: use the user's pronunciations too),
+    recheck=1, near=LIKENESS (second pass only where a listed name is likely),
     piece=SECONDS (split longer phrases and run the pieces together),
     eager=SECONDS (transcribe pieces of at least this length while speech goes on; the
     delay is then simulated, see murmur_eager.py), context=0 (no text from earlier pieces),
     ahead=SECONDS (running draft every so often, see murmur_ahead.py), hold=WORDS,
     window=SECONDS, step=SECONDS (overlapping windows, see murmur_stitch.py),
+    floor=SECONDS (never use a shorter window),
     second=LIMIT, windows=1 (Parakeet redoes doubtful phrases, see murmur_second.py; the
     'retried' count is then the number of phrases sent to Parakeet)
 """
@@ -115,7 +117,24 @@ def load():
         from murmur_split import MurmurSplit
 
         kw.update(margin_s=margin, fill=opt.get("fill", "1") == "1", names=names)
-        if "second" in opt:
+        kw["floor_s"] = float(opt.get("floor", 0))
+        if opt.get("recheck") == "1":
+            from murmur_recheck import MurmurRecheck
+            from names import expected_names, pronunciations
+
+            dataset = os.path.basename(data)[:-4]
+            window, step = float(opt.get("window", 30)), float(opt.get("step", 3))
+            mm = MurmurRecheck(
+                model,
+                window_s=window,
+                step_s=step,
+                listed=expected_names(dataset),
+                said=pronunciations(dataset),
+                near=float(opt.get("near", 0.62)),
+                **kw,
+            )
+            delay_of.append(mm)
+        elif "second" in opt:
             from murmur_second import MurmurSecond
 
             mm = MurmurSecond(
@@ -214,6 +233,10 @@ print(
             precision=precision,
             beam=beam,
             options=options,
+            rechecked=getattr(delay_of[0], "checked", 0) // repeats if delay_of else 0,
+            rechecks_used=getattr(delay_of[0], "changed", 0) // repeats
+            if delay_of
+            else 0,
             audio_s=sum(len(i["audio"]) for i in items) / 16000,
             totals=[round(x, 3) for x in totals],
             load_s=round(load_s, 2),

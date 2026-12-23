@@ -34,10 +34,12 @@ class Murmur:
         max_compression=2.0,
         fill=True,
         names=(),
+        floor_s=0.0,
         **kw,
     ):
         self.w = WhisperModel(model, device=device, compute_type=compute_type, **kw)
         self.margin_s = margin_s
+        self.floor = int(floor_s * 100)  # never use a window shorter than this
         self.min_logprob = min_logprob
         self.max_compression = max_compression
         self.names = ", ".join(names)  # expected names, given to the decoder as context
@@ -109,7 +111,8 @@ class Murmur:
         seconds = len(audio) / 16000
         n = len(audio) // 160
         mel = self.w.feature_extractor(audio)[:, : max(n, 1)]
-        short = min(FULL, (n + int(self.margin_s * 100) + 1) // 2 * 2)
+        short = (n + int(self.margin_s * 100) + 1) // 2 * 2
+        short = min(FULL, max(self.floor, short))
         if full or short == FULL:
             return self._decode(mel, FULL, language, seconds, beam_size)[0], False
         text, bad = self._decode(mel, short, language, seconds, beam_size)

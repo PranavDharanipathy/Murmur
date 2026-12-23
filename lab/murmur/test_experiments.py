@@ -72,3 +72,41 @@ def test_winner_is_not_chosen_by_speed_alone():
     accurate = dict(speedup=4.2, speedup_p95=3.9, wer_loss=-0.2)
     assert max(fast, close, accurate, key=experiments.rank) == accurate
     assert experiments.rank(close) > experiments.rank(fast)
+
+
+def fake_round(monkeypatch, tmp_path, wers):
+    """Run a round with invented results. Returns the log and the configs measured."""
+    seen = []
+
+    def measure(config, data, repeats, limit):
+        seen.append(config)
+        speed = 30 if "slow" not in config else 90
+        r = dict(ms_median=100 if config == "base" else speed, wer=wers[len(seen) - 1])
+        return dict(r, ms_p95=r["ms_median"] * 2, retried="0/1", gpu_mb=1)
+
+    monkeypatch.setattr(experiments, "measure", measure)
+    monkeypatch.setattr(experiments, "LOG", str(tmp_path / "log.jsonl"))
+    log = []
+    monkeypatch.setattr(experiments, "append", log.append)
+    monkeypatch.setattr(experiments, "read_log", lambda *a: [])
+    ideas = [
+        dict(IDEA, name="a", config="a"),
+        dict(IDEA, name="slow", config="slow"),
+        dict(IDEA, name="c", config="c"),
+        dict(IDEA, name="last", config="x", add_to_most_accurate="window=5"),
+    ]
+    gate = dict(name="g", config="gate", max_ratio=0.9, rule="r")
+    experiments.run(dict(round=1, baseline="base", gate=gate, ideas=ideas))
+    return log, seen
+
+
+def test_gate_ends_the_round(monkeypatch, tmp_path):
+    log, seen = fake_round(monkeypatch, tmp_path, [2.0, 1.9])
+    assert seen == ["base", "gate"]
+    assert log[-1]["event"] == "summary" and log[-1]["winner"] is None
+
+
+def test_last_idea_builds_on_the_most_accurate_fast_one(monkeypatch, tmp_path):
+    # "slow" is the most accurate but too slow, so "c" is used
+    _, seen = fake_round(monkeypatch, tmp_path, [2.0, 1.8, 1.9, 1.2, 1.5, 1.6])
+    assert seen[-1] == "c,window=5"

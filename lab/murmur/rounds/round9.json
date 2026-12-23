@@ -1,0 +1,52 @@
+{
+ "round": 9,
+ "repeats": 2,
+ "limit_s": 600,
+ "tuning_set": "tuning2",
+ "final_set": "final3",
+ "baseline": "clips fw ../models/fw-turbo cuda float16 1 names=1",
+ "about": "Same names list for all. final3 is unused speech from 9 of the 12 speakers first heard in round 8.",
+ "learned": "Round 8: names matched by sound with pronunciations gave 48 of 48 hard names together with the list as context, but on ordinary speech the list as context slows long phrases and disturbs words, and sound alone misses names that were heard as something else.",
+ "ideas": [
+  {
+   "name": "5 s windows, re-check likely names",
+   "risk": "high",
+   "hypothesis": "A second pass with only the few likely names fixes misheard names and leaves other phrases alone.",
+   "expected_speedup": 4.3,
+   "chance_of_success": 0.3,
+   "stop_condition": "under 3.5x",
+   "stop_below_speedup": 3.5,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=5,step=1.5,recheck=1,sound=1,said=1"
+  },
+  {
+   "name": "5 s windows, re-check loosely likely names",
+   "risk": "high",
+   "hypothesis": "Looser matching catches names heard very differently, at the cost of more second passes.",
+   "expected_speedup": 4.0,
+   "chance_of_success": 0.2,
+   "stop_condition": "under 3.5x",
+   "stop_below_speedup": 3.5,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=5,step=1.5,recheck=1,near=0.5,sound=1,said=1"
+  },
+  {
+   "name": "5 s windows, re-check only close matches",
+   "risk": "high",
+   "hypothesis": "Fewer second passes keep the slowest phrases fast.",
+   "expected_speedup": 4.5,
+   "chance_of_success": 0.3,
+   "stop_condition": "under 3.5x",
+   "stop_below_speedup": 3.5,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=5,step=1.5,recheck=1,near=0.72,sound=1,said=1"
+  },
+  {
+   "name": "6 s windows every 2 s, re-check likely names",
+   "risk": "high",
+   "hypothesis": "Fewer joins, with the same re-check.",
+   "expected_speedup": 4.0,
+   "chance_of_success": 0.3,
+   "stop_condition": "under 3.5x",
+   "stop_below_speedup": 3.5,
+   "config": "clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=6,step=2,recheck=1,sound=1,said=1"
+  }
+ ]
+}

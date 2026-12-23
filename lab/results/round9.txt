@@ -1,0 +1,10 @@
+  faster-whisper baseline                      median  227.5  p95  287.4 ms  WER  1.93%  retried 0/0  GPU 1950 MB
+  [high] 5 s windows, re-check likely names    median   67.6  p95  141.3 ms  WER  1.72%  retried 6/443  GPU 2108 MB
+      -> stopped 3.37x (expected 4.3x) under 3.5x
+  [high] 5 s windows, re-check loosely likely names median   74.4  p95  168.4 ms  WER  1.70%  retried 6/443  GPU 2137 MB
+      -> stopped 3.06x (expected 4.0x) under 3.5x
+  [high] 5 s windows, re-check only close matches median   59.4  p95  117.2 ms  WER  1.80%  retried 6/443  GPU 1952 MB
+      -> promising 3.83x (expected 4.5x) not yet 4x
+  [high] 6 s windows every 2 s, re-check likely names median   51.8  p95  118.4 ms  WER  1.76%  retried 6/443  GPU 1952 MB
+      -> promising 4.39x (expected 4.0x) not yet 4x
+winner on the tuning set: 6 s windows every 2 s, re-check likely names

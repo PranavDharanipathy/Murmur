@@ -1,0 +1,2 @@
+clips fw ../models/fw-turbo cuda float16 1 names=1             total   12.35s  x  13.4  WER  1.93%  names 40/48 false 0  rare 6/6  median   223.2  p95   234.5 ms  retried 0/0  GPU 1950  RAM 1760
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=6,step=2,recheck=1,sound=1,said=1 total    2.67s  x  62.0  WER  0.48%  names 46/48 false 0  rare 6/6  median    43.6  p95    68.4 ms  retried 0/56  GPU 1822  RAM 1761

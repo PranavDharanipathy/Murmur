@@ -123,6 +123,23 @@ The hard-names test favours Murmur in one way: the pronunciations it is given de
 
 Studies on the 14 used speakers (`lab/results/study-pair.txt`): blending ACFT and stock weights, and running both, did not help. ACFT alone makes 117 errors on whole phrases, stock turbo with its full window 116.
 
+## 9. Round 9, December 23: re-checking likely names
+
+Murmur writes the phrase without the list, and writes it a second time only if a word sounds like a listed name, with just those names as context (`murmur_recheck.py`). Same names list for both engines.
+
+| | Median | Slowest 5% | Word error | Names | Listed names nobody said |
+|---|---|---|---|---|---|
+| Unused speech, faster-whisper | 285 ms* | 368 ms* | 2.27% | 91/102 | 3 |
+| Unused speech, Murmur, 6 s windows | 55 ms | 128 ms | 2.23% | 99/102 | 4 |
+| Hard names, faster-whisper | 223 ms | 235 ms | 1.93% | 40/48 | 0 |
+| Hard names, Murmur | 44 ms (5.1x) | 68 ms (3.4x) | 0.48% | 46/48 | 0 |
+
+*Slower than usual (221 and 273 ms in the round 8 run). Against those, Murmur is about 4.0x and 2.1x faster. "Unused speech" is 30 minutes from 9 of round 8's 12 speakers. The word error gap is about 2 words in 4927.
+
+## Live app
+
+`lab/murmur/live.py` transcribes from the microphone on this PC only and saves nothing. Measured by playing 5 recordings (10.8 min, 137 phrases) through it at normal speed: Murmur's own work after a phrase ends took 67 ms at the median and 269 ms in the slowest 5%, with 2.57% word error. The simulated figures above are lower than this. The 0.3 s pause that ends a phrase comes on top.
+
 ## Commands
 
 ```bash
@@ -158,7 +175,7 @@ powershell -File lab/murmur/make_names.ps1 lab/murmur/names.json ../speech/names
 # benchmarks and experiment rounds
 bash lab/murmur/baseline_gpu.sh
 . lab/murmur/env.sh
-../venv-oa/Scripts/python lab/murmur/experiments.py run lab/murmur/rounds/round1.json   # then round2 to round8
+../venv-oa/Scripts/python lab/murmur/experiments.py run lab/murmur/rounds/round1.json   # then round2 to round9
 ../venv-oa/Scripts/python lab/murmur/experiments.py final lab/murmur/rounds/round1.json
 bash lab/murmur/finals.sh
 ```

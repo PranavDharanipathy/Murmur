@@ -1,0 +1,68 @@
+{
+ "round": 10,
+ "repeats": 2,
+ "limit_s": 600,
+ "tuning_set": "tuning2",
+ "baseline": "clips fw ../models/fw-turbo cuda float16 1 -",
+ "about": "TheWhisper large-v3-turbo by TheStage AI (CC BY 4.0), a retrained turbo, tested in the order the user set. Its maker may have trained on LibriSpeech clean, the source of the tuning speech, so only the new speakers decide.",
+ "learned": "Round 9: re-checking likely names brought word errors just below faster-whisper's, but second passes slow the longest phrases. ACFT's weights match stock turbo on whole phrases, so fewer errors on ordinary words need a better model.",
+ "gate": {
+  "name": "TheWhisper in plain faster-whisper, 30 s windows",
+  "config": "clips fw ../models/thewhisper cuda float16 1 -",
+  "max_ratio": 0.9,
+  "rule": "less than 10% fewer word errors than stock turbo"
+ },
+ "ideas": [
+  {
+   "name": "TheWhisper, never under a 10 s window",
+   "risk": "high",
+   "hypothesis": "It was trained on windows of 10 s and up, so it should stay accurate there.",
+   "expected_speedup": 3.2,
+   "chance_of_success": 0.45,
+   "stop_condition": "under 2.8x",
+   "stop_below_speedup": 2.8,
+   "config": "clips murmur ../models/thewhisper cuda float16 1 margin=1,fill=0,floor=10"
+  },
+  {
+   "name": "TheWhisper, short window",
+   "risk": "high",
+   "hypothesis": "It may tolerate short windows it was never trained on.",
+   "expected_speedup": 4.5,
+   "chance_of_success": 0.15,
+   "stop_condition": "under 3.5x",
+   "stop_below_speedup": 3.5,
+   "config": "clips murmur ../models/thewhisper cuda float16 1 margin=1,fill=0"
+  },
+  {
+   "name": "TheWhisper plus ACFT's encoder change, share 1.0",
+   "risk": "high",
+   "hypothesis": "What ACFT learned about short windows can be added on top of TheWhisper's training.",
+   "expected_speedup": 4.5,
+   "chance_of_success": 0.25,
+   "stop_condition": "under 3.5x",
+   "stop_below_speedup": 3.5,
+   "config": "clips murmur ../models/thewhisper-acft1.0 cuda float16 1 margin=1,fill=0"
+  },
+  {
+   "name": "TheWhisper plus ACFT's encoder change, share 0.5",
+   "risk": "high",
+   "hypothesis": "Half the change may disturb TheWhisper less.",
+   "expected_speedup": 4.5,
+   "chance_of_success": 0.2,
+   "stop_condition": "under 3.5x",
+   "stop_below_speedup": 3.5,
+   "config": "clips murmur ../models/thewhisper-acft0.5 cuda float16 1 margin=1,fill=0"
+  },
+  {
+   "name": "the most accurate of these, 5 s windows every 1.5 s",
+   "risk": "high",
+   "hypothesis": "Overlapping windows shorten the slowest phrases.",
+   "expected_speedup": 4.5,
+   "chance_of_success": 0.25,
+   "stop_condition": "under 3.5x",
+   "stop_below_speedup": 3.5,
+   "config": "clips murmur ../models/thewhisper cuda float16 1 margin=1,fill=0",
+   "add_to_most_accurate": "window=5,step=1.5"
+  }
+ ]
+}
