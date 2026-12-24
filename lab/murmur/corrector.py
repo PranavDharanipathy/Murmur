@@ -1,7 +1,9 @@
 """Murmur writes the first text, Cohere Nano the settled text. Needs no speech packages.
 
-After 300 ms of quiet the whole phrase goes to Nano, which runs in its own process. Drafts
-of the next phrase do not wait for it; the two only share the graphics card. If Nano returns
+After EARLY quiet blocks of 32 ms the whole phrase goes to Nano, which runs in its own
+process. Its text is used once the pause is certain (300 ms). If the person talks on before
+that, the work is thrown away. Drafts never wait for Nano; the two only share the graphics
+card. If Nano returns
 nothing or repeats itself, Murmur's own whole-phrase text settles the phrase instead.
 """
 import os
@@ -52,8 +54,9 @@ class CorrectedPath(LivePath):
     sound that was settled, so other models can be scored on the same cuts later.
     """
 
-    def __init__(self, engine, nano, **kw):
+    def __init__(self, engine, nano, early=0, **kw):
         self.nano, self.done, self.waiting = nano, [], queue.Queue()
+        self.early, self.asked, self.wasted = early, 0, 0  # early 0: wait for the pause
         self.which = threading.local()  # the phrase the current thread is showing
         super().__init__(engine, self._event, **kw)
         self.second = threading.Thread(target=self._settle, daemon=True)
@@ -67,28 +70,58 @@ class CorrectedPath(LivePath):
         self.which.phrase = p
         super()._first(p, last, text, asked, spent, late)
 
+    def feed(self, block, speech, at):
+        super().feed(block, speech, at)
+        p = self.phrase
+        if p is None:
+            return
+        job = p.get("job")
+        if p["quiet"] == 0 and job:  # they talked on
+            job["dropped"] = True
+            job["decided"].set()
+            p["job"], self.wasted = None, self.wasted + 1
+        elif self.early and p["quiet"] == self.early and not job:
+            self._ask(p, len(p["sound"]))
+
+    def _ask(self, p, keep):
+        p["job"] = dict(
+            phrase=p,
+            last=p["last"],
+            sound=np.concatenate(p["sound"][:keep]),
+            decided=threading.Event(),
+            dropped=False,
+        )
+        self.asked += 1
+        self.waiting.put(p["job"])
+
     def _end(self, p, at):
-        keep = len(p["sound"]) - max(0, p["quiet"] - 6)
         p.setdefault("events", [])
-        p["cut_sound"] = np.concatenate(p["sound"][:keep])
+        if not p.get("job"):
+            self._ask(p, len(p["sound"]) - max(0, p["quiet"] - 6))
+        p["cut_sound"] = p["job"]["sound"]
         self.done.append(p)
-        self.waiting.put((p, p["last"]))
+        p["job"]["decided"].set()
         self.phrase, self.lead = None, []
 
     def _settle(self):
         while (job := self.waiting.get()) is not None:
-            p, last = job
+            if job["dropped"]:
+                continue
+            p, last = job["phrase"], job["last"]
             began = time.perf_counter()
-            text, spent = self.nano(p["cut_sound"])
+            text, spent = self.nano(job["sound"])
+            job["decided"].wait()  # is the phrase really over?
+            if job["dropped"]:
+                continue
             p["nano"], source = text, "nano"
             if not text.strip() or stuck(text.split()):
-                text, source = p["draft"].whole(p["cut_sound"]), "murmur"
+                text, source = p["draft"].whole(job["sound"]), "murmur"
             now = time.perf_counter()
             info = dict(
                 source=source,
                 waited_ms=1e3 * (began - last),
                 nano_ms=spent,
-                seconds=len(p["cut_sound"]) / RATE,
+                seconds=len(job["sound"]) / RATE,
             )
             p["settled"] = ("settled", text, 1e3 * (now - last), info)
 

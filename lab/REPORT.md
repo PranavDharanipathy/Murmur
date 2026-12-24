@@ -220,6 +220,23 @@ One phrase at a time, one or two passes, other work running on the laptop. Speed
 
 Nano ran through the `transformers` package, whose overhead per token is most of its time; its makers' faster engines were not installed. None was near 6x, so no busy rows were run. Kirinki's model card lists LibriSpeech among its data, the source of this speech.
 
+## 15. Every model plain, and Murmur rebuilt
+
+One phrase in, text out, no names list, nothing around the models, other work running on the laptop. "Books" is 33 speakers from LibriSpeech dev-other (368 phrases), "calls" the question-and-answer parts of six Earnings22 calls (331 phrases). Neither was used for any setting.
+
+| | Books, words wrong | Calls, words wrong | Names (166) | Typical ms, books / calls | Slowest 5% ms, books / calls | Card MB |
+|---|---|---|---|---|---|---|
+| faster-whisper turbo | 4.36% | 13.9-14.0% | 109 | 214-227 / 217-232 | 265-311 / 289-1183 | 1950-2420 |
+| Murmur before (ACFT turbo) | 4.41% | 14.7% | 109 | 48-50 / 59-113 | 134-140 / 206-446 | 1952-1970 |
+| Parakeet Ultra | 4.38% | 13.0% | 108 | 64-69 / 75-92 | 124-146 / 150-208 | 1339-1496 |
+| Cohere Nano, official way | 3.08% | 10.5% | 118 | 238 / 356 | 497 / 919 | 1230-1688 |
+| Kirinki-110M, processor | 5.22% | 15.6% | 89 | 94 / 102 | 183 / 204 | none |
+| **Murmur rebuilt** (`murmur_nano.py`) | **3.11%** | **10.5%** | **118** | **29-31 / 35-36** | **68-72 / 91-94** | 1340-1550 |
+
+The rebuilt Murmur runs the weights of [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere and Cohere Labs (Apache 2.0). Its own part is the engine: hearing and writing are recorded once as CUDA graphs and replayed, instead of launching every small job from Python. Hearing a phrase of about 5 s went from 83 to 9 ms. The text is the model's own greedy text; because phrases are padded to whole seconds, it differed from the official way in 3 of 33 book recordings and 3 of 6 calls, with word error of 3.11 against 3.08% and 10.52% in both.
+
+Limits: about a minute to start on a busy laptop, phrases of at most 16 s, no names list, 25 of 48 hard names in synthetic voices against 29 for faster-whisper, and about 175 ms for a phrase after 3 s of silence, because the graphics card goes to sleep.
+
 ## Live app
 
 `lab/murmur/live.py` transcribes from the microphone on this PC only and saves nothing. Measured by playing 5 recordings (10.8 min, 137 phrases) through it at normal speed: Murmur's own work after a phrase ends took 67 ms at the median and 269 ms in the slowest 5%, with 2.57% word error. The simulated figures above are lower than this. The 0.3 s pause that ends a phrase comes on top.

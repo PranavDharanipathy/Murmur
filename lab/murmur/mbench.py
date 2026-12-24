@@ -3,6 +3,7 @@
 usage: mbench.py SET.pkl MODE ENGINE MODEL DEVICE PRECISION BEAM OPTIONS REPEATS
 MODE: file (whole recordings) | clips (one phrase at a time, as in live use)
 ENGINE: openai | fw | fw-batched | murmur | murmur-torch | parakeet
+    | murmur-nano (see murmur_nano.py)
     | nano | ultra | kirinki (see others.py; kirinki takes clean=1 for its cleanup step)
 OPTIONS: "-" or a comma list of margin=SECONDS, fill=0 or 1, group=N, names=1 (list as context),
     sound=1 (list matched by sound afterwards),
@@ -45,6 +46,10 @@ def load():
         import others
 
         return getattr(others, engine)(model, device, precision)
+    if engine == "murmur-nano":
+        from murmur_nano import MurmurNano
+
+        return MurmurNano(model).clip
     if engine == "kirinki":
         from others import Kirinki
 

@@ -1,6 +1,7 @@
 """Nano as the corrector, live. (openai environment)
 
-usage: live_nano.py SET.pkl COUNT FADE OUT.jsonl
+usage: live_nano.py SET.pkl COUNT FADE OUT.jsonl [EARLY]
+EARLY: quiet blocks of 32 ms before Nano starts, 0 to wait for the full pause.
 Plays recordings at normal speed. Afterwards Murmur writes every phrase itself as well, from
 the same cuts and with nothing else running, so both settled texts can be compared.
 """
@@ -46,6 +47,7 @@ def stats(values):
 
 def main():
     path, count, fade, out = sys.argv[1:5]
+    early = int(sys.argv[5]) if len(sys.argv) > 5 else 0
     with open(path, "rb") as f:
         items = pickle.load(f)[: int(count)]
     with open(path[:-4] + "-marks.pkl", "rb") as f:
@@ -71,7 +73,7 @@ def main():
         nano = NanoProcess(os.path.join(MODELS, "nano"))
         total = int(torch.cuda.get_device_properties(0).total_memory / 2**20)
         print(f"both loaded: {memory[-1]} of {total} MB in use", flush=True)
-        live = CorrectedPath(engine, nano, fade=float(fade))
+        live = CorrectedPath(engine, nano, early=early, fade=float(fade))
         card.clear()
         began, hyps, firsts, own, ends = time.perf_counter(), [], [], [], []
         for item, speech in zip(items, marks):
@@ -110,6 +112,9 @@ def main():
     row = dict(
         mode="murmur-checked",
         corrector="nano",
+        nano_early_blocks=early,
+        nano_runs=live.asked,
+        nano_wasted=live.wasted,
         fade=float(fade),
         above_normal=False,
         set=os.path.basename(path)[:-4],
