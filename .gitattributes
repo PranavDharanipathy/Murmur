@@ -1,0 +1,3 @@
+# The Rust code reads its data files as they are, and sh can't run a script with Windows line ends.
+crates/** text=auto eol=lf
+check.sh text eol=lf
