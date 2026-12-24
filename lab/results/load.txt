@@ -1,0 +1,39 @@
+waiting: Huxstr is working (huxstr_app-80176b0e8ada40f3.exe)
+waiting: the processor is already 39% busy
+idle           faster-whisper   median   217.7  p95   272.5  slowest   284.6 ms  WER  2.57%  load held True
+idle           Murmur           median    49.3  p95    70.2  slowest   214.6 ms  WER  2.62%  load held True
+processor      faster-whisper   median   315.0  p95   454.7  slowest   519.7 ms  WER  2.57%  load held True
+processor      Murmur           median    83.6  p95   151.8  slowest   241.2 ms  WER  2.62%  load held True
+graphics card  faster-whisper   median   532.6  p95   741.9  slowest   828.2 ms  WER  2.57%  load held True
+graphics card  Murmur           median   195.6  p95   321.9  slowest   563.4 ms  WER  2.62%  load held True
+waiting: the processor is already 49% busy
+waiting: already busy with MsMpEng.exe
+waiting: Huxstr is working (clippy-driver.exe)
+waiting: the processor is already 59% busy
+waiting: the processor is already 62% busy
+waiting: already busy with MsMpEng.exe
+waiting: already busy with MsMpEng.exe
+waiting: Huxstr is working (rustc.exe)
+waiting: already busy with MsMpEng.exe
+both           faster-whisper   median   588.2  p95   824.4  slowest   932.8 ms  WER  2.57%  load held True
+both           Murmur           median   198.5  p95   357.0  slowest   558.5 ms  WER  2.62%  load held True
+idle           Murmur           median    48.5  p95    69.4  slowest   210.2 ms  WER  2.62%  load held True
+waiting: already busy with MsMpEng.exe
+idle           faster-whisper   median   216.0  p95   264.6  slowest   281.2 ms  WER  2.57%  load held True
+processor      Murmur           median    62.1  p95    91.1  slowest   203.7 ms  WER  2.62%  load held True
+processor      faster-whisper   median   241.6  p95   318.5  slowest   367.5 ms  WER  2.57%  load held True
+graphics card  Murmur           median   159.0  p95   258.1  slowest   506.6 ms  WER  2.62%  load held True
+graphics card  faster-whisper   median   524.4  p95   703.7  slowest   797.4 ms  WER  2.57%  load held True
+waiting: Huxstr is working (huxstr_app-80176b0e8ada40f3.exe)
+both           Murmur           median    60.1  p95    88.3  slowest   217.2 ms  WER  2.62%  load held False
+waiting: already busy with python.exe
+waiting: already busy with python.exe
+waiting: already busy with python.exe
+waiting: Huxstr is working (rustc.exe)
+waiting: already busy with python.exe
+waiting: already busy with python.exe
+waiting: Huxstr is working (rustc.exe)
+waiting: Huxstr is working (rustc.exe)
+waiting: Huxstr is working (rustc.exe)
+waiting: Huxstr is working (rustc.exe)
+other work kept running, so the test stopped

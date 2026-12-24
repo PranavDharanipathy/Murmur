@@ -1,0 +1,11 @@
+same words on 50 of 50 phrases with a damaged guess, 50 exactly
+decoder steps: 18.0 without, 8.1 with
+encoder, 1 s of sound: 14.1 ms
+encoder, 2 s of sound: 16.3 ms
+encoder, 4 s of sound: 21.3 ms
+encoder, 7 s of sound: 29.0 ms
+no guess: 60.8 ms for 27 steps = 2.25 ms each
+one step checking 1 tokens: 2.9 ms (1 steps)
+one step checking 8 tokens: 2.9 ms (1 steps)
+one step checking 24 tokens: 3.0 ms (1 steps)
+graphics memory at peak: 5308 MB

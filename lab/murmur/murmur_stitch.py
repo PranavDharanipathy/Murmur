@@ -11,29 +11,14 @@ If two texts share no run of at least two words, the whole phrase is decoded aga
 The benchmark replays recordings, so timing is simulated as in murmur_eager.py: windows use
 only audio heard so far, and the last one waits for a window that is still running.
 """
-import difflib
 import time
 
 import numpy as np
 
+from joining import join
 from murmur import Murmur
 
 RATE = 16000
-
-
-def key(word):
-    return "".join(c for c in word.lower() if c.isalnum())
-
-
-def join(before, after, min_run=2):
-    """Join two word lists that overlap, or return None if they do not agree."""
-    offset = max(0, len(before) - len(after) - 5)
-    a, b = [key(w) for w in before[offset:]], [key(w) for w in after]
-    m = difflib.SequenceMatcher(None, a, b, autojunk=False).find_longest_match()
-    if m.size < min_run:
-        return None
-    middle = m.size // 2
-    return before[: offset + m.a + middle] + after[m.b + middle :]
 
 
 class MurmurStitch(Murmur):

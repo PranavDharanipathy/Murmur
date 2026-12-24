@@ -3,6 +3,7 @@
 usage: mbench.py SET.pkl MODE ENGINE MODEL DEVICE PRECISION BEAM OPTIONS REPEATS
 MODE: file (whole recordings) | clips (one phrase at a time, as in live use)
 ENGINE: openai | fw | fw-batched | murmur | murmur-torch | parakeet
+    | nano | ultra | kirinki (see others.py; kirinki takes clean=1 for its cleanup step)
 OPTIONS: "-" or a comma list of margin=SECONDS, fill=0 or 1, group=N, names=1 (list as context),
     sound=1 (list matched by sound afterwards),
     said=1 (with sound=1: use the user's pronunciations too),
@@ -40,6 +41,14 @@ delay_of = []  # an engine that works during speech reports its own delay
 
 
 def load():
+    if engine in ("nano", "ultra"):
+        import others
+
+        return getattr(others, engine)(model, device, precision)
+    if engine == "kirinki":
+        from others import Kirinki
+
+        return Kirinki(model, THREADS, clean=opt.get("clean") == "1")
     if engine == "openai":
         import torch
         import whisper

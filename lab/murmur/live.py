@@ -95,8 +95,8 @@ class Phrase:
 
     def listen(self, audio, last=False):
         """Work on the audio so far. Returns the text when `last` is set."""
+        from joining import join
         from murmur import Murmur
-        from murmur_stitch import join
 
         mm, seconds = self.engine, len(audio) / RATE
         due = self.done_s + mm.step_s if self.done_s else mm.window_s
@@ -196,8 +196,10 @@ def read_names(text):
 
 
 def watch_card(stop, log):
-    """Clock, power state and power every 50 ms, with the time of each reading."""
+    """Clock, power state, power and processor use every 50 ms, with the time of each."""
     import subprocess
+
+    import psutil
 
     query = "--query-gpu=clocks.sm,pstate,power.draw,utilization.gpu"
     p = subprocess.Popen(
@@ -208,7 +210,8 @@ def watch_card(stop, log):
     for line in p.stdout:
         try:
             clock, state, power, busy = (x.strip() for x in line.split(","))
-            log.append((time.perf_counter(), float(clock), state, float(power)))
+            cpu = psutil.cpu_percent()
+            log.append((time.perf_counter(), float(clock), state, float(power), cpu))
         except ValueError:
             pass
         if stop.is_set():
@@ -253,7 +256,10 @@ def replay(path, count, awake=False):
     detail = []  # the card's clock and state just before each phrase's last run began
     for wait, ms, seconds, end in rows:
         i = max(0, int(np.searchsorted(at, end - ms / 1e3)) - 1)
-        detail.append((round(seconds, 2), round(ms, 1), card[i][1], card[i][2]))
+        cpu = float(np.mean([c[4] for c in card[max(0, i - 10) : i + 1]]))  # last 0.5 s
+        detail.append(
+            (round(seconds, 2), round(ms, 1), card[i][1], card[i][2], round(cpu))
+        )
     result = dict(
         phrases=len(rows),
         awake=awake,

@@ -1,4 +1,4 @@
-from murmur_stitch import join
+from joining import join
 
 
 def test_joins_in_the_middle_of_the_shared_words():

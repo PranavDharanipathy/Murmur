@@ -6,11 +6,11 @@ quiet blocks of 32 ms and shown at once. If the person goes on talking it is dro
 continues. With a careful pass, full turbo with a 30 s window then rewrites the phrase on a
 second thread, and its text replaces the first.
 
-usage: early.py SET.pkl COUNT MODE BLOCKS OUT.jsonl [awake]
+usage: early.py SET.pkl COUNT MODE BLOCKS OUT.jsonl [awake] [nolist]
 MODE: murmur | murmur-careful | fw
 BLOCKS: quiet blocks before an early start, 0 to wait out the full pause
 awake: keep the graphics card awake during speech (see live.py)
-Every engine gets the same expected-names list.
+Every engine gets the same expected-names list, or none with "nolist".
 """
 import json
 import os
@@ -57,7 +57,7 @@ class FullTurbo:
             audio,
             language="en",
             beam_size=1,
-            hotwords=self.names,
+            hotwords=self.names or None,
             without_timestamps=True,
             condition_on_previous_text=False,
         )
@@ -213,9 +213,10 @@ def main():
     dataset = os.path.basename(path)[:-4]
     with open(path, "rb") as f:
         items = pickle.load(f)[: int(count)]
-    loop = Loop(
-        expected_names(dataset), pronunciations(dataset), mode, int(blocks), awake
-    )
+    listed = "nolist" not in sys.argv[6:]
+    names = expected_names(dataset) if listed else []
+    said = pronunciations(dataset) if listed else {}
+    loop = Loop(names, said, mode, int(blocks), awake)
     card, stop = [], threading.Event()
     watcher = threading.Thread(target=watch_card, args=(stop, card))
     watcher.start()
@@ -267,6 +268,8 @@ def main():
         mode=mode,
         blocks=int(blocks),
         awake=awake,
+        names_list=listed,
+        cpu_mean=round(float(np.mean([c[4] for c in card]))),
         pokes=loop.pokes,
         power_mean_w=round(float(np.mean([c[3] for c in card])), 1),
         set=dataset,
