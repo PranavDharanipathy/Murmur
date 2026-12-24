@@ -30,7 +30,7 @@ def used():
 
 for config in sys.argv[4:]:
     mode, engine, model, device, precision, beam, options = config.split()
-    torch_engines = ("openai", "murmur-torch", "nano", "ultra")
+    torch_engines = ("openai", "murmur-torch", "nano", "nano_lean", "ultra")
     env = "venv-oa" if engine in torch_engines else "venv-fw"
     child = dict(os.environ)
     if (

@@ -1,0 +1,18 @@
+== phrases of the busy-computer test
+clips fw ../models/fw-turbo cuda float16 1 -                   total   31.14s  x  20.9  WER  2.57%  names 31/50 false 0  rare 94/98  median   223.6  p95   283.7 ms  retried 0/0  GPU 1950  RAM 1789
+clips nano ../models/nano cuda bfloat16 1 -                    total   52.66s  x  12.4  WER  1.79%  names 35/50 false 0  rare 95/98  median   358.5  p95   697.5 ms  retried 0/0  GPU 1182  RAM 2071
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=5,step=1.5 total   15.42s  x  42.2  WER  2.62%  names 30/50 false 0  rare 93/98  median    54.4  p95    79.1 ms  retried 1/134  GPU 1952  RAM 1790
+clips ultra ../models/parakeet-ultra cuda bfloat16 1 -         total   19.73s  x  33.0  WER  1.84%  names 33/50 false 0  rare 94/98  median   136.6  p95   236.7 ms  retried 0/0  GPU 1450  RAM 2930
+clips fw ../models/fw-turbo cuda float16 1 -                   total   31.00s  x  21.0  WER  2.57%  names 31/50 false 0  rare 94/98  median   223.4  p95   285.8 ms  retried 0/0  GPU 1950  RAM 1789
+clips kirinki ../models/kirinki cpu int8 1 -                   total   23.69s  x  27.5  WER  2.46%  names 33/50 false 0  rare 91/98  median   166.5  p95   313.6 ms  retried 0/0  GPU None  RAM 391
+clips kirinki ../models/kirinki cpu int8 1 clean=1             total   21.37s  x  30.4  WER  2.51%  names 33/50 false 0  rare 91/98  median   146.6  p95   286.1 ms  retried 0/0  GPU None  RAM 433
+clips nano ../models/nano cuda bfloat16 1 -                    total   31.48s  x  20.7  WER  1.79%  names 35/50 false 0  rare 95/98  median   215.8  p95   401.2 ms  retried 0/0  GPU 1182  RAM 2073
+clips ultra ../models/parakeet-ultra cuda bfloat16 1 -         total    8.92s  x  72.9  WER  1.84%  names 33/50 false 0  rare 94/98  median    59.9  p95   104.5 ms  retried 0/0  GPU 1450  RAM 2929
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=5,step=1.5 total   13.37s  x  48.7  WER  2.62%  names 30/50 false 0  rare 93/98  median    47.4  p95    67.0 ms  retried 1/134  GPU 1952  RAM 1791
+clips fw ../models/fw-turbo cuda float16 1 -                   total   29.24s  x  22.2  WER  2.57%  names 31/50 false 0  rare 94/98  median   213.3  p95   265.4 ms  retried 0/0  GPU 1950  RAM 1790
+== the set with 102 names
+clips fw ../models/fw-turbo cuda float16 1 -                   total   85.23s  x  21.1  WER  2.52%  names 78/102 false 3  rare 268/296  median   214.0  p95   258.2 ms  retried 0/0  GPU 1950  RAM 1860
+clips nano ../models/nano cuda bfloat16 1 -                    total   87.44s  x  20.6  WER  2.15%  names 83/102 false 3  rare 268/296  median   212.3  p95   368.6 ms  retried 0/0  GPU 1274  RAM 2148
+clips ultra ../models/parakeet-ultra cuda bfloat16 1 -         total   25.49s  x  70.6  WER  2.50%  names 80/102 false 3  rare 270/296  median    61.2  p95   102.1 ms  retried 0/0  GPU 1496  RAM 3007
+clips kirinki ../models/kirinki cpu int8 1 -                   total   37.61s  x  47.8  WER  2.90%  names 79/102 false 1  rare 249/296  median    92.1  p95   153.2 ms  retried 0/0  GPU None  RAM 473
+clips murmur ../models/acft-turbo cuda float16 1 margin=1,fill=0,window=5,step=1.5 total   35.35s  x  50.9  WER  2.72%  names 79/102 false 3  rare 263/296  median    47.7  p95    66.0 ms  retried 4/390  GPU 1952  RAM 1860

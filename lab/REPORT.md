@@ -140,6 +140,61 @@ Murmur writes the phrase without the list, and writes it a second time only if a
 
 [TheWhisper large-v3-turbo](https://huggingface.co/TheStageAI/thewhisper-large-v3-turbo) by TheStage AI (CC BY 4.0) is a retrained turbo. The rule was to stop unless it made at least 10% fewer word errors than stock turbo in plain faster-whisper (greedy, 30 s windows, 14 used speakers, 5283 words). It made 2.29% against 2.27%, at the same speed, so the round stopped at its first step. The new speech sets (`other`, `unscripted`) were not used.
 
+## 11. Busy computer, December 23
+
+134 phrases, no names list, milliseconds for typical / slowest 5% (two passes unless noted). Murmur's long-phrase delays are simulated.
+
+| Load | faster-whisper | Murmur (5 s windows) | Multiple |
+|---|---|---|---|
+| idle | 216-218 / 265-273 | 49 / 69-70 | 4.4-4.5x / 3.8-3.9x |
+| processor full | 242-315 / 319-455 | 62-84 / 91-152 | 3.8-3.9x / 3.0-3.5x |
+| graphics card busy | 524-533 / 704-742 | 159-196 / 258-322 | 2.7-3.3x / 2.3-2.7x |
+| both (one pass) | 588 / 824 | 199 / 357 | 3.0x / 2.3x |
+
+The second "both" pass is left out: one load program ended early for Murmur's row, and other work on the laptop ended the test before faster-whisper's.
+
+## 12. Why short phrases are slow, and the early start
+
+The graphics card goes to sleep between phrases. The same pass over 7 s of sound takes about 30 ms right after other work, 80 ms after a 1 s pause and 130 ms after 3 s. Of 59 slow phrases in a live replay, 48 began in power states P5 or P8; of 78 fast ones, 71 began in P4. Keeping the card awake during speech cut typical phrases from 72 to 59 ms and those of 2.6 to 5 s from 198 to 60 ms, but not the slowest 5% (248 to 243 ms), so it was dropped.
+
+Time from the last sound to the first text, live, same names list:
+
+| | Typical | Slowest 5% | Slowest | Word error |
+|---|---|---|---|---|
+| faster-whisper, full 0.3 s pause | 530 | 748 | 785 | 1.68% |
+| faster-whisper, after 64 ms | 305 | 604 | 1081 | 1.79% |
+| Murmur, after 64 ms | 151 | 322 | 347 | 1.84% |
+| Murmur, after 32 ms | 104 | 301 | 388 | 1.95% |
+
+## 13. Checked draft, live
+
+While someone talks, a draft is updated about every 0.2 s and checked in one decoder step (`murmur_checked.py`, `murmur_live.py`). A damaged guess gave identical text on 50 of 50 phrases, and one check takes 3 ms for 1 to 24 tokens. 138 phrases, no names list, other work running on the laptop:
+
+| | Processor | Typical | Slowest 5% | Slowest | Word error, first / corrected |
+|---|---|---|---|---|---|
+| faster-whisper | 51% | 538 | 779 | 826 | 2.51% |
+| Murmur, fade 0.7 | 44% | 52 | 104 | 456 | 4.02 / 2.79% |
+| faster-whisper | 98% | 643 | 882 | 931 | 2.51% |
+| Murmur, no fade start | 97% | 90 | 130 | 150 | 3.29 / 2.90% |
+| Murmur, fade 0.5 | 99% | 118 | 254 | 537 | 11.73 / 2.74% |
+
+The first text may add at most 0.1 points of word errors, so this is not a pass. Part of the gain is not waiting out the pause, which faster-whisper does here. It uses 5.1 GB of graphics memory.
+
+## 14. Three other models
+
+One phrase at a time, one or two passes, other work running on the laptop. Speed and errors on the 134 phrases of section 11; the last column is a second set.
+
+| | Typical, passes | Slowest 5% | Word error | Names | Memory | Second set: word error, names |
+|---|---|---|---|---|---|---|
+| faster-whisper turbo | 213-224 | 265-286 | 2.57% | 31/50 | 1950 MB card | 2.52%, 78/102 |
+| Murmur (5 s windows, simulated) | 47-54 | 67-79 | 2.62% | 30/50 | 1952 MB card | 2.72%, 79/102 |
+| [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) (Apache 2.0) | 216-359 | 401-698 | 1.79% | 35/50 | 1182 MB card | 2.15%, 83/102 |
+| [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) (CC BY 4.0) | 60-137 | 105-237 | 1.84% | 33/50 | 1450 MB card | 2.50%, 80/102 |
+| [Kirinki-110M](https://huggingface.co/FeanorLabs/Kirinki-110M) (CC BY 4.0, Apache 2.0), processor only | 167 | 314 | 2.46% | 33/50 | 391 MB RAM | 2.90%, 79/102 |
+| Kirinki with its cleanup step | 147 | 286 | 2.51% | 33/50 | 433 MB RAM | |
+
+Nano ran through the `transformers` package, whose overhead per token is most of its time; its makers' faster engines were not installed. None was near 6x, so no busy rows were run. Kirinki's model card lists LibriSpeech among its data, the source of this speech.
+
 ## Live app
 
 `lab/murmur/live.py` transcribes from the microphone on this PC only and saves nothing. Measured by playing 5 recordings (10.8 min, 137 phrases) through it at normal speed: Murmur's own work after a phrase ends took 67 ms at the median and 269 ms in the slowest 5%, with 2.57% word error. The simulated figures above are lower than this. The 0.3 s pause that ends a phrase comes on top.

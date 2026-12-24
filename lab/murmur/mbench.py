@@ -41,7 +41,7 @@ delay_of = []  # an engine that works during speech reports its own delay
 
 
 def load():
-    if engine in ("nano", "ultra"):
+    if engine in ("nano", "nano_lean", "ultra"):
         import others
 
         return getattr(others, engine)(model, device, precision)

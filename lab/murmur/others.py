@@ -37,7 +37,48 @@ def nano(model, device, precision, warm=(1, 2, 3, 5, 8, 12)):
     return run
 
 
+def nano_lean(model, device, precision, warm=(1, 2, 3, 5, 8, 12)):
+    """The same model and greedy text, without the general-purpose generation code."""
+    import torch
+
+    from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
+
+    dtype = getattr(torch, precision)
+    p = AutoProcessor.from_pretrained(model)
+    m = AutoModelForSpeechSeq2Seq.from_pretrained(model, dtype=dtype).to(device).eval()
+    end = m.generation_config.eos_token_id
+
+    @torch.inference_mode()
+    def run(x):
+        i = p.apply_transcription_request(x, language="en").to(device, dtype=dtype)
+        mask = i["attention_mask"]
+        encoded = m.model.encoder(i["input_features"], attention_mask=mask)
+        ids, past, out = i["decoder_input_ids"], None, []
+        while len(out) < 440:
+            r = m(
+                attention_mask=mask,
+                encoder_outputs=encoded,
+                decoder_input_ids=ids,
+                past_key_values=past,
+                use_cache=True,
+            )
+            token = int(r.logits[0, -1].argmax())
+            if token == end:
+                break
+            out.append(token)
+            past, ids = r.past_key_values, torch.tensor([[token]], device=device)
+        return p.tokenizer.decode(out, skip_special_tokens=True).strip()
+
+    for seconds in warm:
+        run(
+            np.random.default_rng(0).normal(0, 0.01, seconds * 16000).astype(np.float32)
+        )
+    return run
+
+
 def ultra(model, device, precision, warm=(1, 2, 3, 5, 8, 12)):
+    """Its files lack the settings the general generation code needs, so the greedy
+    transducer loop is written out here. All frames ahead are scored in one step."""
     import torch
 
     from transformers import AutoTokenizer, ParakeetFeatureExtractor, ParakeetForTDT
@@ -46,14 +87,46 @@ def ultra(model, device, precision, warm=(1, 2, 3, 5, 8, 12)):
     features = ParakeetFeatureExtractor(feature_size=128)
     tok = AutoTokenizer.from_pretrained(model)
     m = ParakeetForTDT.from_pretrained(model, dtype=dtype).to(device).eval()
+    m.decoder.lstm.flatten_parameters()
+    c = m.config
+    blank, ahead = c.blank_token_id, 24
 
     @torch.inference_mode()
     def run(x):
-        inputs = features(x, sampling_rate=16000, return_tensors="pt")
-        inputs = inputs.to(device, dtype=dtype)
-        out = m.generate(**inputs)
-        ids = out.sequences if hasattr(out, "sequences") else out
-        return tok.decode(ids[0], skip_special_tokens=True).strip()
+        i = features(x, sampling_rate=16000, return_tensors="pt").to(
+            device, dtype=dtype
+        )
+        sound = m.get_audio_features(i["input_features"], i.get("attention_mask"))
+        sound = sound.pooler_output[0]
+        if not torch.isfinite(sound).all():
+            raise RuntimeError("the encoder gave no usable numbers")
+
+        def step(token, state):
+            e = m.decoder.embedding(torch.tensor([[token]], device=device))
+            h, state = m.decoder.lstm(e, state)
+            return m.decoder.decoder_projector(h)[0], state
+
+        out, t, here = [], 0, 0
+        text_state, state = step(blank, None)
+        while t < len(sound):
+            part = m.joint(text_state, sound[t : t + ahead])
+            words = part[:, : c.vocab_size].argmax(-1)
+            skips = part[:, c.vocab_size :].argmax(-1)
+            words, skips = torch.stack([words, skips]).tolist()
+            k = 0
+            while k < len(words) and words[k] == blank:
+                k, here = k + max(1, c.durations[skips[k]]), 0
+            t += k
+            if k >= len(words):
+                continue
+            out.append(words[k])
+            text_state, state = step(words[k], state)
+            skip = c.durations[skips[k]]
+            here = 0 if skip else here + 1
+            t += skip
+            if here >= c.max_symbols_per_step:
+                t, here = t + 1, 0
+        return tok.decode(out, skip_special_tokens=True).strip()
 
     for seconds in warm:
         run(
