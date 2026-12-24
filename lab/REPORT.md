@@ -180,6 +180,31 @@ While someone talks, a draft is updated about every 0.2 s and checked in one dec
 
 The first text may add at most 0.1 points of word errors, so this is not a pass. Part of the gain is not waiting out the pause, which faster-whisper does here. It uses 5.1 GB of graphics memory.
 
+### Rerun with the joins fixed
+
+Words doubled where windows joined, in phrases over 7 s. The kept and the new words are now joined again after every pass (`draft.py`), the settled text is the whole phrase written in one go, and a late text is put right as soon as a newer pass disagrees. Same 138 phrases:
+
+| | Processor | Typical | Slowest 5% | Slowest | Word error, first / settled | Settled at |
+|---|---|---|---|---|---|---|
+| faster-whisper | 35% | 533 | 760 | 812 | 2.51% | 533 / 760 / 812 |
+| Murmur, fade 0.7 | 36% | 51 | 91 | 108 | 3.29 / 2.46% | 346 / 430 / 466 |
+| Murmur, no fade start | 19% | 57 | 81 | 104 | 2.90 / 2.46% | 344 / 373 / 619 |
+| faster-whisper | 21% | 533 | 764 | 794 | 2.51% | 533 / 764 / 794 |
+
+Doubled words: 3 and 4 before, 0 now. Work after the pause is noticed, fade 0.7: 19 / 59 / 76 ms against 212 / 439 / 492. Phrase by phrase, the first text was at least 4.8 times sooner; 1 to 3 of 138 were under 5 times, depending on the pair of runs. Late texts: 5 and 3, of which 2 and 2 were put right, 0.15 to 0.38 s after the last sound. The first text still adds more than the 0.1 points allowed.
+
+### Cohere Nano as the corrector
+
+Murmur shows the first text; after 300 ms of quiet Nano writes the settled text in its own process (`corrector.py`), so the next phrase's drafts do not wait for it. Fade 0.7, processor 29% busy:
+
+| | Words wrong of 1791 | Names | First text | Settled text |
+|---|---|---|---|---|
+| faster-whisper | 45 (2.51%) | 30/50 | 533 / 760-764 / 794-812 | the same |
+| Murmur alone | 44 (2.46%) | 31/50 | 51 / 91 / 108 | 346 / 430 / 466 |
+| Murmur with Nano | 31 (1.73%) | 35/50 | 43 / 94 / 106 | 541 / 739 / 850 |
+
+Nano changed 17 of 138 phrases, 22 words: 15 of the speaker's words fixed, 2 newly wrong. It never failed. Graphics memory in use at peak: 6495 of 8123 MB. It narrowly misses the rule that the settled text comes no later than faster-whisper's: 8 ms on typical phrases and 38 to 56 ms on the slowest.
+
 ## 14. Three other models
 
 One phrase at a time, one or two passes, other work running on the laptop. Speed and errors on the 134 phrases of section 11; the last column is a second set.

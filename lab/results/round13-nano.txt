@@ -1,0 +1,41 @@
+Murmur's first text           52 wrong of 1791 = 2.90%  names 30/50  false names 0
+Murmur alone, settled         44 wrong of 1791 = 2.46%  names 31/50  false names 0
+Murmur with Nano, settled     31 wrong of 1791 = 1.73%  names 35/50  false names 0
+faster-whisper, run 1         45 wrong of 1791 = 2.51%  names 30/50  false names 0
+faster-whisper, run 2         45 wrong of 1791 = 2.51%  names 30/50  false names 0
+Nano changed 17 of 138 phrases, 22 words
+words of the speaker: 15 fixed, 2 newly wrong; extra words: 1 before, 1 after
+   mister morton seemed particularly struck with the account of waverly is visit to donald bean lean 
+     -> mister morton seemed particularly struck with the account of waverley is visit to donald bean lean
+   when i was a young man like you mister waverly any such harebrained expedition i beg your pardon for the expression would have had inexpressible charms for me 
+     -> when i was a young man like you mister waverley any such hare brained expedition i beg your pardon for the expression would have had inexpressible charms for me
+   mister morton then made a careful memorandum of the various particulars of waverly is interview with donald bean lean 
+     -> mister morton then made a careful memorandum of the various particulars of waverley is interview with donald bean lean
+   they held conventicles in the open fields and being treated with great violence and cruelty by the scottish government more than once took arms during those reigns 
+     -> they held conventibles in the open fields and being treated with great violence and cruelty by the scottish government more than once took arms during those reigns
+   the king is flooding disgrace and your friends are asking for you 
+     -> the king has fled in disgrace and your friends are asking for you
+   calico hesitated 
+     -> caligo hesitated
+   however 
+     -> however .
+   calico went to the big gong and pounded on it just as virgato used to do but no one answered the summons 
+     -> calico went to the big gong and pounded on it just as ruggedo used to do but no one answered the summons
+   even the chance of successfully confiding her to benidex is protection had lost something of its fair promise 
+     -> even the chance of successfully confiding her to benedict is protection had lost something of its fair promise
+   considerations of delicacies seem to forbid taking this liberty 
+     -> considerations of delicacy seem to forbid taking this liberty
+   in north carolina tennessee and arkansas followed her 
+     -> and north carolina tennessee and arkansas followed her
+   the progress of president davis to the new capitol set in the very face of the foe was to be one huge triumph of faith and loyalty 
+     -> the progress of president davis to the new capital set in the very face of the foe was to be one huge triumph of faith and loyalty
+   an extraordinary wave of emotions swept over the south 
+     -> an extraordinary wave of emotion swept over the south
+   harry feeling pride but not showing it saluted and left the room going at once to madame doulonnais where he had left his baggage 
+     -> harry feeling pride but not showing it saluted and left the room going at once to madame dulanay is where he had left his baggage
+   the gay the volatile and the beautiful 
+     -> the gay the vault and the beautiful
+   i was to see the sheep not necessarily close at hand or to get them in a single mob but to see enough of them here and there to feel easy that nothing had gone wrong 
+     -> i was to see the sheep not necessarily close at hand nor to get them in a single mob but to see enough of them here and there to feel easy that nothing had gone wrong
+   it is surprising how soon the eye becomes accustomed to missing 20 sheep out of 200 or 300 
+     -> it is surprising how soon the eye becomes accustomed to missing 20 sheep out of 2 or 300

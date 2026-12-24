@@ -8,7 +8,8 @@ the newest draft is shown, finished or not. When the pause is certain (300 ms), 
 pass corrects the text.
 
 show(kind, text, ms, info): kind is "first" (written after the pause began), "late" (shown by
-the deadline, perhaps unfinished) or "settled"; ms counts from the last sound.
+the deadline, perhaps unfinished), "fixed" (a newer pass changed the late text) or
+"settled" (the whole phrase written in one go); ms counts from the last sound.
 """
 import os
 import queue
@@ -17,7 +18,7 @@ import time
 
 import numpy as np
 
-from murmur_checked import RATE, Draft
+from draft import RATE, Draft
 
 BLOCK = 512
 
@@ -76,6 +77,7 @@ class LivePath:
                     faded=-99,
                     shown=False,
                     cut=False,
+                    late=None,
                     text="",
                 )
             return
@@ -86,7 +88,7 @@ class LivePath:
         if not p["quiet"]:
             if was and p["shown"]:
                 self.resumed += 1  # text was shown, but the person talked on
-            p["last"], p["shown"], p["cut"] = at, False, False
+            p["last"], p["shown"], p["cut"], p["late"] = at, False, False, None
             if n * BLOCK / RATE >= self.longest:
                 self._end(p, at)
             elif not self.busy and (at >= p["due"] or faded):
@@ -129,7 +131,7 @@ class LivePath:
             t0 = time.perf_counter()
             draft = p["draft"]
             if kind == "settle":
-                text = draft.run(sound)[0]
+                text = draft.whole(sound)
                 spent = time.perf_counter() - t0
                 self.work_s += spent
                 info = dict(seconds=len(sound) / RATE, work_ms=1e3 * spent)
@@ -156,12 +158,17 @@ class LivePath:
 
     def _first(self, p, last, text, asked, spent, late=False):
         with self.lock:
-            if p["shown"] or p["last"] != last or not text:
+            if p["last"] != last or not text:
                 return
-            p["shown"] = True
+            kind = "late" if late else "first"
+            if p["shown"]:  # only a late text can still be put right before it settles
+                if late or p["late"] is None or p["late"] == text:
+                    return
+                kind = "fixed"
+            p["shown"], p["late"] = True, text if late else None
         now = time.perf_counter()
         info = dict(after_noticed_ms=1e3 * (now - asked), work_ms=1e3 * spent)
-        self.show("late" if late else "first", text, 1e3 * (now - last), info)
+        self.show(kind, text, 1e3 * (now - last), info)
 
     def _late(self, p, last):
         self._first(p, last, p["text"], last + BLOCK / RATE, 0.0, True)

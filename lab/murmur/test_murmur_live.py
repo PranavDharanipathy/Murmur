@@ -1,10 +1,8 @@
-"""The live path's timing, with a stand-in for the model. (openai environment)"""
+"""The live path's timing, with a stand-in for the model."""
 import time
 
+import murmur_live
 import numpy as np
-import pytest
-
-murmur_live = pytest.importorskip("murmur_live")
 
 
 class FakeDraft:
@@ -19,6 +17,9 @@ class FakeDraft:
         time.sleep(self.PASS_S)
         self.n = len(sound)
         return f"heard {self.n / 16000:.2f}", 0, 1
+
+    def whole(self, sound):
+        return self.run(sound)[0]
 
     def state(self):
         return dict(n=self.n)
@@ -55,3 +56,23 @@ def test_slow_passes_are_covered_by_the_deadline(monkeypatch):
 def test_talking_on_drops_the_early_text(monkeypatch):
     shown = play(monkeypatch, 0.02, TALK + [0.1] * 4 + TALK + PAUSE)
     assert [k for k, _ in shown].count("settled") == 1
+
+
+def test_a_late_text_is_put_right_as_soon_as_a_newer_pass_disagrees(monkeypatch):
+    shown = play(monkeypatch, 0.15, TALK + PAUSE)
+    kinds = [k for k, _ in shown]
+    assert kinds == ["late", "fixed", "settled"]
+    assert shown[0][1] < shown[1][1] < shown[2][1]
+
+
+def test_a_late_text_that_was_right_is_not_shown_again(monkeypatch):
+    monkeypatch.setattr(
+        FakeDraft, "run", lambda *a, **k: (time.sleep(0.15), "same")[1:] + (0, 1)
+    )
+    shown = play(monkeypatch, 0.15, TALK + PAUSE)
+    assert [k for k, _ in shown] == ["late", "settled"]
+
+
+def test_a_timely_text_is_never_fixed(monkeypatch):
+    shown = play(monkeypatch, 0.02, TALK + PAUSE)
+    assert "fixed" not in [k for k, _ in shown]

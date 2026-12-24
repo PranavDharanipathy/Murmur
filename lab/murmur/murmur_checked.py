@@ -7,17 +7,14 @@ in one step. Where the decoder would have written the same word, that word is do
 not, its own word is used and the check goes on from there. The sound per pass never exceeds
 WINDOW. Needs the PyTorch decoder: CTranslate2 replays given words one at a time.
 """
-import difflib
 import math
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 
-from joining import key
+from draft import RATE
 from murmur_torch import MurmurTorch
-
-RATE = 16000
 
 
 class Checked(MurmurTorch):
@@ -143,56 +140,3 @@ class Checked(MurmurTorch):
             if best is None or rank < best:
                 best, found = rank, j + 1
         return found
-
-
-class Draft:
-    """The text of one phrase, brought up to date by run(audio so far)."""
-
-    def __init__(self, engine, window_s=7.0, back_s=4.0):
-        self.e = engine
-        self.window, self.back = int(window_s * RATE), int(back_s * RATE)
-        self.start, self.head, self.tokens = 0, [], []
-        self.skip = self.heard = 0
-
-    def words(self, tokens):
-        groups = self.e.tok.split_to_word_tokens(tokens + [self.e.tok.eot])[1][:-1]
-        return groups, [self.e.tok.decode(g) for g in groups]  # with their spaces
-
-    def _quiet(self, audio):
-        """The quietest 0.1 s in the first 0.8 s of the shorter window."""
-        a = len(audio) - self.back
-        power = audio[a : a + int(0.8 * RATE)].astype(np.float64) ** 2
-        smooth = np.convolve(power, np.ones(1600), "valid")[::160]
-        return a + int(np.argmin(smooth)) * 160 + 800
-
-    def run(self, audio, may_move=True, stop=None):
-        """Returns (text, seconds heard, decoder steps)."""
-        e, moving = self.e, may_move and len(audio) - self.start > self.window
-        start, guess = self.start, self.tokens
-        if moving:
-            start = self._quiet(audio)
-            groups, _ = self.words(self.tokens)
-            part = (start - self.start) / max(1, self.heard - self.start)
-            guess = [t for g in groups[int(len(groups) * part) :] for t in g]
-        clip = audio[start:]
-        seconds = len(clip) / RATE
-        tokens, _ = e.write(*e.hear(clip), int(16 + 8 * seconds), guess, stop)
-        if moving:
-            old, new = self.words(self.tokens)[1], self.words(tokens)[1]
-            a, b = [key(w) for w in old], [key(w) for w in new]
-            m = difflib.SequenceMatcher(None, a, b, autojunk=False).find_longest_match()
-            if m.size >= 2:
-                self.head = self.head + old[self.skip : m.a + m.size // 2]
-                self.skip, self.start = m.b + m.size // 2, start
-                self.tokens, self.heard = tokens, len(audio)
-            return self.text(), seconds, e.steps
-        self.tokens, self.heard = tokens, len(audio)
-        return self.text(), seconds, e.steps
-
-    def state(self):
-        """What run() changes, to go back to if a pass is dropped."""
-        keep = ("start", "head", "tokens", "skip", "heard")
-        return {k: getattr(self, k) for k in keep}
-
-    def text(self):
-        return "".join(self.head + self.words(self.tokens)[1][self.skip :]).strip()

@@ -11,8 +11,9 @@ import time
 import numpy as np
 import torch
 
+from draft import RATE
 from joining import key
-from murmur_checked import RATE, Checked
+from murmur_checked import Checked
 
 model, path, count = sys.argv[1], sys.argv[2], int(sys.argv[3])
 e = Checked(model, device="cuda", dtype=torch.float16, margin_s=1.0, fill=False)

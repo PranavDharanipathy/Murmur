@@ -14,8 +14,9 @@ import time
 import numpy as np
 import torch
 
+from draft import RATE
 from live import watch_card
-from murmur_checked import RATE, Checked
+from murmur_checked import Checked
 from murmur_live import BLOCK, LivePath, above_normal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,15 +34,21 @@ def main():
         MODEL, device="cuda", dtype=torch.float16, margin_s=1.0, fill=False
     )
     warm = max((i["audio"] for i in items), key=len)
-    for s in (1, 2, 3, 4, 5, 6, 7):
+    for s in (1, 2, 3, 4, 5, 6, 7, 10, 15):
         engine.write(*engine.hear(warm[: s * RATE]), 40)
     shown, phrases, hyps, firsts = [], [], [], []
 
     def show(kind, text, ms, info):
         shown.append((kind, text, ms, info))
         if kind == "settled":  # the phrase is over: keep the last text shown before it
-            early = [s for s in shown[:-1] if s[0] != "settled"]
-            phrases.append(dict(first=early[-1] if early else None, settled=shown[-1]))
+            early = [s for s in shown[:-1] if s[0] in ("first", "late")]
+            fixed = [s for s in shown[:-1] if s[0] == "fixed"]
+            first = early[-1] if early else None
+            # a fix belongs to the text it followed, not to one dropped before
+            after = first and [s for s in fixed if shown.index(s) > shown.index(first)]
+            phrases.append(
+                dict(first=first, fixed=after[-1] if after else None, settled=shown[-1])
+            )
             shown.clear()
 
     live = LivePath(engine, show, fade=float(fade))
@@ -90,6 +97,13 @@ def main():
         shown_by_deadline=sum(
             bool(p["first"]) and p["first"][0] == "late" for p in phrases
         ),
+        late_ms=stats([f[2] for f in first if f[0] == "late"]),
+        fixed=sum(p["fixed"] is not None for p in phrases),
+        fixed_ms=stats([p["fixed"][2] for p in phrases if p["fixed"]]),
+        work_after_pause_ms=stats(
+            [f[3]["work_ms"] for f in first if f[0] == "first" and "work_ms" in f[3]]
+        ),
+        settle_work_ms=stats([p["settled"][3]["work_ms"] for p in phrases]),
         text_changed=sum(f[1] != p["settled"][1] for f, p in zip(first, phrases)),
         early_texts_dropped=live.resumed,
         passes=live.passes,

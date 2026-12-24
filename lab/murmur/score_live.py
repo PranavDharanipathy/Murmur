@@ -20,6 +20,16 @@ def wer(row, key):
     return 100 * jiwer.wer(refs, hyps)
 
 
+def doubled(row, key):
+    """Words written twice in a row more often than the speaker said them twice."""
+
+    def pairs(texts):
+        w = [norm(t).split() for t in texts]
+        return sum(a == b for t in w for a, b in zip(t, t[1:]))
+
+    return max(0, pairs(row[key]) - pairs(row["refs"]))
+
+
 def listed(row):
     return row.get("names_list", row["mode"] != "murmur-checked")
 
@@ -42,5 +52,6 @@ for r in rows:
     print(
         f"{r['mode']:15s}{start:16s}{'list' if listed(r) else 'no list':8s}"
         f" first {times}  WER {wer(r, 'first_texts'):.2f}% then {wer(r, 'hyps'):.2f}%"
+        f"  doubled {doubled(r, 'first_texts')}/{doubled(r, 'hyps')}"
         f"  dropped {dropped}  {r['power_mean_w']} W  cpu {r.get('cpu_mean', '?')}%"
     )
