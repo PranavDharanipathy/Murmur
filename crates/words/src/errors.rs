@@ -2,7 +2,8 @@
 //!
 //! Often several ways are equally cheap but count differently: one word put in and one left out,
 //! or two wrong words. The choice here is that of rapidfuzz, so the counts are those of jiwer.
-//! For texts of thousands of words rapidfuzz works in parts and may choose another way.
+//! For texts of thousands of words rapidfuzz first cuts the task in two, which may lead to another
+//! way; `align` cuts at the same places.
 
 use std::ops::Range;
 
@@ -72,12 +73,73 @@ impl WordErrors {
 
 /// The edits from reference to hypothesis, in order.
 pub fn align<T: PartialEq>(reference: &[T], hypothesis: &[T]) -> Vec<Piece> {
+    let mut edits = vec![];
+    add_edits(reference, hypothesis, usize::MAX, &mut edits);
+    let mut pieces: Vec<Piece> = vec![];
+    let (mut i, mut j) = (0, 0);
+    for edit in edits {
+        if pieces.last().is_none_or(|p| p.edit != edit) {
+            pieces.push(Piece { edit, reference: i..i, hypothesis: j..j });
+        }
+        i += usize::from(edit != Edit::Insert);
+        j += usize::from(edit != Edit::Delete);
+        let piece = pieces.last_mut().unwrap();
+        piece.reference.end = i;
+        piece.hypothesis.end = j;
+    }
+    pieces
+}
+
+/// Rapidfuzz cuts a task in two if its table would take more bytes than this.
+const TABLE: usize = 1 << 20;
+
+/// `most` is a distance that the two are known not to exceed.
+fn add_edits<T: PartialEq>(a: &[T], b: &[T], most: usize, edits: &mut Vec<Edit>) {
     let same = |(a, b): &(&T, &T)| a == b;
-    let head = reference.iter().zip(hypothesis).take_while(same).count();
-    let (a, b) = (&reference[head..], &hypothesis[head..]);
+    let head = a.iter().zip(b).take_while(same).count();
+    let (a, b) = (&a[head..], &b[head..]);
     let tail = a.iter().rev().zip(b.iter().rev()).take_while(same).count();
     let (a, b) = (&a[..a.len() - tail], &b[..b.len() - tail]);
+    edits.extend(std::iter::repeat_n(Edit::Equal, head));
+    let most = most.min(a.len().max(b.len()));
+    let band = a.len().min(2 * most + 1);
+    if 2 * band * b.len() / 8 < TABLE || a.len() < 65 || b.len() < 10 {
+        add_table_edits(a, b, edits);
+    } else {
+        let middle = b.len() / 2;
+        let (left, right) = b.split_at(middle);
+        let before = distances(a.iter(), left.iter(), a.len());
+        let mut after = distances(a.iter().rev(), right.iter().rev(), a.len());
+        after.reverse();
+        // the first of the cheapest places to cut
+        let cost = |&i: &usize| before[i] + after[i];
+        let cut = (0..=a.len()).min_by_key(cost).unwrap();
+        add_edits(&a[..cut], left, before[cut], edits);
+        add_edits(&a[cut..], right, after[cut], edits);
+    }
+    edits.extend(std::iter::repeat_n(Edit::Equal, tail));
+}
 
+/// The distances of all beginnings of `a` to the whole of `b`.
+fn distances<'a, T: PartialEq + 'a>(
+    a: impl Iterator<Item = &'a T> + Clone,
+    b: impl Iterator<Item = &'a T>,
+    width: usize,
+) -> Vec<usize> {
+    let mut row: Vec<usize> = (0..=width).collect();
+    for (j, word) in b.enumerate() {
+        let mut corner = row[0];
+        row[0] = j + 1;
+        for (i, x) in a.clone().enumerate() {
+            let swapped = corner + usize::from(x != word);
+            corner = row[i + 1];
+            row[i + 1] = swapped.min(corner + 1).min(row[i] + 1);
+        }
+    }
+    row
+}
+
+fn add_table_edits<T: PartialEq>(a: &[T], b: &[T], out: &mut Vec<Edit>) {
     // change[j][i]: how the distance grows with the i-th reference word, after j other words
     let width = a.len();
     let mut change = vec![1i8; width * (b.len() + 1)];
@@ -93,7 +155,7 @@ pub fn align<T: PartialEq>(reference: &[T], hypothesis: &[T]) -> Vec<Piece> {
         }
     }
 
-    let mut edits = vec![Edit::Equal; tail];
+    let mut edits = vec![];
     let (mut i, mut j) = (a.len(), b.len());
     while i > 0 && j > 0 {
         if change[j * width + i - 1] == 1 {
@@ -111,21 +173,7 @@ pub fn align<T: PartialEq>(reference: &[T], hypothesis: &[T]) -> Vec<Piece> {
     }
     edits.extend(std::iter::repeat_n(Edit::Delete, i));
     edits.extend(std::iter::repeat_n(Edit::Insert, j));
-    edits.extend(std::iter::repeat_n(Edit::Equal, head));
-
-    let mut pieces: Vec<Piece> = vec![];
-    let (mut i, mut j) = (0, 0);
-    for edit in edits.into_iter().rev() {
-        if pieces.last().is_none_or(|p| p.edit != edit) {
-            pieces.push(Piece { edit, reference: i..i, hypothesis: j..j });
-        }
-        i += usize::from(edit != Edit::Insert);
-        j += usize::from(edit != Edit::Delete);
-        let piece = pieces.last_mut().unwrap();
-        piece.reference.end = i;
-        piece.hypothesis.end = j;
-    }
-    pieces
+    out.extend(edits.into_iter().rev());
 }
 
 /// Places of the reference and hypothesis words that are the same word.

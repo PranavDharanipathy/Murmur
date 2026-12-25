@@ -1,0 +1,193 @@
+engine,round,recording,ms
+murmur fixed,1,0,29.45
+murmur fixed,1,1,118.00
+murmur fixed,1,2,321.23
+murmur fixed,1,3,345.96
+murmur fixed,1,4,252.37
+murmur fixed,1,5,545.54
+murmur fixed,1,6,349.77
+murmur fixed,1,7,62.47
+murmur fixed,1,8,270.17
+murmur fixed,1,9,125.61
+murmur fixed,1,10,313.25
+murmur fixed,1,11,27.68
+murmur fixed,1,12,35.04
+murmur fixed,1,13,46.48
+murmur fixed,1,14,279.65
+murmur fixed,1,15,9.13
+murmur fixed,1,16,21.14
+murmur fixed,1,17,58.49
+murmur fixed,1,18,154.40
+murmur fixed,1,19,117.45
+murmur fixed,1,20,144.26
+murmur fixed,1,21,88.17
+murmur fixed,1,22,143.79
+murmur fixed,1,23,53.80
+murmur fixed,2,0,8.29
+murmur fixed,2,1,19.71
+murmur fixed,2,2,14.92
+murmur fixed,2,3,22.11
+murmur fixed,2,4,16.44
+murmur fixed,2,5,49.93
+murmur fixed,2,6,18.57
+murmur fixed,2,7,8.60
+murmur fixed,2,8,11.61
+murmur fixed,2,9,11.73
+murmur fixed,2,10,12.70
+murmur fixed,2,11,8.07
+murmur fixed,2,12,8.47
+murmur fixed,2,13,15.48
+murmur fixed,2,14,16.37
+murmur fixed,2,15,8.37
+murmur fixed,2,16,17.10
+murmur fixed,2,17,18.90
+murmur fixed,2,18,17.66
+murmur fixed,2,19,10.50
+murmur fixed,2,20,43.20
+murmur fixed,2,21,22.06
+murmur fixed,2,22,18.25
+murmur fixed,2,23,19.28
+murmur fixed,3,0,8.42
+murmur fixed,3,1,11.06
+murmur fixed,3,2,15.33
+murmur fixed,3,3,16.09
+murmur fixed,3,4,15.83
+murmur fixed,3,5,25.13
+murmur fixed,3,6,18.15
+murmur fixed,3,7,8.08
+murmur fixed,3,8,12.00
+murmur fixed,3,9,12.85
+murmur fixed,3,10,13.80
+murmur fixed,3,11,9.44
+murmur fixed,3,12,8.13
+murmur fixed,3,13,13.92
+murmur fixed,3,14,16.71
+murmur fixed,3,15,10.27
+murmur fixed,3,16,15.50
+murmur fixed,3,17,19.47
+murmur fixed,3,18,70.33
+murmur fixed,3,19,10.41
+murmur fixed,3,20,10.08
+murmur fixed,3,21,8.15
+murmur fixed,3,22,26.24
+murmur fixed,3,23,18.63
+murmur fixed,4,0,26.38
+murmur fixed,4,1,35.19
+murmur fixed,4,2,15.63
+murmur fixed,4,3,16.52
+murmur fixed,4,4,18.49
+murmur fixed,4,5,65.83
+murmur fixed,4,6,17.66
+murmur fixed,4,7,8.16
+murmur fixed,4,8,13.44
+murmur fixed,4,9,15.61
+murmur fixed,4,10,24.37
+murmur fixed,4,11,8.95
+murmur fixed,4,12,8.23
+murmur fixed,4,13,14.59
+murmur fixed,4,14,66.18
+murmur fixed,4,15,8.37
+murmur fixed,4,16,14.26
+murmur fixed,4,17,20.93
+murmur fixed,4,18,19.83
+murmur fixed,4,19,9.96
+murmur fixed,4,20,9.45
+murmur fixed,4,21,8.14
+murmur fixed,4,22,56.35
+murmur fixed,4,23,20.04
+faster-whisper after the pause,1,0,544.52
+faster-whisper awake,1,0,462.97
+faster-whisper after the pause,1,1,408.27
+faster-whisper awake,1,1,475.61
+faster-whisper after the pause,1,2,252.00
+faster-whisper awake,1,2,614.39
+faster-whisper after the pause,1,3,397.24
+faster-whisper awake,1,3,233.51
+faster-whisper after the pause,1,4,370.48
+faster-whisper awake,1,4,261.22
+faster-whisper after the pause,1,5,348.07
+faster-whisper awake,1,5,260.23
+faster-whisper after the pause,1,6,568.92
+faster-whisper awake,1,6,231.15
+faster-whisper after the pause,1,7,299.27
+faster-whisper awake,1,7,426.14
+faster-whisper after the pause,1,8,459.75
+faster-whisper awake,1,8,430.97
+faster-whisper after the pause,1,9,240.42
+faster-whisper awake,1,9,446.59
+faster-whisper after the pause,1,10,518.36
+faster-whisper awake,1,10,348.25
+faster-whisper after the pause,1,11,446.37
+faster-whisper awake,1,11,276.01
+faster-whisper after the pause,1,12,396.36
+faster-whisper awake,1,12,243.22
+faster-whisper after the pause,1,13,445.02
+faster-whisper awake,1,13,290.51
+faster-whisper after the pause,1,14,419.49
+faster-whisper awake,1,14,413.26
+faster-whisper after the pause,1,15,360.58
+faster-whisper awake,1,15,341.69
+faster-whisper after the pause,1,16,376.19
+faster-whisper awake,1,16,429.93
+faster-whisper after the pause,1,17,391.26
+faster-whisper awake,1,17,388.27
+faster-whisper after the pause,1,18,231.87
+faster-whisper awake,1,18,356.68
+faster-whisper after the pause,1,19,341.53
+faster-whisper awake,1,19,206.03
+faster-whisper after the pause,1,20,357.52
+faster-whisper awake,1,20,230.47
+faster-whisper after the pause,1,21,389.24
+faster-whisper awake,1,21,206.55
+faster-whisper after the pause,1,22,431.66
+faster-whisper awake,1,22,259.22
+faster-whisper after the pause,1,23,390.39
+faster-whisper awake,1,23,274.52
+faster-whisper after the pause,2,0,586.15
+faster-whisper awake,2,0,199.94
+faster-whisper after the pause,2,1,611.39
+faster-whisper awake,2,1,464.86
+faster-whisper after the pause,2,2,523.69
+faster-whisper awake,2,2,618.57
+faster-whisper after the pause,2,3,220.05
+faster-whisper awake,2,3,669.84
+faster-whisper after the pause,2,4,359.78
+faster-whisper awake,2,4,265.55
+faster-whisper after the pause,2,5,398.97
+faster-whisper awake,2,5,295.32
+faster-whisper after the pause,2,6,362.47
+faster-whisper awake,2,6,270.93
+faster-whisper after the pause,2,7,437.10
+faster-whisper awake,2,7,237.62
+faster-whisper after the pause,2,8,512.68
+faster-whisper awake,2,8,594.05
+faster-whisper after the pause,2,9,726.72
+faster-whisper awake,2,9,452.67
+faster-whisper after the pause,2,10,230.09
+faster-whisper awake,2,10,670.64
+faster-whisper after the pause,2,11,334.46
+faster-whisper awake,2,11,230.62
+faster-whisper after the pause,2,12,324.89
+faster-whisper awake,2,12,225.93
+faster-whisper after the pause,2,13,706.68
+faster-whisper awake,2,13,268.98
+faster-whisper after the pause,2,14,701.40
+faster-whisper awake,2,14,629.54
+faster-whisper after the pause,2,15,646.43
+faster-whisper awake,2,15,517.44
+faster-whisper after the pause,2,16,473.21
+faster-whisper awake,2,16,943.69
+faster-whisper after the pause,2,17,352.73
+faster-whisper awake,2,17,250.64
+faster-whisper after the pause,2,18,395.07
+faster-whisper awake,2,18,264.22
+faster-whisper after the pause,2,19,371.73
+faster-whisper awake,2,19,200.47
+faster-whisper after the pause,2,20,208.51
+faster-whisper awake,2,20,259.61
+faster-whisper after the pause,2,21,289.92
+faster-whisper awake,2,21,185.83
+faster-whisper after the pause,2,22,357.94
+faster-whisper awake,2,22,219.84
+faster-whisper after the pause,2,23,309.15
+faster-whisper awake,2,23,240.09

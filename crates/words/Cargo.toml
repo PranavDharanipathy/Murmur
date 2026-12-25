@@ -4,5 +4,10 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+# only for examples/names.rs, to run it with the real engine
+engine = ["dep:nano"]
+
 [dependencies]
+nano = { path = "../nano", optional = true }
 serde_json = "1"

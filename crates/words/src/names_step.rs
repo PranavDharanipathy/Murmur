@@ -12,6 +12,9 @@
 //! alone unless they are capitalized in mid-sentence and sound just like the name ("Doctor Win"
 //! for Nguyen). So a name that sounds like an everyday word stays wrong when the engine writes
 //! that word in lower case: text alone can't tell "ask Rain" from "ask rain".
+//!
+//! `NamesStep` gives Python's answers, its mistakes included, as something to compare with. Programs
+//! should use `correct::Names`.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
@@ -139,6 +142,26 @@ pub fn ipa_sound(text: &str) -> String {
     squeeze(&out)
 }
 
+/// How to write the sounds that have no letter, for `ipa_letters`.
+const READ: [(char, &str); 10] = [
+    ('C', "ch"),
+    ('J', "j"),
+    ('O', "oh"),
+    ('A', "ay"),
+    ('I', "ee"),
+    ('U', "oo"),
+    ('S', "sh"),
+    ('T', "th"),
+    ('N', "ng"),
+    ('Y', "y"),
+];
+
+/// A pronunciation in IPA as plain letters.
+pub fn ipa_letters(text: &str) -> String {
+    let letters = |c: char| READ.iter().find(|r| r.0 == c).map_or(c.into(), |r| r.1.to_string());
+    ipa_sound(text).chars().map(letters).collect()
+}
+
 const SOUNDS: &str = "abcdefghijklmnopqrstuvwxyzAIOUSCJTNY";
 const VOWELS: &str = "aeiouAIOU";
 const GROUPS: [&str; 16] = [
@@ -185,7 +208,7 @@ static COSTS: LazyLock<Costs> = LazyLock::new(|| {
 });
 
 /// Sounds as places in `SOUNDS`.
-fn codes(sounds: &str) -> Vec<u8> {
+pub(crate) fn codes(sounds: &str) -> Vec<u8> {
     sounds.chars().map(|c| SOUNDS.find(c).expect("a known sound") as u8).collect()
 }
 
@@ -241,14 +264,21 @@ impl NameBook {
     /// Places in the text nearer than `limit` to a name, closest first, of at most `most` words.
     pub fn spans(&self, text: &str, limit: f64, most: usize) -> Vec<Place> {
         let words: Vec<Vec<u8>> = split(text).map(|w| codes(&sound(w))).collect();
-        self.near(&words.iter().collect::<Vec<_>>(), limit, most)
+        self.near(&words.iter().collect::<Vec<_>>(), words.len(), limit, most)
     }
 
-    fn near(&self, words: &[&Vec<u8>], limit: f64, most: usize) -> Vec<Place> {
+    /// Only places that start in the first `starts` words.
+    pub(crate) fn near(
+        &self,
+        words: &[&Vec<u8>],
+        starts: usize,
+        limit: f64,
+        most: usize,
+    ) -> Vec<Place> {
         let longest = 2 * self.forms.iter().map(|f| f.codes.len()).max().unwrap_or(0);
         let mut found = vec![];
         let mut row = vec![];
-        for first in 0..words.len() {
+        for first in 0..starts {
             // the sounds that follow this word, and where each word ends
             let (mut run, mut ends) = (vec![], vec![]);
             for (k, word) in words[first..].iter().take(most).enumerate() {
@@ -257,13 +287,24 @@ impl NameBook {
                     ends.push((run.len(), first + k + 1));
                 }
             }
-            let Some(&(length, _)) = ends.last() else { continue };
             for form in &self.forms {
+                // Longer runs are too far away: each sound too many costs at least this.
+                const LEAST: f64 = 0.35;
+                let size = form.codes.len() as f64;
+                let far = |e: &&(usize, usize)| (e.0 as f64 - size) * LEAST > limit * e.0 as f64;
+                let Some(&(length, _)) = ends.iter().rev().find(|e| e.0 as f64 <= size || !far(e))
+                else {
+                    continue;
+                };
                 row.clear();
                 row.extend_from_slice(&form.skips);
                 let mut ends = ends.iter().peekable();
+                // Distances only grow, so past this no end can be near. The margin is for rounding.
+                let hopeless = (limit * form.codes.len().max(length) as f64) as f32 + 0.01;
                 for (step, &c) in run[..length].iter().enumerate() {
-                    hear(&mut row, form, c as usize);
+                    if hear(&mut row, form, c as usize) > hopeless {
+                        break;
+                    }
                     if let Some(&(_, last)) = ends.next_if(|e| e.0 == step + 1) {
                         let size = form.codes.len();
                         let distance = f64::from(row[size]) / size.max(step + 1) as f64;
@@ -290,17 +331,21 @@ impl NameBook {
 
 /// One step of the edit distance: `row[k]` is the distance of the sounds so far to the first k of
 /// the form. The order of the additions matters: Python's numbers are rounded the same way.
-fn hear(row: &mut [f32], form: &Form, c: usize) {
+/// Returns the smallest distance.
+fn hear(row: &mut [f32], form: &Form, c: usize) -> f32 {
     let (missed, swaps) = (COSTS.skip[c], &COSTS.swap[c]);
     let mut left = row[0];
     row[0] += missed;
     let mut least = row[0];
+    let mut nearest = row[0];
     for ((d, &skips), &sound) in row[1..].iter_mut().zip(&form.skips[1..]).zip(&form.codes) {
         let here = (*d + missed).min(left + swaps[sound as usize]);
         left = *d;
         least = least.min(here - skips);
         *d = least + skips;
+        nearest = nearest.min(*d);
     }
+    nearest
 }
 
 const TITLES: [&str; 6] = ["dr", "mr", "mrs", "ms", "st", "prof"];
@@ -381,7 +426,7 @@ fn bare(word: &str) -> String {
     word.chars().filter(|&c| is_word(c) || c == '\'').collect()
 }
 
-fn is_title(word: &str) -> bool {
+pub(crate) fn is_title(word: &str) -> bool {
     TITLES.contains(&word.to_lowercase().as_str())
 }
 
@@ -492,7 +537,7 @@ impl<C: Fn(&str) -> bool> NamesStep<C> {
             }
             let (start, end) = (start.saturating_sub(MOST - 1), words.len().min(end + MOST));
             let sounds: Vec<&Vec<u8>> = words[start..end].iter().map(|w| &w.sounds).collect();
-            for place in self.book.near(&sounds, reach, MOST) {
+            for place in self.book.near(&sounds, sounds.len(), reach, MOST) {
                 out.push(Place { first: place.first + start, last: place.last + start, ..place });
             }
         }

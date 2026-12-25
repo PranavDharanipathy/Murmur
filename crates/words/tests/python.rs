@@ -9,6 +9,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use serde_json::Value;
+use words::correct;
 use words::errors::{Edit, WordErrors, align};
 use words::names::NameLists;
 use words::names_step::{self, NameBook, NamesStep, ascii, ipa_sound};
@@ -194,6 +195,7 @@ fn time_per_phrase() {
         let listed: Vec<String> = all.iter().map(|n| n.0.clone()).collect();
         let step = NamesStep::new(&all, |w: &str| cases.is_usual(w));
         let like = Lookalikes::new(&listed, &plain, |w: &str| !cases.is_usual(w));
+        let new = correct::Names::new(&all, |w: &str| cases.is_usual(w));
         let texts: Vec<&str> = list(&group["texts"]).iter().map(|t| text(&t[0])).collect();
         let time = |what: &str, run: &dyn Fn(&str)| {
             run(texts[0]);
@@ -204,6 +206,11 @@ fn time_per_phrase() {
         };
         time("Lookalikes", &|t| drop(std::hint::black_box(like.find(t, 3))));
         time("NamesStep", &|t| drop(std::hint::black_box(step.fix(t))));
+        time("correct::Names", &|t| drop(std::hint::black_box(new.suggest(t))));
+        let quiet = "The doctor asked my brother about the evening, and he said it was closed.";
+        time("correct::Names, everyday words", &|_| drop(std::hint::black_box(new.suggest(quiet))));
+        let rare = "The doctor asked my brother about the zymurgy, and he said it was obsolete.";
+        time("correct::Names, two rare words", &|_| drop(std::hint::black_box(new.suggest(rare))));
         time("normalize", &|t| drop(std::hint::black_box(normalize(t))));
     }
 }

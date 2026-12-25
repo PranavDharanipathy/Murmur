@@ -9,6 +9,9 @@
 //! pronunciation: how it is said, in plain letters. Then the text is compared with that instead
 //! of the spelling. Pronunciations may be two words ("fan shaw"), so two words in a row are tried
 //! as well.
+//!
+//! `SoundNames` and `Lookalikes::find` give Python's answers, their mistakes included, as something to
+//! compare with. Programs should use `correct::Names`.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
@@ -228,15 +231,20 @@ pub struct Lookalikes<R> {
 impl<R: Fn(&str) -> bool> Lookalikes<R> {
     pub fn new(names: &[String], said: &Said, is_rare: R) -> Lookalikes<R> {
         let said: HashMap<&String, &Vec<String>> = said.iter().map(|(n, w)| (n, w)).collect();
-        let mut ways = vec![];
+        let mut out = Lookalikes { near: 0.55, is_rare, known: lower_set(names), ways: vec![] };
         for n in names {
             for way in [n].into_iter().chain(said.get(n).into_iter().copied().flatten()) {
-                let way = Way::new(way, n);
-                let (letters, sounds) = (counts(&way.letters), counts(&way.sounds));
-                ways.push((way, letters, sounds));
+                out.learn(n, way);
             }
         }
-        Lookalikes { near: 0.55, is_rare, known: lower_set(names), ways }
+        out
+    }
+
+    /// Adds a way a name is said, in plain letters.
+    pub fn learn(&mut self, name: &str, way: &str) {
+        let way = Way::new(way, name);
+        let (letters, sounds) = (counts(&way.letters), counts(&way.sounds));
+        self.ways.push((way, letters, sounds));
     }
 
     /// Likeness and name of every listed name that sounds roughly like the text.

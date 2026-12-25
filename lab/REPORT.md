@@ -307,6 +307,37 @@ With the guard 23 of 391 phrases were below 8 times, the smallest 4.0. Times: `l
 
 Not tested: real rooms (coughs, television, distant voices), other languages, more than two voices for the short answers, the live app with the guard, and any way to keep the card awake.
 
+## 17. After a pause, December 25
+
+**Cause.** After some seconds without work the card's memory slows down from 9000 to 405 MHz (states P5 and P8). The next phrase then takes 150 to 210 ms instead of about 20. A slower core alone does no harm. Tiny work every 0.2 s, as before, did not always prevent it: once in 3 calm tries the card slept all the same. How long tiny work takes does not show whether the card is awake.
+
+**Fix, in `crates/live/src/awake.rs`.** While the app listens there is tiny work every 0.1 s. The first sound after a quiet second, and the start of every phrase, are followed by steady tiny work for 0.6 s, so that the card wakes up while the person still talks. No driver or system setting is changed.
+
+**Live app, 8 s of silence before each of 24 recordings (32 phrases, 8 of them short answers).** Milliseconds from the last sound to the first text on the screen: typical / slowest 5% / slowest.
+
+| | Phrases | First text | Late, unfinished texts | Words wrong in the final texts |
+|---|---|---|---|---|
+| faster-whisper (needs the whole pause) | 64 | 641 / 941 / 1390 | 0 | 5.8% |
+| Python Murmur | 32 | 96 / 414 / 649 | 17 | 16.5% |
+| Murmur, card may sleep | 32 | 40 / 71 / 82 | 5 | 2.9% |
+| Murmur, only the wake-up at the first sound | 64 | 39 / 47 / 56 | 0 | 2.9% |
+| **Murmur, fixed** | 64 | **39 / 45 / 71** | **0** | **2.9%** |
+
+Taking Murmur's slowest try and faster-whisper's fastest for each phrase, the first text came at least 9.2 times sooner, typically 14 times. The Python Murmur was 5 to 6 ms sooner on 2 of 32 phrases, because it may show a draft written just before the voice stopped. The final text comes 0.32 s after the last sound for Murmur, because it waits 0.3 s to be sure that the phrase is over.
+
+**The engine alone, whole phrase after 8 s of silence, the same 24 recordings.** Samples to text:
+
+| | Typical | Slowest 5% | Slowest |
+|---|---|---|---|
+| faster-whisper after the pause, 2 rounds | 391 | 682 | 727 |
+| faster-whisper, card awake | 275 | 656 | 944 |
+| Murmur, fixed, rounds 2 to 4 | 15.6 | 52.8 | 70.3 |
+| Murmur, fixed, round 1 | 121.8 | 349.2 | 545.5 |
+
+Round 1 was slow and is not explained: the card's readings of that round were lost. In the last two rounds, with every reading kept, the card was awake in 48 of 48 tries, and 3 of the 4 slowest phrases (56 to 70 ms) came while another program used more than half of the card. So the sleeping card is dealt with, a busy one is not.
+
+**Cost.** Tiny work every 0.1 s took the card from about 8.5 to 12.4 W in calm pauses, 4 W more while the app listens. On battery it stops after 2 minutes without sound; the first sound then wakes the card. The heat over an hour, and the fix on battery, were not measured.
+
 ## Live app
 
 `lab/murmur/live.py` transcribes from the microphone on this PC only and saves nothing. Measured by playing 5 recordings (10.8 min, 137 phrases) through it at normal speed: Murmur's own work after a phrase ends took 67 ms at the median and 269 ms in the slowest 5%, with 2.57% word error. The simulated figures above are lower than this. The 0.3 s pause that ends a phrase comes on top.

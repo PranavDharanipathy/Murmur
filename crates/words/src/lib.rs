@@ -1,5 +1,6 @@
 //! Names, word errors and text rules: everything Murmur does with finished text.
 
+pub mod correct;
 pub mod errors;
 pub mod names;
 pub mod names_step;
