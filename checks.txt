@@ -3,7 +3,8 @@
 =rust format | cargo fmt --all --check | crates/**/*.rs crates/*/Cargo.toml Cargo.toml rustfmt.toml
 =rust lint | cargo clippy --offline --workspace --all-targets -q -- -D warnings | crates/** Cargo.toml Cargo.lock
 =rust tests | cargo test --offline --workspace -q | crates/** Cargo.toml Cargo.lock
-lab/murmur/test_*.py | ../venv-fw/Scripts/python.exe -m pytest -q -p no:cacheprovider {*} | +imports setup.cfg
 tests/test_*.py | ../venv-fw/Scripts/python.exe -m pytest -q -p no:cacheprovider {*} | +imports setup.cfg tests/data/**
-lab/**/*.py | ../venv-fw/Scripts/python.exe -m black -q --workers 1 --check {*} | setup.cfg
-lab/**/*.py | ../venv-fw/Scripts/python.exe -m flake8 -j 1 {*} | setup.cfg
+lab/*.py | ../venv-fw/Scripts/python.exe -m black -q --workers 1 --check {*} | setup.cfg
+lab/*.py | ../venv-fw/Scripts/python.exe -m flake8 -j 1 {*} | setup.cfg
+crates/live/children/*.py | ../venv-fw/Scripts/python.exe -m black -q --workers 1 --check {*} | setup.cfg
+crates/live/children/*.py | ../venv-fw/Scripts/python.exe -m flake8 -j 1 {*} | setup.cfg

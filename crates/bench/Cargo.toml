@@ -1,0 +1,10 @@
+[package]
+name = "bench"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+nano = { path = "../nano" }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+words = { path = "../words" }

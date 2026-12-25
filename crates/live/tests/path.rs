@@ -222,6 +222,11 @@ fn play(plan: Plan, talk: Talk) -> Played {
     play_with(plan, Rules::murmur(), talk, |_, _| {})
 }
 
+/// Without showing a draft before the text that is written after the last sound.
+fn patient() -> Rules {
+    Rules { instant: 0, ..Rules::murmur() }
+}
+
 fn costs(seconds: f64) -> Plan {
     Plan { cost: Cell::new(seconds), ..Plan::default() }
 }
@@ -238,7 +243,7 @@ fn all(words: std::ops::Range<usize>) -> String {
 
 #[test]
 fn quick_passes_answer_soon_after_the_last_sound() {
-    let p = play(costs(0.01), say(4).quiet(PAUSE));
+    let p = play_with(costs(0.01), patient(), say(4).quiet(PAUSE), |_, _| {});
     let kinds = p.kinds();
     assert_eq!(kinds.iter().map(|k| k.0).collect::<Vec<_>>(), [Show::First, Show::Final]);
     // one quiet block, at most one draft in the way, and the work
@@ -290,7 +295,7 @@ fn a_late_text_that_was_right_is_not_shown_again() {
 #[test]
 fn a_timely_text_is_never_fixed() {
     let counting = Plan { text: Box::new(|s, _| format!("heard {}", s.len())), ..Plan::default() };
-    let p = play(counting, say(4).quiet(PAUSE));
+    let p = play_with(counting, patient(), say(4).quiet(PAUSE), |_, _| {});
     assert!(p.texts(Show::Fixed).is_empty() && p.texts(Show::Late).is_empty());
 }
 
@@ -475,11 +480,33 @@ fn a_fading_voice_gets_a_draft_before_the_end() {
 }
 
 #[test]
+fn a_fresh_draft_is_shown_at_once_and_then_checked() {
+    let talk = || say(4).values(&[0.6]).quiet(PAUSE);
+    let kinds = |p: &Played| p.kinds().iter().map(|k| k.0).collect::<Vec<_>>();
+    let p = play(costs(0.01), talk());
+    assert_eq!(p.kinds()[0], (Show::First, 32));
+    assert_eq!(kinds(&p), [Show::First, Show::Final]); // it was right
+    assert_eq!(p.calls("first").len(), 1);
+    // a wrong one is put right as soon as the whole phrase is written
+    let hasty = |sound: &[f32], call: &str| match call {
+        "ahead" => format!("{} what", words(sound)),
+        _ => words(sound),
+    };
+    let p = play(Plan { text: Box::new(hasty), ..Plan::default() }, talk());
+    assert_eq!(kinds(&p), [Show::First, Show::Fixed, Show::Final]);
+    assert!(p.kinds()[1].1 <= 52, "{:?}", p.kinds());
+    assert_eq!(p.texts(Show::Fixed), [all(0..4)]);
+    // one that misses more of the end is not shown
+    let slow = Plan { cost: Cell::new(0.12), ..Plan::default() };
+    assert!(play(slow, say(4).quiet(PAUSE)).kinds()[0].1 > 32);
+}
+
+#[test]
 fn a_first_text_can_wait_a_block_longer_and_hear_more_quiet() {
-    let later = Rules { first: 2, deadline: 0.09, ..Rules::murmur() };
+    let later = Rules { first: 2, deadline: 0.09, ..patient() };
     let p = play_with(costs(0.01), later, say(4).quiet(PAUSE), |_, _| {});
     assert_eq!(p.kinds()[0], (Show::First, 74));
-    let padded = Rules { pad: 5, ..Rules::murmur() };
+    let padded = Rules { pad: 5, ..patient() };
     let p = play_with(costs(0.01), padded, say(4).quiet(PAUSE), |_, _| {});
     let log = p.plan.log.borrow();
     let heard = |name: &str| log.iter().find(|c| c.0 == name).unwrap().2;

@@ -7,9 +7,13 @@ usage: child.py fw MODEL_DIR        faster-whisper; replay with --rule pause
 "murmur" needs the PyTorch environment, "fw" the one with faster-whisper.
 """
 import ctypes
+import io
 import os
 import struct
+import subprocess
 import sys
+import tarfile
+import tempfile
 
 import numpy as np
 
@@ -74,11 +78,33 @@ class FasterWhisper:
     ahead = first = settle
 
 
+def old_murmur():
+    """The folder of the Python Murmur; it was deleted, so it comes from git history."""
+
+    def git(*args):
+        run = subprocess.run(["git", *args], cwd=REPOSITORY, capture_output=True)
+        if run.returncode:
+            raise OSError(run.stderr.decode())
+        return run.stdout
+
+    marker = "lab/murmur/draft.py"
+    commit = "HEAD"
+    if not git("ls-tree", "HEAD", marker):
+        commit = git("rev-list", "-1", "HEAD", "--", marker).decode().strip() + "^"
+    folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+    with tarfile.open(
+        fileobj=io.BytesIO(git("archive", commit, "lab/murmur"))
+    ) as files:
+        files.extractall(folder.name, filter="data")
+    return folder
+
+
 class Murmur:
     """The checked draft of murmur_live.py."""
 
     def __init__(self, model):
-        sys.path.insert(0, os.path.join(REPOSITORY, "lab", "murmur"))
+        self.folder = old_murmur()
+        sys.path.insert(0, os.path.join(self.folder.name, "lab", "murmur"))
         import torch
 
         from draft import Draft

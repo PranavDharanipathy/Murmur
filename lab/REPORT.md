@@ -338,46 +338,53 @@ Round 1 was slow and is not explained: the card's readings of that round were lo
 
 **Cost.** Tiny work every 0.1 s took the card from about 8.5 to 12.4 W in calm pauses, 4 W more while the app listens. On battery it stops after 2 minutes without sound; the first sound then wakes the card. The heat over an hour, and the fix on battery, were not measured.
 
+## 18. The first text at once, a busy card, names and the full benchmark, December 25
+
+**At once.** When the voice stops, the newest draft is shown at the first quiet block if at most 2 blocks (64 ms) of sound came after it. The text written after the last sound then puts it right if it was wrong. 32 ms, one block of sound, is the least possible with this speech detector. Live, 8 s of silence before every recording; milliseconds from the last sound to the first text, typical / slowest 5% / slowest:
+
+| | No load of ours, 32 phrases | Late | Card kept half busy, 16 phrases | Late |
+|---|---|---|---|---|
+| faster-whisper | 641 / 941 / 1390 (section 17) | 0 | 679 / 2100 / 2278 | 0 |
+| Python Murmur | 65 / 101 / 152 | 4 | 96 / 104 / 125 | 10 |
+| Murmur, waits for the checked text | 39 / 43 / 46 | 0 | 40 / 71 / 71 | 3 |
+| **Murmur, at once** | **33 / 41 / 42** | 0 | **33 / 61 / 71** | 1 |
+
+The least gain on one phrase against faster-whisper was 12.7 times, and 13.3 times under load. Python Murmur was sooner on 4 of 32 phrases by less than 1 ms, where both were at that limit, and on 1 of 16 under load. In a first run on a busier laptop one text was late and two phrases took about 70 ms, one of them later than Python Murmur's 57 ms.
+
+**A higher priority on the card does not help.** Windows lets a program raise its own. In turns on the same 24 phrases, with and without a load, it changed nothing beyond chance, so it is not used.
+
+**Names, on the engine's own texts.** Settings were looked at on the tuning sets and stayed as they were. Final sets, with about 180 names on the list that nobody says:
+
+| | Names right without a list | With the list | False names | Added time, typical / slowest 5% |
+|---|---|---|---|---|
+| Hard names, synthetic voices | 25/48 | 42/48 | 0 | 0.1 / 2.2 ms |
+| New speakers, books (final3) | 83/102 | 98/102 | 4, of which 3 without a list | 0.2 / 2.9 ms |
+| Calls | 49/72 | 60/72 | 5, of which 2 without a list | 0.1 / 3.8 ms |
+
+The aim of 44 of 48 hard names was missed.
+
+**Full benchmark** (`crates/bench`): the engine with its guard, 3 rounds in turns, no names list, card awake, processor 60 to 78% busy with other programs. Times are the middle run of each phrase.
+
+| | Typical, faster-whisper / Murmur | Times faster | Slowest 5% | Times faster | Least on one phrase | Words wrong |
+|---|---|---|---|---|---|---|
+| Books, 368 phrases | 222.5 / 14.0 ms | 15.9 | 287.4 / 23.6 ms | 12.2 | 6.9 | 4.36 / 3.13% |
+| Calls, 331 | 229.1 / 14.4 ms | 15.9 | 318.0 / 33.8 ms | 9.4 | 5.6 | 13.91 / 10.62% |
+| Final3, 390 | 234.6 / 14.6 ms | 16.1 | 306.6 / 23.5 ms | 13.1 | 8.5 | 2.52 / 2.11% |
+
+8 times holds on the typical phrase and on the slowest 5% of all three sets, not on every single phrase. The gain in words on calls is not certain: its 95% range is -5.9 to 0.1 points. The Python Murmur took 30.2 and 26.8 ms on calls and final3; on books it was stopped after a call of 60 s and has no numbers.
+
+**The old Python is gone** from `lab`. The benchmark and the live comparison take it from git history when they need it as an opponent. What stays in Python: `lab/baseline.py` and `crates/live/children/child.py`, which run the opponents, and faster-whisper itself with its tests, which is one of them.
+
 ## Live app
 
-`lab/murmur/live.py` transcribes from the microphone on this PC only and saves nothing. Measured by playing 5 recordings (10.8 min, 137 phrases) through it at normal speed: Murmur's own work after a phrase ends took 67 ms at the median and 269 ms in the slowest 5%, with 2.57% word error. The simulated figures above are lower than this. The 0.3 s pause that ends a phrase comes on top.
+`cargo run --release -p live -- dictate ../models/nano` writes what the microphone hears. The microphone is off until you press Enter, and nothing is saved or sent.
 
 ## Commands
 
 ```bash
-git clone https://github.com/SYSTRAN/faster-whisper.git && cd faster-whisper
-uv venv --seed --python 3.12 ../venv-fw
-../venv-fw/Scripts/python -m pip install -e ".[dev]"
-../venv-fw/Scripts/python -m pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*" psutil sherpa-onnx
-uv venv --seed --python 3.12 ../venv-oa
-uv pip install --python ../venv-oa/Scripts/python.exe torch --index-url https://download.pytorch.org/whl/cu128
-uv pip install --python ../venv-oa/Scripts/python.exe openai-whisper psutil jiwer ctranslate2==4.9.4 transformers safetensors
-uv venv --seed --python 3.12 ../venv-sherpa
-../venv-sherpa/Scripts/python -m pip install numpy psutil onnx
-../venv-sherpa/Scripts/python -m pip install "sherpa-onnx==2.0.4+cuda12.cudnn9" --no-index -f https://k2-fsa.github.io/sherpa/onnx/cuda.html
-
-# tests: as installed (one process per test), on the CPU, and on the GPU
-bash lab/run_isolated.sh baseline-asis
-CUDA_VISIBLE_DEVICES=-1 bash lab/run_tests.sh after-cpu
-. lab/murmur/env.sh && ../venv-fw/Scripts/python -m pytest -v tests/
-black --check . && isort --check-only . && flake8 .
-
-# word splitting bug
-CUDA_VISIBLE_DEVICES=-1 ../venv-fw/Scripts/python lab/repro_word_split.py small cpu float32
-CUDA_VISIBLE_DEVICES=-1 ../venv-fw/Scripts/python lab/repro_word_split2.py small
-
-# models and speech sets
-../venv-oa/Scripts/python lab/murmur/convert_acft.py ../models/acft-turbo-hf ../models/acft-turbo ../models/fw-turbo
-../venv-oa/Scripts/python lab/murmur/convert_openai.py ../models/acft-turbo-hf ../models/acft-turbo-openai.pt
-../venv-sherpa/Scripts/python lab/murmur/parakeet_fp32.py PARAKEET_FP16_DIR ../models/parakeet-fp32
-../venv-fw/Scripts/python lab/murmur/prep_speech.py ../speech/dev-clean-2/LibriSpeech/dev-clean-2 ../speech
-powershell -File lab/murmur/make_names.ps1 lab/murmur/names.json ../speech/names
-../venv-fw/Scripts/python lab/murmur/prep_names.py ../speech/names ../speech
-
-# benchmarks and experiment rounds
-bash lab/murmur/baseline_gpu.sh
-. lab/murmur/env.sh
-../venv-oa/Scripts/python lab/murmur/experiments.py run lab/murmur/rounds/round1.json   # then round2 to round10
-../venv-oa/Scripts/python lab/murmur/experiments.py final lab/murmur/rounds/round1.json
-bash lab/murmur/finals.sh
+sh check.sh                                                      # every check whose inputs changed
+cargo run --release -p bench -- run other unscripted final3      # the benchmark
+cargo run --release -p live -- replay ../speech/sets/tuning --model ../models/nano
 ```
+
+The commands and programs of sections 1 to 15 are in the git history, up to the commit that removed them.

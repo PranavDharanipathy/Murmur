@@ -46,6 +46,9 @@ pub struct Rules {
     pub pad: usize,
     /// Such a draft counts as the first text if at most this many blocks follow it. 0: never.
     pub accept: usize,
+    /// The newest draft is shown at the first quiet block if at most this many blocks follow
+    /// it, and is then checked and put right like a late text. 0: never.
+    pub instant: usize,
     /// The newest draft is shown this many seconds after the last sound, finished or not.
     pub deadline: f64,
     /// Quiet blocks that end a phrase, after which its final text is written, and that it hears.
@@ -69,6 +72,7 @@ impl Rules {
             first: 1,
             pad: 0,
             accept: 0,
+            instant: 2,
             deadline: 0.07,
             pause: 10,
             settle: 6,
@@ -82,7 +86,7 @@ impl Rules {
     pub fn python() -> Rules {
         let start = 0.35 - LEAD as f64 * BLOCK_S;
         let murmur = Rules::murmur();
-        Rules { start, accept: 2, deadline: 0.095, settle: 10, awake: None, ..murmur }
+        Rules { start, accept: 2, instant: 0, deadline: 0.095, settle: 10, awake: None, ..murmur }
     }
 
     /// An engine that needs the whole pause, such as faster-whisper. It hears all of it.
@@ -359,6 +363,7 @@ impl Path {
             self.cut_if_longer(rules.longest);
             return;
         }
+        let mut shown = None;
         if p.quiet == rules.first && rules.early {
             p.first = Step::Wanted;
             // a draft of the fading voice heard the end
@@ -373,12 +378,15 @@ impl Path {
                     return;
                 }
             }
+            shown = p.show_instantly(rules.instant, at);
         }
         if p.quiet >= rules.settle.min(rules.pause) && p.settle == Step::No {
             p.settle = Step::Wanted;
         }
-        if p.quiet >= rules.pause {
-            p.over = true;
+        let over = p.quiet >= rules.pause;
+        p.over = over;
+        self.events.extend(shown);
+        if over {
             self.lead.clear();
             self.finish(at);
         }
@@ -548,6 +556,9 @@ impl Path {
                 } else if p.accept && p.faded == Some(a.heard) {
                     (p.first, p.accept) = (Step::Wanted, false);
                 }
+                if p.first == Step::Wanted {
+                    shown = p.show_instantly(rules.instant, a.ended); // it ended just before
+                }
                 if p.accept && p.faded == Some(a.heard) && p.first == Step::Asked {
                     p.first = Step::Done;
                     shown = p.show(Show::First, p.with(&p.draft), true, a.ended, rested);
@@ -643,6 +654,13 @@ impl Path {
 }
 
 impl Phrase {
+    /// Shows the newest draft if at most this many blocks of sound came after it.
+    fn show_instantly(&mut self, most: usize, at: f64) -> Option<Event> {
+        let near = self.heard > 0 && self.sound.len() - self.heard <= most * BLOCK;
+        let ready = near && self.shown.is_none() && !self.draft.is_empty();
+        if ready { self.show(Show::First, self.with(&self.draft), false, at, 0.0) } else { None }
+    }
+
     /// Quiet, nothing shown yet, but there is something to show.
     fn waits_for_text(&self) -> bool {
         let waiting = matches!(self.first, Step::Wanted | Step::Asked);
