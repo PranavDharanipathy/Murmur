@@ -2,6 +2,7 @@
 
 pub mod correct;
 pub mod errors;
+pub mod known;
 pub mod names;
 pub mod names_step;
 pub mod normalizer;

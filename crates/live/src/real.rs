@@ -8,6 +8,7 @@ use nano::tokenizer::Tokenizer;
 use std::path::Path;
 use std::rc::Rc;
 use words::correct::{Names, Room, score_in_steps};
+use words::known::KnownNames;
 
 type IsUsual = Box<dyn Fn(&str) -> bool>;
 
@@ -28,7 +29,12 @@ impl Murmur {
         let tokenizer = Rc::new(Tokenizer::load(&model.join("tokenizer.json"))?);
         let known = tokenizer.clone();
         let is_usual: IsUsual = Box::new(move |word| known.encode(word).len() == 1);
-        let names = (!names.is_empty()).then(|| Names::new(names, is_usual));
+        let names = (!names.is_empty()).then(|| {
+            let mut names = Names::new(names, is_usual);
+            let common = KnownNames::common();
+            names.keep_known(move |name| common.has(name));
+            names
+        });
         let engine = Nano::open(&Files::of(model)).map_err(|e| e.0)?;
         let mut murmur = Murmur { engine, tokenizer, names, writing: None };
         murmur.warm().map_err(|e| e.0)?;

@@ -34,3 +34,8 @@ All numbers are hexadecimal, and every entry is `first.count.value`:
   M accent (category Mn), S other mark, symbol or punctuation
 - second part: what NFKD makes of a character; in a run, each next character has the next result.
   Hangul is left out, because it can be computed.
+
+`names.txt` holds common names in lower case, one per line, for `known.rs`: family names that at
+least 1,000 people had in the 2010 United States census, and first names from the United States
+Social Security list of the 1,000 most given ones of each year, 1880 to 2008. Both are public data
+of the United States government. So names that are common elsewhere can be missing.
