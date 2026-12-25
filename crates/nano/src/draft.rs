@@ -6,6 +6,7 @@
 
 use crate::gpu::{Error, Result};
 use serde_json::Value;
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -167,11 +168,7 @@ impl Pieces {
         const FAR: usize = 14;
         const MOST: usize = 4;
         let at_most = guess.len();
-        // How many of the last pieces agree before place j
-        let agree = |j: usize| {
-            let pairs = guess[..j].iter().rev().zip(out.iter().rev());
-            pairs.take(3).take_while(|(a, b)| self.same(**a) == self.same(**b)).count()
-        };
+        let agree = |j: usize| self.agree(&guess[..j], out, 3);
         let window = near.saturating_sub(BACK)..(near + FAR).min(at_most) + 1;
         let mut places: Vec<(usize, usize, usize)> = window
             .filter(|&j| j < at_most)
@@ -188,6 +185,55 @@ impl Pieces {
         }
         out.truncate(MOST);
         out
+    }
+
+    /// What the parts wrote after the same pieces as the last ones of `out`: other ways to go on,
+    /// at most `most`, the longest agreement first. The joined draft may have lost them. Those that
+    /// start like one of `begun` are left out.
+    pub fn parts_after<'a>(
+        &self,
+        parts: &'a [Vec<u32>],
+        out: &[u32],
+        begun: &[&[u32]],
+        most: usize,
+    ) -> Vec<&'a [u32]> {
+        const AGREE: usize = 5;
+        const START: usize = 4;
+        let mut found: Vec<(usize, usize, &[u32])> = vec![];
+        for (i, part) in parts.iter().enumerate() {
+            for j in 1..part.len() {
+                let agree = self.agree(&part[..j], out, AGREE);
+                if part[j - agree..j].iter().any(|&x| self.is(x, WORD)) {
+                    found.push((agree, i, &part[j..]));
+                }
+            }
+        }
+        // Of equal ones the later part, because the text has passed the earlier ones
+        found.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+        let mut ways: Vec<&[u32]> = vec![];
+        for (_, _, way) in found {
+            let start = &way[..way.len().min(START)];
+            if ways.len() < most && !begun.iter().chain(&ways).any(|w| w.starts_with(start)) {
+                ways.push(way);
+            }
+        }
+        ways
+    }
+
+    /// The place in the draft after the last pieces of `out`, when these did not come from it.
+    pub fn again(&self, guess: &[u32], near: usize, out: &[u32]) -> usize {
+        const BACK: usize = 6;
+        const FAR: usize = 30;
+        let window = near.saturating_sub(BACK).max(1)..(near + FAR).min(guess.len()) + 1;
+        let agree = |j: usize| self.agree(&guess[..j], out, 4);
+        let best = window.map(|j| (agree(j), Reverse(j.abs_diff(near)), j)).max();
+        best.filter(|b| b.0 >= 2).map_or(near, |b| b.2)
+    }
+
+    /// How many of the last pieces are the same, at most `most`.
+    fn agree(&self, a: &[u32], b: &[u32], most: usize) -> usize {
+        let pairs = a.iter().rev().zip(b.iter().rev()).take(most);
+        pairs.take_while(|(a, b)| self.same(**a) == self.same(**b)).count()
     }
 
     /// Corrects the draft after a check. `best[i]` is what the model would write in place of
@@ -284,6 +330,22 @@ mod tests {
         assert_eq!(p.meet(&guess, 2, &[8]), [2, 3, 4]); // nowhere near
         assert!(p.meet(&[], 0, &[8]).is_empty());
         assert!(p.meet(&guess, 40, &[8]).is_empty());
+    }
+
+    #[test]
+    fn parts_offer_what_the_draft_has_lost() {
+        let p = pieces();
+        let parts = [vec![3, 4, 5, 6], vec![8, 5, 10, 3], vec![5, 7, 3]];
+        // after "cat sat": the first part agrees longest, then the last one with "sat"
+        assert_eq!(p.parts_after(&parts, &[2, 4, 5], &[], 5), [&[6][..], &[7, 3], &[10, 3]]);
+        assert_eq!(p.parts_after(&parts, &[2, 4, 5], &[&[6, 8]], 1), [&[7, 3]]);
+        // a comma alone says nothing
+        assert!(p.parts_after(&parts, &[8, 7], &[], 5).is_empty());
+        assert!(p.parts_after(&parts, &[], &[], 5).is_empty());
+        let guess = [2, 4, 5, 10, 3, 4, 6];
+        assert_eq!(p.again(&guess, 1, &[10, 2, 4]), 6);
+        assert_eq!(p.again(&guess, 1, &[8, 8]), 1);
+        assert_eq!(p.again(&[], 0, &[4]), 0);
     }
 
     #[test]

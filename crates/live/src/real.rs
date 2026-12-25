@@ -2,8 +2,8 @@
 
 use crate::path::RATE;
 use crate::work::Engine;
-use nano::engine::{Engine as Nano, Files, MOST, PROMPT, Writing};
-use nano::model::{ROOM, TEXTS, TILES};
+use nano::engine::{Engine as Nano, Files, MOST, PROMPT, WIDEST, Writing};
+use nano::model::{TEXTS, TILES};
 use nano::tokenizer::Tokenizer;
 use std::path::Path;
 use std::rc::Rc;
@@ -65,7 +65,7 @@ impl Murmur {
             }
             (e.end, e.split_s) = (end, split);
             e.hear(sound)?;
-            for rows in (16..=ROOM - 16).step_by(16) {
+            for rows in (16..WIDEST + 16).step_by(16) {
                 e.rows(rows)?;
             }
         }

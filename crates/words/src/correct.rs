@@ -42,6 +42,9 @@ pub struct Settings {
     /// The same for a name that is only roughly like the words. All such places of a text share
     /// this, so that many doubtful changes can't add up.
     pub give_loose: f32,
+    /// The same as `give`, where the words sound just like a way to say the name that the person
+    /// gave: "Chumley" for Cholmondeley.
+    pub give_told: f32,
     /// The same as `give`, where the engine wrote another common name.
     pub give_known: f32,
     /// How alike the letters of a place must be at least, from 0 to 1, if the engine wrote it like
@@ -59,7 +62,8 @@ impl Default for Settings {
         Settings {
             give: 12.0,
             give_loose: 12.0,
-            give_known: 6.0, // from 6 to 8 the fewest wrong words on the tuning sets
+            give_told: f32::INFINITY, // the score knows the usual spelling, not the sound
+            give_known: 6.0,          // from 6 to 8 the fewest wrong words on the tuning sets
             alike_name: 0.55,
             alike_other: 0.7,
             most: 7,
@@ -78,6 +82,8 @@ pub struct Suggestion {
     pub close: bool,
     /// Only accents, capitals or a hyphen differ. This needs no score.
     pub same: bool,
+    /// The words sound just like a way to say the name that the person gave.
+    pub told: bool,
     /// The words are another common name, which should stay unless the score is clear.
     pub known: bool,
     /// From 0 to 1; for the order.
@@ -173,6 +179,8 @@ struct Fit {
     /// How alike the letters are; 0 if not enough.
     likeness: f64,
     same: bool,
+    /// The words sound just like a way to say it that the person gave.
+    told: bool,
     close: bool,
     /// Near enough by the sounds, whatever the letters say.
     near: bool,
@@ -194,6 +202,8 @@ struct Name {
     short: usize,
     /// Consonant sounds and letters of every way to say it.
     ways: Vec<(String, String)>,
+    /// Those that the person gave and that sound unlike the spelling.
+    told: Vec<(String, String)>,
 }
 
 type Known = Box<dyn Fn(&str) -> bool + Send + Sync>;
@@ -333,6 +343,7 @@ impl<C: Fn(&str) -> bool> Names<C> {
                 spoken: around(&spoken),
                 short: 6usize.saturating_sub(sound(&latin(name)).len()),
                 ways: vec![],
+                told: vec![],
             });
         }
         let way = if heard.starts_with('/') { ipa_letters(heard) } else { latin(heard) };
@@ -342,7 +353,12 @@ impl<C: Fn(&str) -> bool> Names<C> {
         }
         self.book.learn(name, if heard.starts_with('/') { heard } else { &way });
         self.alike.learn(name, &way);
-        self.names[self.places[name]].ways.push((consonants(&letters), letters));
+        let way = (consonants(&letters), letters);
+        let entry = &mut self.names[self.places[name]];
+        if entry.ways.first().is_some_and(|spelled| *spelled != way) {
+            entry.told.push(way.clone());
+        }
+        entry.ways.push(way);
     }
 
     /// Everyday words, and forms of them such as "blanks", which the tokenizer may split.
@@ -439,10 +455,14 @@ impl<C: Fn(&str) -> bool> Names<C> {
 
     /// Whether the words have the same consonant sounds as a name and similar letters.
     fn sounds_same(&self, letters: &str, name: &Name) -> bool {
+        Self::sounds_like(letters, &name.ways)
+    }
+
+    fn sounds_like(letters: &str, ways: &[(String, String)]) -> bool {
         let letters = plain(letters);
         let sounds = consonants(&letters);
         let same = |(s, l): &(String, String)| *s == sounds && ratio(&letters, l) >= 0.7;
-        name.ways.iter().any(same)
+        ways.iter().any(same)
     }
 
     /// Names that may belong in the text, the likeliest first. No score is needed for this.
@@ -539,8 +559,11 @@ impl<C: Fn(&str) -> bool> Names<C> {
                     && is_latin(&text[place.clone()])
                     && self.whole_place(text, &place, n).1;
                 let limit = self.limit(span, n);
-                let close = same || far <= limit / 2.0 || like_name && self.sounds_same(&heard, n);
-                Fit { name, far, likeness, same, close, near: close || far <= limit }
+                // an everyday word may be one too, if the engine wrote it like a name: "met Beaver"
+                let told = span.iter().all(|w| w.capital) && Self::sounds_like(&heard, &n.told);
+                let close =
+                    same || told || far <= limit / 2.0 || like_name && self.sounds_same(&heard, n);
+                Fit { name, far, likeness, same, told, close, near: close || far <= limit }
             });
             let fits: Vec<Fit> = fits.collect();
             for f in &fits {
@@ -569,6 +592,7 @@ impl<C: Fn(&str) -> bool> Names<C> {
                     name: self.names[f.name].written.clone(),
                     close: f.close,
                     same: f.same,
+                    told: f.told,
                     known,
                     likeness: f.likeness.max(1.0 - f.far),
                 });
@@ -653,7 +677,11 @@ impl<C: Fn(&str) -> bool> Names<C> {
         order.sort_by(|a, b| a.1.total_cmp(&b.1));
         let mut left = self.settings.give_loose;
         for (s, loss) in order {
-            let give = if s.known { self.settings.give_known } else { self.settings.give };
+            let give = match s {
+                s if s.told => self.settings.give_told,
+                s if s.known => self.settings.give_known,
+                _ => self.settings.give,
+            };
             if s.close && loss <= give {
                 add(s, Some(loss));
             } else if !s.close && loss <= left && add(s, Some(loss)) {

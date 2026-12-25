@@ -10,7 +10,7 @@ pub const WINDOW: usize = 400; // samples in one
 pub const LONGEST: usize = 1600; // sound frames in the longest phrase
 pub const VOCABULARY: usize = 16384;
 pub const ROOM: usize = 160; // word pieces of one text, as in kernels.cu
-pub const TEXTS: usize = 16; // texts kept side by side
+pub const TEXTS: usize = 32; // texts kept side by side
 pub const TILES: usize = 40; // most tiles of 16 word pieces in one step
 pub const STEPS: usize = 4; // at most in one go
 

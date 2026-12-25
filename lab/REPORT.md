@@ -384,6 +384,33 @@ It helps with lists of names that sound like common ones and costs a little with
 
 **The old Python is gone** from `lab`. The benchmark and the live comparison take it from git history when they need it as an opponent. What stays in Python: `lab/baseline.py` and `crates/live/children/child.py`, which run the opponents, and faster-whisper itself with its tests, which is one of them.
 
+## 19. Hard names, the slowest phrases and room noise, December 25
+
+**A way to say a name counts more than its spelling.** If the engine wrote just what the person said the name sounds like ("Chumley" for Cholmondeley), the listed name goes in without asking the score, which finds such spellings unlikely. The words must be written like a name. Chosen on tuning names; the 20 new final names with public pronunciations were used once, `names-final` for the third time.
+
+| Synthetic voices | No list | Before | Now |
+|---|---|---|---|
+| Hard names, `names-final` | 25/48 | 42/48 | 47/48 |
+| New hard names | 9/80 | not measured | 70/80 |
+
+Ordinary speech with the new names listed: 1 false name in 721 phrases, no more wrong words. The price: a real Owen becomes Eoghan if that is listed as "owen".
+
+**Better drafts.** The slow phrases were stumbling speech. Parts stopped at repeated words, and joining them lost more; the checks then found the rest piece by piece. Now there are up to 22 parts of 0.4 s, and each check also tries what the single parts wrote after the same words. Tuned on calls and books outside the benchmark. Phrases that need more than 18 rounds: 45 to 9 of 331 calls, 14 to 3 of 368 books, 18 to 2 of 390 new speakers. The text was the same for 1088 of 1089 phrases.
+
+Benchmark, 3 rounds in turns, middle run of each phrase. The last column divides faster-whisper's times of section 18 by Murmur's new ones, because a busy laptop slows faster-whisper too. All runs are shown:
+
+| | Processor busy | Typical: faster-whisper / Murmur, times | Slowest 5% | Least on one phrase, phrases under 8 | The same against section 18 |
+|---|---|---|---|---|---|
+| Calls, 331 | 40% | 226.9 / 13.6 ms, 16.7 | 304.4 / 26.7 ms, 11.4 | 7.9, 1 | 8.1, 0 |
+| Calls, 331 | 83% | 258.6 / 15.4 ms, 16.8 | 418.0 / 42.1 ms, 9.9 | 5.7, 9 | 4.9, 26 |
+| Books, 368 | 49% | 225.4 / 13.6 ms, 16.6 | 290.9 / 22.1 ms, 13.1 | 9.7, 0 | 9.6, 0 |
+| Books, 368 | 86% | 362.2 / 26.2 ms, 13.8 | 907.3 / 59.9 ms, 15.1 | 3.0, 13 | 2.2, 162 |
+| New speakers, 390 | 46% | 226.3 / 13.3 ms, 17.0 | 284.7 / 20.9 ms, 13.6 | 10.1, 0 | 10.5, 0 |
+
+**Room noise.** 110 new phrases in five ways; word errors, faster-whisper / Murmur: as recorded 9.98 / 6.41%, noise from real calls at 5 dB 14.77 / 11.52%, another voice 20 dB lower 10.66 / 7.32%, 10 dB lower 15.49 / 14.05%, far away in a simulated room 16.26 / 8.36%. In call noise the guard wrongly dropped one phrase. On 545 real sounds between phrases and Windows' alert sounds, Murmur wrote words on 63 (296 without the guard), faster-whisper on 544, or 40 with its voice check. Some of these gaps may hold bits of speech; nobody listened.
+
+Not tested: coughs, running on battery, real voices for the hard names.
+
 ## Live app
 
 `cargo run --release -p live -- dictate ../models/nano` writes what the microphone hears. The microphone is off until you press Enter, and nothing is saved or sent.

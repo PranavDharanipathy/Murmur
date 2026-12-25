@@ -372,3 +372,16 @@ fn knows_common_names() {
         assert!(!known.has(name), "{name}");
     }
 }
+
+#[test]
+fn a_way_to_say_it_counts_more_than_the_spelling() {
+    let names = names(&[("Cholmondeley", &["chumley"]), ("Belvoir", &["beever"]), ("Milner", &[])]);
+    // the engine finds such spellings very unlikely, but the person said how the name sounds
+    let text = "We stayed near Chumley for a week.";
+    assert_eq!(fix(&names, text, 34.0).text, "We stayed near Cholmondeley for a week.");
+    // also an everyday word, if it was written like a name; without a capital it stays
+    assert_eq!(fix(&names, "I met Beaver today.", 34.0).text, "I met Belvoir today.");
+    assert_eq!(fix(&names, "I met a beaver today.", 34.0).text, "I met a beaver today.");
+    // a name that is only spelled still needs the score
+    assert_eq!(fix(&names, "I saw Milnor today.", 34.0).text, "I saw Milnor today.");
+}

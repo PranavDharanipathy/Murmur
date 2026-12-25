@@ -645,7 +645,7 @@ struct Row {
     int id, text, at, from, to, trunk;
 };
 #define ROOM 10  // tiles of places in a text
-#define TEXTS 16
+#define TEXTS 32
 struct Rows { // 16 of them; for all together the texts, their last places, and the sound tiles
     int texts, from, to, none;
     int text[TEXTS], last[TEXTS];

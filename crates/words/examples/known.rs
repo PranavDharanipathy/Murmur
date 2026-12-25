@@ -242,6 +242,13 @@ mod run {
         };
         line("no list", None);
         line("without keep_known", Some(&ways[0]));
+        if !once {
+            let mut told = make(false);
+            for give in [6.0, 9.0, 12.0, 15.0, 18.0, 21.0, 25.0, 30.0, 40.0, f32::INFINITY] {
+                told.settings.give_told = give;
+                line(&format!("give_told {give}"), Some(&told));
+            }
+        }
         let mut kept = make(true);
         line("with keep_known", Some(&kept));
         if once || show {

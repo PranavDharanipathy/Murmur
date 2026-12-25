@@ -1,8 +1,8 @@
 //! The Rust Murmur as a child process of the benchmark, and an invented engine for tests.
 
 use crate::util::Fallible;
-use nano::engine::{Engine, Files, MOST};
-use nano::model::{ROOM as PIECES, TEXTS, TILES};
+use nano::engine::{Engine, Files, MOST, WIDEST};
+use nano::model::{TEXTS, TILES};
 use nano::tokenizer::Tokenizer;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -135,7 +135,7 @@ impl Murmur {
             }
             (e.end, e.split_s) = (end, split);
             e.hear(sound)?;
-            for rows in (16..=PIECES - 16).step_by(16) {
+            for rows in (16..WIDEST + 16).step_by(16) {
                 e.rows(rows)?;
             }
         }

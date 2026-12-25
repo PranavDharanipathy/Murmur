@@ -27,10 +27,15 @@ pub const MOST: usize = ROOM - PROMPT.len();
 const SURE: [(f32, f32); 2] = [(0.1, 2.0), (0.25, 3.0)];
 
 /// Parts written side by side. Their texts are followed by those for other ways to go on.
-const PARTS: usize = 11;
+const PARTS: usize = 22;
+/// Most ways to go on in one step, from the joined draft and from the parts themselves.
+const WAYS: usize = 4;
+const OTHERS: usize = 5;
 /// Most word pieces checked in one step, on the likeliest way and on the others.
 const CHECK: usize = 48;
 const BRANCH: usize = 12;
+/// Most word pieces in one step: what text 0 lacks from the step before, all ways, all parts.
+pub const WIDEST: usize = 2 * CHECK + (WAYS - 1 + OTHERS) * BRANCH + PARTS;
 /// Most word pieces of a part. Parts of 3 s have about 15.
 const PART: usize = 60;
 
@@ -134,6 +139,8 @@ pub struct Writing {
     near: usize,
     /// If the draft is still being written.
     parts: Vec<Text>,
+    /// What the parts have written, also once they are done.
+    wrote: Vec<Vec<u32>>,
     done: bool,
 }
 
@@ -191,9 +198,9 @@ impl Engine {
             ahead: vec![],
             end: END,
             split_s: 1.5,
-            part_s: 1.0,
+            part_s: 0.4,
             before: 2,
-            after: 8,
+            after: 14,
             recorded: RefCell::default(),
             heard: 0,
             tiles: 0,
@@ -458,13 +465,16 @@ impl Engine {
         if !w.parts.is_empty() {
             let texts: Vec<&[u32]> = w.parts.iter().map(|p| &p.out[..]).collect();
             w.draft = self.pieces.join(&texts);
+            w.wrote = texts.iter().map(|t| t.to_vec()).collect();
             if !writing {
                 w.parts.clear();
             }
         }
         let next = PROMPT.len() + w.out.len(); // the place of the next piece
         let places = self.pieces.meet(&w.draft, w.near, &w.out);
-        if places.is_empty() && !writing && w.kept + 1 == next {
+        let begun: Vec<&[u32]> = places.iter().map(|&p| &w.draft[p..]).collect();
+        let others = self.pieces.parts_after(&w.wrote, &w.out, &begun, OTHERS);
+        if places.is_empty() && others.is_empty() && !writing && w.kept + 1 == next {
             w.out = self.go_on(std::mem::take(&mut w.out))?;
             w.done = true;
             return Ok(());
@@ -483,6 +493,17 @@ impl Engine {
             ways.push((from, len, rows.len()));
             let (text, trunk) = if i == 0 { (0, 0) } else { ((PARTS + i) as i32, next as i32) };
             rows.extend(w.draft[from..][..len].iter().enumerate().map(|(k, &id)| Row {
+                text,
+                trunk,
+                ..self.main_row(next + k, id)
+            }));
+        }
+        let mut tried = vec![];
+        for (i, way) in others.iter().enumerate() {
+            let len = way.len().min(BRANCH).min(ROOM - next);
+            tried.push((&way[..len], rows.len()));
+            let (text, trunk) = ((PARTS + WAYS + i) as i32, next as i32);
+            rows.extend(way[..len].iter().enumerate().map(|(k, &id)| Row {
                 text,
                 trunk,
                 ..self.main_row(next + k, id)
@@ -509,6 +530,15 @@ impl Engine {
                 (good, way, best) = (run, Some((i, from)), own);
             }
         }
+        let mut by_part = false;
+        for (pieces, row) in tried {
+            let mut own = vec![answers[last]];
+            own.extend(&answers[row..row + pieces.len()]);
+            let run = own.iter().zip(pieces).take_while(|(a, b)| a == b).count();
+            if run > good {
+                (good, best, by_part) = (run, own, true);
+            }
+        }
         if let Some(end) = best[..=good].iter().position(|&x| x == self.end) {
             w.out.extend(&best[..end]);
             w.done = true;
@@ -516,7 +546,9 @@ impl Engine {
         }
         w.out.extend(&best[..=good]);
         w.kept = next;
-        if let Some((i, from)) = way {
+        if by_part {
+            w.near = self.pieces.again(&w.draft, w.near, &w.out);
+        } else if let Some((i, from)) = way {
             if i == 0 {
                 w.kept += good;
             }
@@ -570,9 +602,11 @@ impl Engine {
         self.m.matrix(which(&self.m), self.heard, cols)
     }
 
-    /// For timing: rows for `count` pieces of text 0, as the decoder would get them.
+    /// Runs a step over this many pieces, so that its work is recorded before it is needed.
     pub fn rows(&mut self, count: usize) -> Result<()> {
-        let rows: Vec<Row> = (6..6 + count).map(|at| self.main_row(at, 9)).collect();
+        const LINE: usize = 128;
+        let row = |i: usize| Row { text: (i / LINE) as i32, ..self.main_row(6 + i % LINE, 9) };
+        let rows: Vec<Row> = (0..count).map(row).collect();
         self.step(&rows, 1).map(|_| ())
     }
 
