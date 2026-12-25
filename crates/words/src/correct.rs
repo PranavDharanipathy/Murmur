@@ -13,6 +13,9 @@
 //!   Without such a capital it must be more alike: rare words are in every other sentence.
 //! - Words in a row are joined only over a space or a hyphen, and never with numbers, titles,
 //!   "I" or contractions.
+//! - A common name that the engine wrote ("Miller") only gives way to a listed one ("Milner") that
+//!   sounds nearly the same, and with a better score than usual. If both sound just the same
+//!   ("Alexander", "Aleksandar") the listed one is as welcome as ever. See `Names::keep_known`.
 //! - Of two names with the same consonants (Catherine, Katharine) that fit a place equally well,
 //!   neither is put in: the score would only tell which spelling is more common.
 //!
@@ -39,6 +42,8 @@ pub struct Settings {
     /// The same for a name that is only roughly like the words. All such places of a text share
     /// this, so that many doubtful changes can't add up.
     pub give_loose: f32,
+    /// The same as `give`, where the engine wrote another common name.
+    pub give_known: f32,
     /// How alike the letters of a place must be at least, from 0 to 1, if the engine wrote it like
     /// a name, and otherwise.
     pub alike_name: f64,
@@ -54,6 +59,7 @@ impl Default for Settings {
         Settings {
             give: 12.0,
             give_loose: 12.0,
+            give_known: 6.0, // from 6 to 8 the fewest wrong words on the tuning sets
             alike_name: 0.55,
             alike_other: 0.7,
             most: 7,
@@ -72,6 +78,8 @@ pub struct Suggestion {
     pub close: bool,
     /// Only accents, capitals or a hyphen differ. This needs no score.
     pub same: bool,
+    /// The words are another common name, which should stay unless the score is clear.
+    pub known: bool,
     /// From 0 to 1; for the order.
     pub likeness: f64,
 }
@@ -188,6 +196,8 @@ struct Name {
     ways: Vec<(String, String)>,
 }
 
+type Known = Box<dyn Fn(&str) -> bool + Send + Sync>;
+
 /// The names a person expects, with ways to say them. `is_usual` tells whether a word is an
 /// everyday one, see `everyday_words`.
 pub struct Names<C> {
@@ -198,6 +208,7 @@ pub struct Names<C> {
     is_usual: C,
     /// Answers of `is_usual`: asking a tokenizer costs more than everything else here.
     seen: Mutex<HashMap<String, bool>>,
+    known: Option<Known>,
     pub settings: Settings,
 }
 
@@ -289,6 +300,7 @@ impl<C: Fn(&str) -> bool> Names<C> {
             alike: Lookalikes::new(&[], &[], |_| true),
             is_usual,
             seen: Mutex::default(),
+            known: None,
             settings: Settings::default(),
         };
         for (name, ways) in names {
@@ -296,6 +308,11 @@ impl<C: Fn(&str) -> bool> Names<C> {
             ways.iter().for_each(|way| out.learn(name, way));
         }
         out
+    }
+
+    /// Protects common names that the engine wrote, see the rules at the top.
+    pub fn keep_known(&mut self, is_known: impl Fn(&str) -> bool + Send + Sync + 'static) {
+        self.known = Some(Box::new(is_known));
     }
 
     /// Adds a name, a way to say it, or what the engine wrote when it was said.
@@ -541,11 +558,18 @@ impl<C: Fn(&str) -> bool> Names<C> {
                 if text[at.clone()] == self.names[f.name].written {
                     continue;
                 }
+                let known = !f.same
+                    && !self.sounds_same(&heard, &self.names[f.name])
+                    && self.known.as_ref().is_some_and(|is| is(&text[place.clone()]));
+                if known && !f.close {
+                    continue;
+                }
                 found.push(Suggestion {
                     at,
                     name: self.names[f.name].written.clone(),
                     close: f.close,
                     same: f.same,
+                    known,
                     likeness: f.likeness.max(1.0 - f.far),
                 });
             }
@@ -629,7 +653,8 @@ impl<C: Fn(&str) -> bool> Names<C> {
         order.sort_by(|a, b| a.1.total_cmp(&b.1));
         let mut left = self.settings.give_loose;
         for (s, loss) in order {
-            if s.close && loss <= self.settings.give {
+            let give = if s.known { self.settings.give_known } else { self.settings.give };
+            if s.close && loss <= give {
                 add(s, Some(loss));
             } else if !s.close && loss <= left && add(s, Some(loss)) {
                 left -= loss.max(0.0);

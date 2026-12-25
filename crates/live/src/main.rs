@@ -46,6 +46,9 @@ replay: plays recorded speech at normal speed, without the microphone, and measu
 
 both:
   --names FILE       expected names, one per line, with how they are said: Caoimhe = kweeva
+  --keep-common      a common name that was heard, such as Miller, only gives way to an expected
+                     one if the sound is clear. Fewer false names if expected ones sound like
+                     common ones, but a few right ones less. Off without this
   --awake SECONDS    longest time without work for the graphics card while listening (0.1);
                      0: lets it sleep
   --rest SECONDS     lets the card sleep after this long without any sound (never; 120 when
@@ -65,7 +68,7 @@ struct Args {
     child: Vec<String>,
 }
 
-const FLAGS: [&str; 3] = ["--texts", "--no-card", "--normal"];
+const FLAGS: [&str; 4] = ["--texts", "--no-card", "--normal", "--keep-common"];
 const BOTH: [&str; 7] =
     ["--names", "--awake", "--rest", "--deadline", "--first-after", "--pad", "--instant"];
 const REPLAY: [&str; 8] =
@@ -133,10 +136,16 @@ impl Args {
         };
         Ok(names.into_iter().map(&mut ways).collect())
     }
-}
 
-fn murmur(model: PathBuf, names: Vec<(String, Vec<String>)>) -> Open {
-    Box::new(move || Ok(Box::new(Murmur::open(&model, &names)?) as Box<dyn Engine>))
+    fn murmur(&self, model: PathBuf) -> Result<Open, String> {
+        let (names, keep_common) = (self.names()?, self.get("--keep-common").is_some());
+        if keep_common && names.is_empty() {
+            return Err("--keep-common needs --names".into());
+        }
+        Ok(Box::new(move || {
+            Ok(Box::new(Murmur::open(&model, &names, keep_common)?) as Box<dyn Engine>)
+        }))
+    }
 }
 
 /// Reads the card's state every 0.1 s until dropped.
@@ -183,7 +192,7 @@ fn replay(args: &Args) -> Result<(), String> {
     let plan = Plan::new(&set, args.number("--silence")?.unwrap_or(0.0));
     let raise = args.get("--normal").is_none();
     let open: Open = match (args.get("--model"), args.child.is_empty()) {
-        (Some(model), true) => murmur(model.into(), args.names()?),
+        (Some(model), true) => args.murmur(model.into())?,
         (None, false) => {
             let command = args.child.clone();
             Box::new(move || Ok(Box::new(Child::open(&command, raise)?) as Box<dyn Engine>))
@@ -291,7 +300,7 @@ fn dictate(args: &Args) -> Result<(), String> {
     if args.get("--normal").is_none() {
         system::above_normal();
     }
-    let names = args.names()?;
+    let open = args.murmur(model.into())?;
     println!("Loading the model. The microphone is off.");
     let (keys, (typed, lines)) = (Arc::new(Keys::default()), channel());
     let to = keys.clone();
@@ -305,7 +314,7 @@ fn dictate(args: &Args) -> Result<(), String> {
     });
     let clock = Clock::start();
     let mut detector = Detector::open()?;
-    let runner = Runner::open(murmur(model.into(), names), clock)?;
+    let runner = Runner::open(open, clock)?;
     loop {
         keys.ask();
         println!("The microphone is off. Enter starts it; q and Enter ends the program.");

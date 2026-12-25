@@ -8,6 +8,7 @@ use nano::tokenizer::Tokenizer;
 use std::path::Path;
 use std::rc::Rc;
 use words::correct::{Names, Room, score_in_steps};
+use words::known::KnownNames;
 
 type IsUsual = Box<dyn Fn(&str) -> bool>;
 
@@ -24,11 +25,24 @@ const STEP: Room =
     Room { longest: MOST, texts: TEXTS, pieces: 16 * TILES, extra: PROMPT.len() + 1 };
 
 impl Murmur {
-    pub fn open(model: &Path, names: &[(String, Vec<String>)]) -> Result<Murmur, String> {
+    /// `keep_common`: see `Names::keep_known`. Without it any expected name may replace a common
+    /// one, which finds more of them.
+    pub fn open(
+        model: &Path,
+        names: &[(String, Vec<String>)],
+        keep_common: bool,
+    ) -> Result<Murmur, String> {
         let tokenizer = Rc::new(Tokenizer::load(&model.join("tokenizer.json"))?);
         let known = tokenizer.clone();
         let is_usual: IsUsual = Box::new(move |word| known.encode(word).len() == 1);
-        let names = (!names.is_empty()).then(|| Names::new(names, is_usual));
+        let names = (!names.is_empty()).then(|| {
+            let mut names = Names::new(names, is_usual);
+            if keep_common {
+                let common = KnownNames::common();
+                names.keep_known(move |name| common.has(name));
+            }
+            names
+        });
         let engine = Nano::open(&Files::of(model)).map_err(|e| e.0)?;
         let mut murmur = Murmur { engine, tokenizer, names, writing: None };
         murmur.warm().map_err(|e| e.0)?;

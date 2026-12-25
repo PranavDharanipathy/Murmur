@@ -363,6 +363,15 @@ The least gain on one phrase against faster-whisper was 12.7 times, and 13.3 tim
 
 The aim of 44 of 48 hard names was missed.
 
+**Common names stay (`--keep-common`, off by default).** 28,475 common names from public United States data, never put into a text, protect what the engine wrote: "Miller" only gives way to a listed "Milner" if the loss in score is at most 6, chosen on the tuning sets. Final sets, once each, without / with it:
+
+| | Listed names right | False names | Words wrong |
+|---|---|---|---|
+| Lookalikes of the spoken names on the list (synthetic pairs, books, calls) | 75 / 73 of 88 (pairs) | 64 / 41 | 708 / 688 |
+| Ordinary lists of about 230 names | 200 / 194 of 222 | 9 / 9 | 613 / 618 |
+
+It helps with lists of names that sound like common ones and costs a little with others, so it is an option.
+
 **Full benchmark** (`crates/bench`): the engine with its guard, 3 rounds in turns, no names list, card awake, processor 60 to 78% busy with other programs. Times are the middle run of each phrase.
 
 | | Typical, faster-whisper / Murmur | Times faster | Slowest 5% | Times faster | Least on one phrase | Words wrong |
