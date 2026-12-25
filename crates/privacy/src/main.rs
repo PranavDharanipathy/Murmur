@@ -18,11 +18,13 @@ const USAGE: &str = "usage: privacy COMMAND [--threads N] [--timeout SECONDS] [-
   scan [RANGE]       look at a range of commits (default: all of ours) and print every finding
   staged [MESSAGE]   look at what `git commit` would take, and at the message in a file
   tree PATH ...      look at files as they are now
-  settings           write the personal settings from the old hook (--replace: again)
+  settings           write the personal settings from the old hook (--replace: again;
+                     --public COMMIT: the last one that is not ours, else that of main)
   install            put this program and its pre-push hook in place (--commit: also commit-msg)
   verify             show that the installed hook works
   uninstall          put the old hook back
-  pre-push NAME URL  what the hook runs
+  pre-push NAME URL  what one hook runs; returns 42 and not 0 if all is clean
+  commit-msg FILE    what the other runs, the same way: `staged` with the message
   version            the hash of this program's source";
 
 struct Options {
@@ -32,6 +34,7 @@ struct Options {
     no_cache: bool,
     replace: bool,
     commit: bool,
+    public: Option<String>,
 }
 
 fn options() -> Result<Options, String> {
@@ -43,6 +46,7 @@ fn options() -> Result<Options, String> {
         no_cache: false,
         replace: false,
         commit: false,
+        public: None,
     };
     let mut args = env::args_os().skip(1);
     while let Some(arg) = args.next() {
@@ -57,6 +61,10 @@ fn options() -> Result<Options, String> {
             "--no-cache" => options.no_cache = true,
             "--replace" => options.replace = true,
             "--commit" => options.commit = true,
+            "--public" => {
+                let commit = args.next().and_then(|c| c.into_string().ok());
+                options.public = Some(commit.ok_or("--public needs a commit")?);
+            }
             _ if arg.starts_with('-') => return Err(format!("unknown option {arg}\n{USAGE}")),
             _ => options.words.push(arg),
         }
@@ -65,7 +73,10 @@ fn options() -> Result<Options, String> {
 }
 
 fn main() -> ExitCode {
-    let blocked = env::args().nth(1).filter(|a| a == "pre-push").map_or("", |_| "Push blocked, ");
+    let command = env::args_os().nth(1).unwrap_or_default();
+    let pushing = command == "pre-push";
+    let hook = pushing || command == "commit-msg";
+    let blocked = if pushing { "Push blocked, " } else { "" };
     let result = options().and_then(|options| {
         let limit = Duration::from_secs(options.timeout);
         thread::spawn(move || {
@@ -76,6 +87,7 @@ fn main() -> ExitCode {
         run(&options)
     });
     match result {
+        Ok(true) if hook => ExitCode::from(install::CLEAN),
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(e) => {
@@ -97,11 +109,13 @@ fn run(options: &Options) -> Result<bool, String> {
     match words[..] {
         ["version"] => return done(version()),
         ["settings"] => {
-            return install::write_settings(&Git::open(here)?, options.replace).and_then(done);
+            let public = options.public.as_deref();
+            return install::write_settings(&Git::open(here)?, options.replace, public)
+                .and_then(done);
         }
         ["uninstall"] => return install::uninstall(&Git::open(here)?).and_then(done),
         ["install" | "verify" | "staged" | "scan"] => {}
-        ["staged" | "scan", _] | ["tree", _, ..] | ["pre-push", _, _] => {}
+        ["staged" | "scan", _] | ["tree", _, ..] | ["commit-msg", _] | ["pre-push", _, _] => {}
         _ => return Err(USAGE.into()),
     }
     let git = Git::open(here)?;
@@ -117,19 +131,19 @@ fn run(options: &Options) -> Result<bool, String> {
         false => open_cache(&git, &text, &who)?,
     };
     let rules = Rules::new(&settings, &who.users, &who.computers);
-    let base = settings.base.clone();
-    let mut scanner = Scanner { git, rules, cache, base, threads: options.threads };
+    let public = settings.public.clone();
+    let mut scanner = Scanner { git, rules, cache, public, threads: options.threads };
     let found = match words[..] {
-        ["pre-push", remote, _] => {
+        ["pre-push", _, _] => {
             let mut input = String::new();
             let read = io::stdin().read_to_string(&mut input);
             read.map_err(|e| format!("the refs can't be read: {e}"))?;
-            scanner.push(&input, remote)?
+            scanner.push(&input)?
         }
-        ["scan"] => scanner.range(&format!("refs/heads/{}..HEAD", settings.base))?,
+        ["scan"] => scanner.range(&format!("{}..HEAD", settings.public))?,
         ["scan", range] => scanner.range(range)?,
         ["staged"] => scanner.staged(None)?,
-        ["staged", message] => scanner.staged(Some(Path::new(message)))?,
+        ["staged" | "commit-msg", message] => scanner.staged(Some(Path::new(message)))?,
         _ => scanner.tree(here, &options.words[1..])?,
     };
     scanner.cache.save();

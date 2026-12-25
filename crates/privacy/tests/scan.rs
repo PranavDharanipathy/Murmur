@@ -10,9 +10,8 @@ use privacy::git::{Git, parse_changes, read_objects};
 use privacy::install::samples;
 use privacy::rules::KINDS;
 
-/// Made-up personal settings
-const SETTINGS: &str = "base=main
-email=quill@example.org
+/// Made-up personal settings, without the public commit
+const SETTINGS: &str = "email=quill@example.org
 name=|zorblatt|quux
 name=zorblatt|quux|
 computer=fakebook
@@ -21,7 +20,7 @@ accept=assigned secret|any|old/k.py
 accept=my real name|1|names.txt
 ";
 
-struct Repo(PathBuf);
+struct Repo(PathBuf, String);
 
 impl Drop for Repo {
     fn drop(&mut self) {
@@ -33,23 +32,30 @@ fn text(output: &Output) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
+/// What the hooks go by: 42 and nothing else
+fn all_clean(output: &Output) -> bool {
+    assert!(matches!(output.status.code(), Some(1 | 42)), "{:?}", output.status);
+    output.status.code() == Some(42)
+}
+
 impl Repo {
     /// A main branch with one commit, and a branch `work` on top of it
     fn new() -> Repo {
         static COUNT: AtomicU32 = AtomicU32::new(0);
         let n = COUNT.fetch_add(1, Ordering::Relaxed);
-        let repo = Repo(std::env::temp_dir().join(format!("privacy-{}-{n}", std::process::id())));
+        let folder = std::env::temp_dir().join(format!("privacy-{}-{n}", std::process::id()));
+        let mut repo = Repo(folder, String::new());
         fs::create_dir_all(&repo.0).unwrap();
         repo.git(&["init", "-q", "-b", "main"]);
+        repo.1 = repo.commit("start", &[("readme", b"hello\n")]);
         repo.settings(SETTINGS);
-        repo.commit("start", &[("readme", b"hello\n")]);
         repo.git(&["checkout", "-q", "-b", "work"]);
         repo
     }
 
     fn settings(&self, lines: &str) {
         fs::create_dir_all(self.file("")).unwrap();
-        let text = format!("{lines}lines={}\n", lines.lines().count());
+        let text = format!("public={}\n{lines}lines={}\n", self.1, lines.lines().count() + 1);
         fs::write(self.file("settings"), text).unwrap();
     }
 
@@ -115,7 +121,7 @@ impl Repo {
         let id = self.git(&["rev-parse", local]);
         let line = format!("refs/heads/x {id} refs/heads/x {remote_id}\n");
         let output = self.run(&["pre-push", "origin", "somewhere"], &line);
-        (output.status.success(), text(&output))
+        (all_clean(&output), text(&output))
     }
 
     fn cache(&self) -> String {
@@ -202,7 +208,7 @@ fn file_names_authors_tags_and_refs() {
     assert!(!repo.push("v2", &zero()).0);
     let id = repo.git(&["rev-parse", "work"]);
     let line = format!("refs/heads/work {id} refs/heads/zorblatt {}\n", zero());
-    assert!(!repo.run(&["pre-push", "origin", "u"], &line).status.success());
+    assert!(!all_clean(&repo.run(&["pre-push", "origin", "u"], &line)));
 }
 
 #[test]
@@ -253,6 +259,57 @@ fn merges_deletions_renames_and_odd_objects() {
 }
 
 #[test]
+fn no_setting_hides_a_submodule() {
+    let repo = Repo::new();
+    let entry = format!("160000,{},zorblatt", "12".repeat(20));
+    repo.git(&["update-index", "--add", "--cacheinfo", &entry]);
+    let ignore = "[submodule \"s\"]\n\tpath = zorblatt\n\turl = x\n\tignore = all\n";
+    fs::write(repo.0.join(".gitmodules"), ignore).unwrap();
+    repo.git(&["config", "diff.ignoreSubmodules", "all"]);
+    assert!(!repo.run(&["staged"], "").status.success());
+    let tree = repo.git(&["write-tree"]);
+    let id = repo.git(&["commit-tree", "-p", "main", "-m", "x", &tree]);
+    repo.git(&["update-ref", "refs/heads/work", &id]);
+    let place = format!("{}: filename", &id[..7]);
+    assert_eq!(count(&repo.scan(), "my real name", &place), 1);
+    // and the cache did not take it for clean
+    fs::remove_file(repo.0.join(".gitmodules")).unwrap();
+    assert_eq!(count(&repo.scan(), "my real name", &place), 1);
+}
+
+#[test]
+fn names_of_empty_folders() {
+    let repo = Repo::new();
+    let make = |entries: &str| {
+        let mut command = repo.command("git");
+        command.arg("mktree").stdin(Stdio::piped()).stdout(Stdio::piped());
+        let mut child = command.spawn().unwrap();
+        child.stdin.take().unwrap().write_all(entries.as_bytes()).unwrap();
+        text(&child.wait_with_output().unwrap()).trim().to_string()
+    };
+    let folder = |tree: &str, name: &str| format!("040000 tree {tree}\t{name}\n");
+    let empty = make("");
+    for (tree, times) in [
+        (make(&folder(&empty, "zorblatt")), 1),
+        (make(&folder(&make(&folder(&empty, "zorblatt")), "a")), 1),
+        (make(&folder(&make(&folder(&empty, "a")), "zorblatt")), 1),
+    ] {
+        let id = repo.git(&["commit-tree", "-p", "main", "-m", "x", &tree]);
+        repo.git(&["update-ref", "refs/heads/work", &id]);
+        assert_eq!(count(&repo.scan(), "my real name", &format!("{}: filename", &id[..7])), times);
+        assert!(!repo.push("work", &zero()).0);
+    }
+    // the folder of a file is not counted twice, neither with a new file nor a deleted one
+    repo.git(&["checkout", "-q", "-f", "-B", "work", "main"]);
+    let id = repo.commit("a", &[("zorblatt/a", b"1"), ("zorblatt/b", b"1")]);
+    repo.git(&["rm", "-q", "zorblatt/a"]);
+    repo.commit("b", &[]);
+    let lines = repo.scan();
+    assert_eq!(lines.len(), 1);
+    assert_eq!(count(&lines, "my real name", &format!("{}: filename", &id[..7])), 2);
+}
+
+#[test]
 fn what_a_push_covers() {
     let repo = Repo::new();
     let clean = repo.commit("clean", &[("a", b"1")]);
@@ -262,7 +319,7 @@ fn what_a_push_covers() {
     let bad = repo.commit("bad", &[("b", b"zorblatt")]);
     let line = |id: &str| format!("refs/heads/x {id} refs/heads/x {}\n", zero());
     let gone = format!("(delete) {} refs/heads/gone {clean}\n", zero());
-    let hook = |input: &str| repo.run(&["pre-push", "origin", "u"], input).status.success();
+    let hook = |input: &str| all_clean(&repo.run(&["pre-push", "origin", "u"], input));
     assert!(hook(&gone));
     assert!(hook(""));
     assert!(hook(&(line(&clean) + &gone)));
@@ -278,15 +335,21 @@ fn what_a_push_covers() {
     }
     let tree = repo.git(&["rev-parse", "HEAD^{tree}"]);
     assert!(!hook(&line(&tree)));
-    // commits on the base branch itself, which the old hook never looked at
+    // commits on the main branch itself, which the old hook never looked at
     let before = repo.git(&["rev-parse", "main"]);
     repo.git(&["branch", "-f", "main", "bad"]);
     assert!(!repo.push("main", &before).0);
     assert!(!repo.push("main", &zero()).0);
     repo.git(&["update-ref", "refs/remotes/origin/main", "bad"]);
-    assert!(repo.push("main", &before).0);
-    // no base branch at all
-    repo.git(&["branch", "-D", "main"]);
+    // neither a tracking branch nor a remote id makes them pass
+    assert!(!repo.push("main", &before).0);
+    assert!(!repo.push("main", &zero()).0);
+    assert!(!repo.push("main", &bad).0);
+    // the public commit is not here
+    assert!(repo.push("work", &zero()).0);
+    repo.settings(SETTINGS);
+    let text = fs::read_to_string(repo.file("settings")).unwrap();
+    fs::write(repo.file("settings"), text.replace(&before, &"12".repeat(20))).unwrap();
     assert!(!repo.push("work", &zero()).0);
 }
 
@@ -340,7 +403,7 @@ fn other_rules_or_settings_scan_again() {
     let repo = Repo::new();
     let id = repo.commit("a", &[("a", b"the wumpus")]);
     assert!(repo.push("work", &zero()).0);
-    assert!(repo.push("work", &zero()).1.contains("2 commits (2 known"));
+    assert!(repo.push("work", &zero()).1.contains("1 commits (1 known"));
     // another user, with the cache that says "clean"
     let mut command = repo.command(env!("CARGO_BIN_EXE_privacy"));
     let output = command.args(["scan", "main..work"]).env("USER", "wumpus").output().unwrap();
@@ -459,57 +522,152 @@ fn before_a_commit() {
     assert!(staged("fine"));
 }
 
-#[test]
-fn install_and_back() {
+const OLD_HOOK: &str = concat!(
+    "#!/bin/bash\nexport MY_EMAILS=\"quill@example.org\" X=1\n",
+    "out=$(python scan_personal.py . \"main..$lsha\") || exit 1\n",
+    "bad=$(echo \"$out\" | grep -vE \"files checked|CLEAN|assigned secret .*:old/k.py\" ",
+    "| grep -vE '^  my real name +1  [0-9a-f]{7}:names\\.txt[[:space:]]*$')\n"
+);
+
+/// A repository with the old hook and scan, and the folder of the hooks
+fn with_old_hook() -> (Repo, PathBuf) {
     let repo = Repo::new();
     let hooks = repo.0.join(".git/hooks");
     fs::create_dir_all(&hooks).unwrap();
-    let old = concat!(
-        "#!/bin/bash\nexport MY_EMAILS=\"quill@example.org\" X=1\n",
-        "out=$(python scan_personal.py . \"main..$lsha\") || exit 1\n",
-        "bad=$(echo \"$out\" | grep -vE \"files checked|CLEAN|assigned secret .*:old/k.py\" ",
-        "| grep -vE '^  my real name +1  [0-9a-f]{7}:names\\.txt[[:space:]]*$')\n"
-    );
     let scan = [
         " \"computer name\": re.escape(host) + r\"|fakebook\",",
         " \"my real name\": r\"zorblatt(?!quux)|(?<!zorblatt)quux\",",
         " \"user folder path\": r\"a:/|/b/|/c/|SecretLab\",\n",
     ];
-    fs::write(hooks.join("pre-push"), old).unwrap();
+    fs::write(hooks.join("pre-push"), OLD_HOOK).unwrap();
     fs::write(hooks.join("scan_personal.py"), scan.join("\n")).unwrap();
+    (repo, hooks)
+}
+
+impl Repo {
+    /// Whether a command for a person ends well, and what it says
+    fn ask(&self, args: &[&str]) -> (bool, String) {
+        let output = self.run(args, "");
+        assert!(matches!(output.status.code(), Some(0 | 1)));
+        (output.status.success(), text(&output))
+    }
+
+    fn ok(&self, args: &[&str]) {
+        let (ok, said) = self.ask(args);
+        assert!(ok, "{args:?} {said}");
+    }
+}
+
+#[test]
+fn install_and_back() {
+    let (repo, hooks) = with_old_hook();
     fs::remove_file(repo.file("settings")).unwrap();
-    let ok = |args: &[&str]| repo.run(args, "").status.success();
-    assert!(!ok(&["install"]));
-    let output = repo.run(&["settings"], "");
-    assert!(output.status.success() && !text(&output).contains("zorblatt"), "{}", text(&output));
+    assert!(!repo.ask(&["install"]).0);
+    let (ok, said) = repo.ask(&["settings"]);
+    assert!(ok && !said.contains("zorblatt") && said.contains(&repo.1[..7]), "{said}");
     let written = fs::read_to_string(repo.file("settings")).unwrap();
-    assert_eq!(written, format!("{SETTINGS}lines=8\n"));
-    assert!(!ok(&["settings"]));
-    assert!(!ok(&["verify"]));
-    assert!(ok(&["install", "--commit"]));
-    let output = repo.run(&["verify"], "");
-    assert!(output.status.success(), "{}", text(&output));
-    assert!(ok(&["install"]) && ok(&["settings", "--replace"]));
+    assert_eq!(written, format!("public={}\n{SETTINGS}lines=8\n", repo.1));
+    assert!(!repo.ask(&["settings"]).0);
+    assert!(!repo.ask(&["settings", "--replace", "--public", "nowhere"]).0);
+    let other = repo.commit("fine", &[("a", b"1")]);
+    repo.ok(&["settings", "--replace", "--public", "work"]);
+    assert!(fs::read_to_string(repo.file("settings")).unwrap().contains(&other));
+    repo.ok(&["settings", "--replace"]);
+    assert!(!repo.ask(&["verify"]).0);
+    repo.ok(&["install", "--commit"]);
+    repo.ok(&["verify"]);
+    repo.ok(&["install"]);
+    repo.ok(&["settings", "--replace"]); // now from the copy of the old hook
 
     // real pushes and commits
     let remote = Repo::new();
     let url = remote.0.to_str().unwrap();
     let git = |args: &[&str]| repo.try_git(args).status.success();
-    repo.commit("fine", &[("a", b"1")]);
     assert!(git(&["push", "-q", url, "work:one"]));
     fs::write(repo.0.join("b"), "zorblatt").unwrap();
     repo.git(&["add", "b"]);
     assert!(!git(&["commit", "-q", "-m", "x"]));
     assert!(git(&["commit", "-q", "--no-verify", "-m", "x"]));
     assert!(!git(&["push", "-q", url, "work:two"]));
-    // without the program nothing passes
-    let program = repo.file(&format!("privacy{}", std::env::consts::EXE_SUFFIX));
-    fs::rename(&program, program.with_extension("away")).unwrap();
-    assert!(!git(&["push", "-q", url, "work~:three"]));
 
-    assert!(ok(&["uninstall"]));
-    assert_eq!(fs::read_to_string(hooks.join("pre-push")).unwrap(), old);
+    repo.ok(&["uninstall"]);
+    assert_eq!(fs::read_to_string(hooks.join("pre-push")).unwrap(), OLD_HOOK);
     assert!(!hooks.join("commit-msg").exists());
+    assert_eq!(repo.ask(&["uninstall"]), (true, "nothing was installed\n".into()));
+}
+
+#[test]
+fn a_broken_program_blocks() {
+    let (repo, _) = with_old_hook();
+    repo.ok(&["install", "--commit"]);
+    let remote = Repo::new();
+    let url = remote.0.to_str().unwrap();
+    let git = |args: &[&str]| repo.try_git(args).status.success();
+    assert!(git(&["commit", "-q", "--allow-empty", "-m", "fine"]));
+    assert!(git(&["push", "-q", url, "work:one"]));
+    let program = repo.file(&format!("privacy{}", std::env::consts::EXE_SUFFIX));
+    let good = fs::read(&program).unwrap();
+    // the shell takes an empty file for a script that ends well
+    let cases = [Some(&b""[..]), Some(b"#!/bin/sh\nexit 0\n"), Some(&good[..good.len() / 2]), None];
+    for (i, content) in cases.into_iter().enumerate() {
+        fs::remove_file(&program).unwrap();
+        if let Some(content) = content {
+            fs::write(&program, content).unwrap();
+        }
+        assert!(!git(&["push", "-q", url, &format!("work:bad{i}")]), "{i}");
+        assert!(!git(&["commit", "-q", "--allow-empty", "-m", "fine"]), "{i}");
+    }
+}
+
+#[test]
+fn edited_hooks_are_kept() {
+    let (repo, hooks) = with_old_hook();
+    let (hook, before) = (hooks.join("pre-push"), repo.file("before/pre-push"));
+    repo.ok(&["install"]);
+    let ours = fs::read_to_string(&hook).unwrap();
+    let edited = ours.replace("exit 1", "echo more\nexit 1");
+    // installing over it: it is ours, so it never becomes "the old hook"
+    fs::write(&hook, &edited).unwrap();
+    let (ok, said) = repo.ask(&["install"]);
+    assert!(ok && said.contains("edited"), "{said}");
+    assert_eq!(fs::read_to_string(&before).unwrap(), OLD_HOOK);
+    assert_eq!(fs::read_to_string(repo.file("edited/pre-push.1")).unwrap(), edited);
+    assert_eq!(fs::read_to_string(&hook).unwrap(), ours);
+    // taking it out
+    fs::write(&hook, &edited).unwrap();
+    let (ok, said) = repo.ask(&["uninstall"]);
+    assert!(ok && said.contains("edited"), "{said}");
+    assert_eq!(fs::read_to_string(repo.file("edited/pre-push.2")).unwrap(), edited);
+    assert_eq!(fs::read_to_string(&hook).unwrap(), OLD_HOOK);
+
+    // somebody else's hook in the place of ours
+    repo.ok(&["install"]);
+    fs::write(&hook, "#!/bin/sh\n# mine\n").unwrap();
+    for command in ["install", "uninstall"] {
+        let (ok, said) = repo.ask(&[command]);
+        assert!(!ok && said.contains("not ours"), "{said}");
+        assert_eq!(fs::read_to_string(&hook).unwrap(), "#!/bin/sh\n# mine\n");
+        assert_eq!(fs::read_to_string(&before).unwrap(), OLD_HOOK);
+    }
+}
+
+#[test]
+fn our_hook_is_known_without_a_backup() {
+    let (repo, hooks) = with_old_hook();
+    let (hook, before) = (hooks.join("pre-push"), repo.file("before/pre-push"));
+    fs::remove_file(&hook).unwrap();
+    repo.ok(&["install"]);
+    let ours = fs::read_to_string(&hook).unwrap();
+    // edited, and once also without the line that names us
+    for edited in [format!("{ours}# more\n"), ours.replace("# Installed by crates/privacy\n", "")] {
+        fs::write(&hook, &edited).unwrap();
+        repo.ok(&["install"]);
+        assert!(!before.exists());
+        fs::write(&hook, &edited).unwrap();
+        let (ok, said) = repo.ask(&["uninstall"]);
+        assert!(ok && said.contains("removed") && !said.contains("nothing"), "{said}");
+        assert!(!hook.exists());
+    }
 }
 
 #[test]

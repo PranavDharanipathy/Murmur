@@ -1,7 +1,8 @@
 //! The personal part of the rules, kept in a file inside the git folder and never in the project.
 //!
 //! One `key=value` per line:
-//! - `base`: the branch whose commits are not ours
+//! - `public`: the full id of the commit up to which everything is public and not ours. No
+//!   branch, because a branch moves, and then its new commits would never be looked at.
 //! - `email`: an own address
 //! - `name`: `BEFORE|NAME|AFTER`, see `rules::Name`
 //! - `computer`, `folder`: more words to find, besides the names the computer tells itself
@@ -14,7 +15,7 @@ use crate::rules::{KINDS, Name};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Settings {
-    pub base: String,
+    pub public: String,
     pub emails: Vec<String>,
     pub names: Vec<Name>,
     pub computers: Vec<String>,
@@ -46,6 +47,11 @@ pub fn is_hex(text: &str) -> bool {
     text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+/// The full id of a git object
+pub fn is_id(text: &str) -> bool {
+    is_hex(text) && matches!(text.len(), 40 | 64)
+}
+
 impl Settings {
     /// Errors name the line and never show it.
     pub fn parse(text: &str) -> Result<Settings, String> {
@@ -58,8 +64,8 @@ impl Settings {
         for (i, line) in lines.iter().enumerate() {
             settings.add(line).ok_or(format!("line {} is not understood", i + 1))?;
         }
-        if settings.base.is_empty() || settings.emails.is_empty() || settings.names.is_empty() {
-            return Err("it needs a base, an email and a name".into());
+        if settings.public.is_empty() || settings.emails.is_empty() || settings.names.is_empty() {
+            return Err("it needs a public commit, an email and a name".into());
         }
         Ok(settings)
     }
@@ -71,8 +77,8 @@ impl Settings {
         }
         let parts: Vec<&str> = value.split('|').collect();
         match (key, &parts[..]) {
-            ("base", [base]) if self.base.is_empty() && !base.starts_with('-') => {
-                self.base = base.to_string();
+            ("public", [id]) if self.public.is_empty() && is_id(id) => {
+                self.public = id.to_string();
             }
             ("email", [email]) => self.emails.push(email.to_string()),
             ("computer", [word]) => self.computers.push(word.to_string()),
@@ -107,7 +113,7 @@ impl Settings {
     }
 
     pub fn to_text(&self) -> String {
-        let mut lines = vec![format!("base={}", self.base)];
+        let mut lines = vec![format!("public={}", self.public)];
         lines.extend(self.emails.iter().map(|e| format!("email={e}")));
         let name = |n: &Name| format!("name={}|{}|{}", n.before, n.name, n.after);
         lines.extend(self.names.iter().map(name));
@@ -123,16 +129,16 @@ impl Settings {
 
     /// Takes the values out of the old hook and the old Python scan. Anything that does not look
     /// exactly as expected is an error, so that no rule gets lost.
-    pub fn from_old(hook: &str, scan: &str) -> Result<Settings, String> {
+    pub fn from_old(hook: &str, scan: &str, public: &str) -> Result<Settings, String> {
         let missing = |what: &str| format!("the old files don't show {what} in the known form");
         let emails = between(hook, "MY_EMAILS=\"", "\"").ok_or(missing("the emails"))?;
-        let base = between(hook, "\"main..$lsha\"", ")").map(|_| "main".to_string());
+        between(hook, "\"main..$lsha\"", ")").ok_or(missing("the range"))?;
         let pattern = |kind: &str| {
             let line = scan.lines().find(|l| l.trim().starts_with(&format!("\"{kind}\":")))?;
             between(line, "r\"", "\"")
         };
         let mut settings = Settings {
-            base: base.ok_or(missing("the range"))?,
+            public: public.to_string(),
             emails: emails.split(',').filter(|e| !e.is_empty()).map(str::to_string).collect(),
             ..Settings::default()
         };

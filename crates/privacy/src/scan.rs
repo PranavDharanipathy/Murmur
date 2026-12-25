@@ -5,9 +5,9 @@ use std::path::Path;
 use std::{fs, thread};
 
 use crate::cache::Cache;
-use crate::git::{Change, Git, parse_changes, quoted};
+use crate::git::{Change, Git, Kind, quoted};
 use crate::rules::{Counts, KINDS, Rules};
-use crate::settings::{Accept, is_hex};
+use crate::settings::{Accept, is_id};
 
 /// One more git process for so many objects
 const OBJECTS_PER_READER: usize = 100;
@@ -16,7 +16,8 @@ pub struct Scanner {
     pub git: Git,
     pub rules: Rules,
     pub cache: Cache,
-    pub base: String,
+    /// The commit up to which everything is public and not ours
+    pub public: String,
     pub threads: usize,
 }
 
@@ -60,7 +61,6 @@ fn any(counts: &Counts) -> bool {
 struct Push<'a> {
     id: &'a str,
     remote_ref: &'a str,
-    remote_id: &'a str,
 }
 
 fn parse_push(line: &str) -> Option<Push<'_>> {
@@ -68,12 +68,8 @@ fn parse_push(line: &str) -> Option<Push<'_>> {
     let mut parts = line.rsplitn(4, ' ');
     let (remote_id, remote_ref, id) = (parts.next()?, parts.next()?, parts.next()?);
     parts.next()?;
-    let good = |id: &str| is_hex(id) && matches!(id.len(), 40 | 64);
-    (good(id) && good(remote_id) && !remote_ref.is_empty()).then_some(Push {
-        id,
-        remote_ref,
-        remote_id,
-    })
+    let good = is_id(id) && is_id(remote_id) && !remote_ref.is_empty();
+    good.then_some(Push { id, remote_ref })
 }
 
 fn is_zero(id: &str) -> bool {
@@ -81,10 +77,10 @@ fn is_zero(id: &str) -> bool {
 }
 
 impl Scanner {
-    /// Everything a push would publish: all commits outside the base branch, as the old hook did,
-    /// and those of the base branch itself that the remote does not have yet. Also the names of
-    /// the refs and the text of tags.
-    pub fn push(&mut self, input: &str, remote: &str) -> Result<Findings, String> {
+    /// Everything a push would publish: all commits outside the public one of the settings, the
+    /// names of the refs and the text of tags. What the remote may have already does not matter:
+    /// the cache knows it, and so no branch that moved or got outdated can hide a commit.
+    pub fn push(&mut self, input: &str) -> Result<Findings, String> {
         let mut found = Findings::default();
         let mut pushes = Vec::new();
         for line in input.lines() {
@@ -100,67 +96,32 @@ impl Scanner {
             let counts = self.rules.count(push.remote_ref.as_bytes());
             found.add(&counts, || format!("name of pushed ref {}", i + 1));
         }
-        let ids: BTreeSet<&str> =
-            pushes.iter().flat_map(|p| [p.id, p.remote_id]).filter(|id| !is_zero(id)).collect();
-        let input: String = ids.iter().map(|id| format!("{id}\n")).collect();
-        let types = self.git.run(&["cat-file", "--batch-check=%(objecttype)"], &input)?;
-        let types = String::from_utf8(types).map_err(|_| "git cat-file: odd answer")?;
-        if types.lines().count() != ids.len() {
-            return Err("git cat-file gave too few answers".into());
-        }
-        // an id that git does not have is answered with `ID missing`
-        let types: HashMap<&str, &str> = ids.iter().copied().zip(types.lines()).collect();
         let mut tips = BTreeSet::new();
         for push in &pushes {
-            tips.insert(self.commit_of(push.id, types[push.id], &mut found)?);
+            tips.insert(self.commit_of(push.id, &mut found)?);
         }
-        let new: String = tips.iter().map(|id| format!("{id}\n")).collect();
-        // The remote has these and all before them. Not every one has to be known here.
-        let there: String = pushes
-            .iter()
-            .filter(|p| matches!(types.get(p.remote_id), Some(&("commit" | "tag"))))
-            .map(|p| format!("^{}\n", p.remote_id))
-            .collect();
-        let (outside_base, unseen) = (format!("{new}^refs/heads/{}\n", self.base), new + &there);
-        let plain = |b: u8| b.is_ascii_alphanumeric() || b"._-/".contains(&b);
-        let tracked = format!("--remotes={remote}");
-        let mut args = vec!["--stdin"];
-        // a remote given by its address has no name and no tracking branches
-        if !remote.is_empty() && remote.bytes().all(plain) {
-            args.extend(["--not", &tracked]);
-        }
-        let git = &self.git;
-        let (first, second) = thread::scope(|s| {
-            let first = s.spawn(|| git.commits(&["--stdin"], &outside_base));
-            let second = git.commits(&args, &unseen);
-            (first.join(), second)
-        });
-        let mut commits = first.map_err(|_| "a thread failed")??;
-        let old: BTreeSet<String> = commits.iter().cloned().collect();
-        commits.extend(second?.into_iter().filter(|c| !old.contains(c)));
+        let mut range: String = tips.iter().map(|id| format!("{id}\n")).collect();
+        range += &format!("^{}\n", self.public);
+        let commits = self.git.commits(&["--stdin"], &range)?;
         self.commits(&commits, &mut found)?;
         Ok(found)
     }
 
     /// Follows tags to their commit and looks at their text on the way.
-    fn commit_of(&self, id: &str, kind: &str, found: &mut Findings) -> Result<String, String> {
-        let (mut id, mut kind) = (id.to_string(), kind.to_string());
-        while kind == "tag" {
-            let (_, text) = self.git.object(&id)?.ok_or("a pushed tag is missing")?;
+    fn commit_of(&self, id: &str, found: &mut Findings) -> Result<String, String> {
+        let mut id = id.to_string();
+        loop {
+            let (kind, text) = self.git.object(&id)?.ok_or("a pushed object is missing")?;
+            match &kind[..] {
+                "commit" => return Ok(id),
+                "tag" => {}
+                _ => return Err(format!("{} is no commit, so it can't be checked", &id[..7])),
+            }
             found.add(&self.rules.count(&text), || format!("tag {} metadata", &id[..7]));
             let text = String::from_utf8_lossy(&text);
-            let mut lines = text.lines();
-            let target = lines.next().and_then(|l| l.strip_prefix("object "));
-            let of = lines.next().and_then(|l| l.strip_prefix("type "));
-            let (Some(target), Some(of)) = (target, of) else {
-                return Err("a pushed tag is not understood".into());
-            };
-            (id, kind) = (target.to_string(), of.to_string());
+            let target = text.lines().next().and_then(|l| l.strip_prefix("object "));
+            id = target.filter(|t| is_id(t)).ok_or("a pushed tag is not understood")?.to_string();
         }
-        if kind != "commit" {
-            return Err(format!("{} is no commit, so it can't be checked", &id[..7]));
-        }
-        Ok(id)
     }
 
     pub fn range(&mut self, range: &str) -> Result<Findings, String> {
@@ -196,7 +157,10 @@ impl Scanner {
             found.add(&blobs[commit], || format!("commit {short} metadata"));
             clean &= self.files(&files, short, &blobs, found);
             if clean {
-                self.cache.add_commit(commit, files.len() as u64);
+                self.cache.add_commit(
+                    commit,
+                    files.iter().filter(|f| f.kind != Kind::Folder).count() as u64,
+                );
             }
         }
         if changes.is_empty() { Ok(()) } else { Err("git showed a commit nobody asked for".into()) }
@@ -224,9 +188,9 @@ impl Scanner {
     ) -> bool {
         let mut clean = true;
         for file in files {
-            found.files += 1;
-            // the cache knows the others, or they are submodules
-            if let Some(counts) = blobs.get(&file.blob) {
+            found.files += u64::from(file.kind != Kind::Folder);
+            // the cache knows the others, or they are no files
+            if let Some(counts) = blobs.get(&file.id) {
                 clean &= !any(counts);
                 found.add(counts, || format!("{commit}:{}", quoted(&file.path)));
             }
@@ -245,9 +209,9 @@ impl Scanner {
     ) -> Result<HashMap<String, Counts>, String> {
         let mut seen = BTreeSet::new();
         let mut objects: Vec<(&str, &str)> = commits.iter().map(|c| (&c[..], "commit")).collect();
-        for file in files.filter(|f| f.is_file && !self.cache.blob(&f.blob)) {
-            if seen.insert(&file.blob) {
-                objects.push((&file.blob, "blob"));
+        for file in files.filter(|f| f.kind == Kind::File && !self.cache.blob(&f.id)) {
+            if seen.insert(&file.id) {
+                objects.push((&file.id, "blob"));
             }
         }
         let readers = self.threads.clamp(1, objects.len() / OBJECTS_PER_READER + 1);
@@ -286,11 +250,7 @@ impl Scanner {
         let head = git.text(&["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]);
         // before the first commit everything is new
         let against = head.or_else(|_| git.text(&["hash-object", "-t", "tree", "--stdin"]))?;
-        let args = ["diff-index", "--cached", "-r", "-z", "--no-renames", against.trim(), "--"];
-        // as if it were the only commit of `git diff-tree`
-        let mut output = format!("{}\0", against.trim()).into_bytes();
-        output.extend(git.run(&args, "")?);
-        let files: Vec<Change> = parse_changes(&output)?.into_iter().flat_map(|c| c.1).collect();
+        let files = git.staged(against.trim())?;
         let blobs = self.blobs(files.iter(), &[])?;
         self.files(&files, "staged", &blobs, &mut found);
         for name in ["GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"] {

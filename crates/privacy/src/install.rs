@@ -1,6 +1,7 @@
 //! Puts the program and its hook into the git folder, and takes them out again.
 //!
 //! The hook runs a copy of the program, so that no build or other branch can take it away.
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{env, fs};
@@ -14,13 +15,34 @@ use crate::who::Who;
 const FOLDER: &str = "privacy";
 /// A hook and the command it runs
 const PUSH: (&str, &str) = ("pre-push", "pre-push");
-const COMMIT: (&str, &str) = ("commit-msg", "staged");
+const COMMIT: (&str, &str) = ("commit-msg", "commit-msg");
 
-/// Finds the program from the hook's own place, so that nothing else has to start on the way.
-/// Without the program the hook fails, and git does not push.
+/// What the program returns to its hooks if it looked at everything and all is clean. An empty or
+/// foreign file in its place may well end with 0, but hardly with this.
+pub const CLEAN: u8 = 42;
+
+/// The line that tells our hooks from others, also after somebody edited them
+const MARKER: &str = "# Installed by crates/privacy";
+
+/// Where a hook finds the program: from its own place, so that nothing has to start for it
+const PROGRAM: &str = "/../privacy/privacy";
+
 fn hook(command: &str) -> String {
-    let program = format!("${{0%/*}}/../{FOLDER}/{}", program_name());
-    format!("#!/bin/sh\n# Installed by crates/privacy\nexec \"{program}\" {command} \"$@\"\n")
+    let program = format!("${{0%/*}}{PROGRAM}{}", env::consts::EXE_SUFFIX);
+    format!(
+        "#!/bin/sh
+{MARKER}
+\"{program}\" {command} \"$@\"
+[ $? -eq {CLEAN} ] && exit 0
+echo \"{command}: blocked, because the privacy check did not say that all is clean\"
+exit 1
+"
+    )
+}
+
+fn is_ours(hook: &[u8]) -> bool {
+    let hook = String::from_utf8_lossy(hook);
+    hook.contains(MARKER) || hook.contains(PROGRAM)
 }
 
 fn program_name() -> String {
@@ -56,7 +78,13 @@ fn write(file: &Path, content: &[u8]) -> Result<(), String> {
         fs::create_dir_all(folder).map_err(failed("create", folder))?;
     }
     let new = file.with_extension("new");
-    fs::write(&new, content).map_err(failed("write", &new))?;
+    let save = || {
+        let mut file = fs::File::create(&new)?;
+        file.write_all(content)?;
+        // or a power cut could leave an empty file under the final name
+        file.sync_all()
+    };
+    save().map_err(failed("write", &new))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -66,8 +94,25 @@ fn write(file: &Path, content: &[u8]) -> Result<(), String> {
     fs::rename(&new, file).map_err(failed("replace", file))
 }
 
-/// Writes the settings file from the old hook, also from its backup, and the old scan.
-pub fn write_settings(git: &Git, replace: bool) -> Result<String, String> {
+fn read_if_there(file: &Path) -> Result<Option<Vec<u8>>, String> {
+    match fs::read(file) {
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        content => content.map(Some).map_err(failed("read", file)),
+    }
+}
+
+/// Saves a hook of ours that somebody edited, or that another version wrote.
+fn keep_edited(git: &Git, name: &str, content: &[u8]) -> Result<String, String> {
+    let folder = folder(git).join("edited");
+    let free = (1..).map(|n| folder.join(format!("{name}.{n}"))).find(|f| !f.exists());
+    let file = free.expect("there is always another number");
+    write(&file, content)?;
+    Ok(format!("{name} was edited or of another version, and is kept as {}", file.display()))
+}
+
+/// Writes the settings file from the old hook, also from its backup, and the old scan. `public`
+/// is the last commit that is not ours; if it is not given, the one the main branch is at now.
+pub fn write_settings(git: &Git, replace: bool, public: Option<&str>) -> Result<String, String> {
     let file = folder(git).join("settings");
     if file.exists() && !replace {
         return Err("there are settings already; --replace writes them anew".into());
@@ -76,15 +121,21 @@ pub fn write_settings(git: &Git, replace: bool) -> Result<String, String> {
     let kept = backup(git, PUSH.0);
     let old_hook = text(if kept.exists() { kept } else { hooks(git).join(PUSH.0) })?;
     let old_scan = text(hooks(git).join("scan_personal.py"))?;
-    let settings = Settings::from_old(&old_hook, &old_scan)?;
+    let public = format!("{}^{{commit}}", public.unwrap_or("refs/heads/main"));
+    let id = git.text(&["rev-parse", "--verify", "--end-of-options", &public]);
+    let id = id.map_err(|e| format!("the public commit is not known: {e}"))?;
+    let settings = Settings::from_old(&old_hook, &old_scan, id.trim())?;
+    let about = git.text(&["log", "-1", "--format=%h of %as", &settings.public])?;
     write(&file, settings.to_text().as_bytes())?;
     Ok(format!(
-        "settings written: {} emails, {} names, {} more computer names, {} folders, {} exceptions",
+        "settings written: {} emails, {} names, {} more computer names, {} folders, {} exceptions\n\
+         Commits up to {} count as public and are never looked at.",
         settings.emails.len(),
         settings.names.len(),
         settings.computers.len(),
         settings.folders.len(),
-        settings.accepts.len()
+        settings.accepts.len(),
+        about.trim()
     ))
 }
 
@@ -104,36 +155,62 @@ pub fn install(git: &Git, also_commit: bool) -> Result<String, String> {
     for (name, command) in [Some(PUSH), also_commit.then_some(COMMIT)].into_iter().flatten() {
         let (file, kept) = (hooks(git).join(name), backup(git, name));
         let text = hook(command);
-        if file.exists() {
-            let old = read(&file)?;
-            if old != text.as_bytes() {
-                if kept.exists() {
-                    return Err(format!("{name} was changed since the install: uninstall first"));
+        match read_if_there(&file)? {
+            Some(now) if now == text.as_bytes() => {}
+            Some(now) if is_ours(&now) => done.push(keep_edited(git, name, &now)?),
+            Some(now) => {
+                if read_if_there(&kept)?.is_some_and(|old| old != now) {
+                    let why = "is not ours, and privacy/before holds yet another one";
+                    return Err(format!("{name} {why}, so it was left alone"));
                 }
-                write(&kept, &old)?;
+                write(&kept, &now)?;
             }
+            None => {}
         }
         write(&file, text.as_bytes())?;
-        done.push(name);
+        done.push(format!("{name} installed"));
     }
-    Ok(format!("installed: {}", done.join(", ")))
+    Ok(done.join("\n"))
 }
 
-/// Puts back what was there before. The settings and the program stay for another time.
+/// Puts back what was there before. The settings and the program stay for another time. A hook
+/// that somebody put there after the install is left alone.
 pub fn uninstall(git: &Git) -> Result<String, String> {
     let mut done = Vec::new();
+    let mut foreign = false;
     for (name, command) in [PUSH, COMMIT] {
         let (file, kept) = (hooks(git).join(name), backup(git, name));
-        if kept.exists() {
-            write(&file, &read(&kept)?)?;
-            fs::remove_file(&kept).map_err(failed("remove", &kept))?;
-            done.push(format!("{name} is the old one again"));
-        } else if fs::read(&file).is_ok_and(|now| now == hook(command).as_bytes()) {
-            fs::remove_file(&file).map_err(failed("remove", &file))?;
-            done.push(format!("{name} removed, there was none before"));
+        let (now, old) = (read_if_there(&file)?, read_if_there(&kept)?);
+        let ours = now.as_ref().is_some_and(|now| is_ours(now));
+        if let Some(now) = &now
+            && ours
+            && now != hook(command).as_bytes()
+        {
+            done.push(keep_edited(git, name, now)?);
+        }
+        match old {
+            Some(old) if !ours && now.is_some_and(|now| now != old) => {
+                let why = "is not ours, so it was left alone. The old one is in privacy/before";
+                done.push(format!("{name} {why}"));
+                foreign = true;
+            }
+            Some(old) => {
+                write(&file, &old)?;
+                fs::remove_file(&kept).map_err(failed("remove", &kept))?;
+                done.push(format!("{name} is the old one again"));
+            }
+            None if ours => {
+                fs::remove_file(&file).map_err(failed("remove", &file))?;
+                done.push(format!("{name} removed, there was none before"));
+            }
+            None => {}
         }
     }
-    Ok(if done.is_empty() { "nothing was installed".into() } else { done.join("; ") })
+    match done.is_empty() {
+        true => Ok("nothing was installed".into()),
+        false if foreign => Err(done.join("\n")),
+        false => Ok(done.join("\n")),
+    }
 }
 
 /// Shows that the installed hook is this program, that git starts it, that it blocks what it does
@@ -148,17 +225,20 @@ pub fn verify(git: &Git, settings: &Settings, who: &Who) -> Result<String, Strin
         return Err("the installed program has another version: install again".into());
     }
     self_test(settings, who)?;
-    let input = folder(git).join("verify.tmp");
-    write(&input, b"not a line of git\n")?;
-    let option = format!("--to-stdin={}", input.display());
-    let mut run = git.command(&["hook", "run", &option, PUSH.0, "--", "origin", "nowhere"]);
-    let output = run.output();
-    _ = fs::remove_file(&input);
-    let output = output.map_err(|e| format!("git can't be started: {e}"))?;
-    // git sends what a hook prints to its own stderr
-    let said = [output.stdout, output.stderr].concat();
-    if output.status.success() || !String::from_utf8_lossy(&said).contains("Push blocked") {
-        return Err("git does not start the hook, or the hook lets nonsense pass".into());
+    // an empty push has to pass, and nonsense must not
+    let run = |input: &[u8]| {
+        let file = folder(git).join("verify.tmp");
+        write(&file, input)?;
+        let option = format!("--to-stdin={}", file.display());
+        let output = git.command(&["hook", "run", &option, PUSH.0, "--", "origin", "url"]).output();
+        _ = fs::remove_file(&file);
+        let output = output.map_err(|e| format!("git can't be started: {e}"))?;
+        // git sends what a hook prints to its own stderr
+        let said = String::from_utf8_lossy(&output.stderr).contains("Push blocked");
+        Ok::<_, String>((output.status.success(), said))
+    };
+    if run(b"")? != (true, false) || run(b"not a line of git\n")? != (false, true) {
+        return Err("git does not start the hook, or the hook gives wrong answers".into());
     }
     Ok(format!("the hook works, and all {} kinds are found", KINDS.len()))
 }

@@ -1,10 +1,11 @@
 //! Asks git, and takes nothing for an answer that is not complete.
+use std::collections::HashSet;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::{str, thread};
 
-use crate::settings::is_hex;
+use crate::settings::is_id;
 
 /// Larger files block the push. GitHub takes none above a tenth of this.
 const LARGEST: usize = 1 << 30;
@@ -16,13 +17,24 @@ pub struct Git {
     pub common: PathBuf,
 }
 
-/// One file that a commit adds or changes
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Kind {
+    File,
+    /// Its id is a commit of another project
+    Submodule,
+    /// Only kept if nothing in it is listed, such as an empty one: its name shows nowhere else
+    Folder,
+}
+
+/// One entry that a commit adds or changes
 pub struct Change {
-    pub blob: String,
-    /// False for a submodule: its id is a commit of another project
-    pub is_file: bool,
+    pub id: String,
+    pub kind: Kind,
     pub path: Vec<u8>,
 }
+
+/// No settings of the project or the user may hide a change from the check.
+const SHOW_ALL: [&str; 5] = ["-r", "-t", "-z", "--no-renames", "--ignore-submodules=none"];
 
 impl Git {
     pub fn open(dir: &Path) -> Result<Git, String> {
@@ -71,8 +83,17 @@ impl Git {
     /// What each commit changes against each of its parents. Commits without changes are left out.
     pub fn changes(&self, commits: &[String]) -> Result<Vec<(String, Vec<Change>)>, String> {
         let input: String = commits.iter().map(|c| format!("{c}\n")).collect();
-        let args = ["diff-tree", "--stdin", "-r", "--root", "-m", "-z", "--no-renames"];
+        let args = [&["diff-tree", "--stdin", "--root", "-m"], &SHOW_ALL[..]].concat();
         parse_changes(&self.run(&args, &input)?)
+    }
+
+    /// What is staged, against a commit or tree
+    pub fn staged(&self, against: &str) -> Result<Vec<Change>, String> {
+        let args = [&["diff-index", "--cached"], &SHOW_ALL[..], &[against, "--"]].concat();
+        // as if it were the only commit of `git diff-tree`
+        let mut output = format!("{against}\0").into_bytes();
+        output.extend(self.run(&args, "")?);
+        Ok(parse_changes(&output)?.into_iter().flat_map(|(_, changes)| changes).collect())
     }
 
     /// Hands over the content of each object, in this order.
@@ -141,12 +162,14 @@ fn end(mut child: Child, feeder: thread::JoinHandle<()>, what: &str) -> Result<(
 }
 
 fn id(bytes: &[u8]) -> Result<String, String> {
-    let id = str::from_utf8(bytes).ok().filter(|id| is_hex(id) && matches!(id.len(), 40 | 64));
+    let id = str::from_utf8(bytes).ok().filter(|id| is_id(id));
     id.map(str::to_string).ok_or("git gave something else than an id".into())
 }
 
 pub fn parse_changes(output: &[u8]) -> Result<Vec<(String, Vec<Change>)>, String> {
     let mut all: Vec<(String, Vec<Change>)> = Vec::new();
+    // for each of them the folders in which something is listed, even if it was deleted
+    let mut used: Vec<HashSet<&[u8]>> = Vec::new();
     let Some(output) = output.strip_suffix(b"\0") else {
         let done = output.is_empty();
         return if done { Ok(all) } else { Err("git diff-tree ended too early".into()) };
@@ -155,19 +178,30 @@ pub fn parse_changes(output: &[u8]) -> Result<Vec<(String, Vec<Change>)>, String
     while let Some(part) = parts.next() {
         let Some(entry) = part.strip_prefix(b":") else {
             all.push((id(part)?, Vec::new()));
+            used.push(HashSet::new());
             continue;
         };
         // old mode, new mode, old id, new id, what happened
         let fields: Vec<&[u8]> = entry.split(|b| *b == b' ').collect();
-        let (Some((_, changes)), [_, mode, _, blob, _], Some(path)) =
-            (all.last_mut(), &fields[..], parts.next())
+        let (Some((_, changes)), Some(used), [_, mode, _, new, _], Some(path)) =
+            (all.last_mut(), used.last_mut(), &fields[..], parts.next())
         else {
             return Err("git diff-tree gave an odd answer".into());
         };
-        let blob = id(blob)?;
-        if blob.bytes().any(|b| b != b'0') {
-            changes.push(Change { blob, is_file: *mode != b"160000", path: path.to_vec() });
+        let slashes = path.iter().enumerate().filter(|(_, b)| **b == b'/');
+        used.extend(slashes.map(|(i, _)| &path[..i]));
+        let kind = match *mode {
+            b"160000" => Kind::Submodule,
+            b"040000" => Kind::Folder,
+            _ => Kind::File,
+        };
+        let id = id(new)?;
+        if id.bytes().any(|b| b != b'0') {
+            changes.push(Change { id, kind, path: path.to_vec() });
         }
+    }
+    for ((_, changes), used) in all.iter_mut().zip(&used) {
+        changes.retain(|c| c.kind != Kind::Folder || !used.contains(&c.path[..]));
     }
     Ok(all)
 }

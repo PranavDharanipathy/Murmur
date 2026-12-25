@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::{fs, process};
 
-use crate::settings::is_hex;
+use crate::settings::is_id;
 use crate::sha256;
 
 /// Every source file whose change could change a result
@@ -71,7 +71,7 @@ impl Cache {
         if lines.next()? != self.key {
             return None;
         }
-        let id = |id: &str| (is_hex(id) && matches!(id.len(), 40 | 64)).then(|| id.to_string());
+        let id = |id: &str| (is_id(id)).then(|| id.to_string());
         for line in lines {
             match line.split_once(' ') {
                 None => drop(blobs.insert(id(line)?)),
