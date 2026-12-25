@@ -49,7 +49,14 @@ def load():
     if engine == "murmur-nano":
         from murmur_nano import MurmurNano
 
-        return MurmurNano(model).clip
+        listed, said = [], {}
+        if opt.get("list") == "1":
+            from names import expected_names, pronunciations
+
+            dataset = os.path.basename(data)[:-4]
+            listed = expected_names(dataset)
+            said = pronunciations(dataset) if opt.get("said") == "1" else {}
+        return MurmurNano(model, listed=listed, said=said).clip
     if engine == "kirinki":
         from others import Kirinki
 

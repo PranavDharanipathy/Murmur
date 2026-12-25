@@ -52,24 +52,47 @@ def test_next_round_must_say_what_was_learned():
     experiments.check(dict(PLAN, round=2, learned="short windows repeat"), log)
 
 
+BASE = dict(ms_median=100, ms_p95=200, wer=5.0, first_ms=[[500, 700], [520, 690]])
+GOOD = dict(ms_median=12, ms_p95=24, wer=4.5, first_ms=[[80, 110], [70, 100]])
+PYTHON = dict(first_ms=[[90, 120], [95, 130]])
+
+
 def test_failures_are_judged_not_hidden():
-    base = dict(ms_median=100, ms_p95=200, wer=5.0)
-    good = dict(ms_median=16, ms_p95=32, wer=4.5)
-    assert experiments.judge(IDEA, good, base)["verdict"] == "goal met"
-    for short in (dict(wer=5.0), dict(ms_median=25), dict(ms_p95=45)):
-        verdict = experiments.judge(IDEA, dict(good, **short), base)["verdict"]
-        assert verdict == "promising"
-    assert experiments.judge(IDEA, dict(good, wer=6.5), base)["verdict"] == "failed"
-    assert experiments.judge(IDEA, dict(good, ms_median=95), base)["verdict"] == (
-        "stopped"
-    )
-    assert experiments.judge(IDEA, {"error": "x"}, base)["verdict"] == "failed"
+    def verdict(python=PYTHON, **changes):
+        return experiments.judge(IDEA, dict(GOOD, **changes), BASE, python)["verdict"]
+
+    assert verdict() == "goal met"
+    for short in (dict(wer=5.0), dict(ms_median=13), dict(ms_p95=26)):
+        assert verdict(**short) == "promising"
+    assert verdict(wer=6.5) == "failed"
+    assert verdict(ms_median=95) == "stopped"
+    assert experiments.judge(IDEA, {"error": "x"}, BASE)["verdict"] == "failed"
+
+
+@pytest.mark.parametrize(
+    "ours, python, reason",
+    [
+        (
+            [[80, 116], [70, 100]],
+            PYTHON,
+            "under 6x on 1 phrases",
+        ),  # one phrase in one run
+        ([[80, 110], [70, 100]], None, "not compared with the Python"),
+        ([[80, 110], [70, 100]], dict(first_ms=[[79, 120]]), "slower than the Python"),
+        ([[80, 110], [70, 100]], dict(first_ms=[[90]]), "not compared with the Python"),
+        ([[80]], PYTHON, "same phrases"),
+        (None, PYTHON, "not measured"),
+    ],
+)
+def test_first_text_must_hold_for_every_phrase(ours, python, reason):
+    v = experiments.judge(IDEA, dict(GOOD, first_ms=ours), BASE, python)
+    assert v["verdict"] == "promising" and reason in v["reason"]
 
 
 def test_winner_is_not_chosen_by_speed_alone():
     fast = dict(speedup=9.0, speedup_p95=2.0, wer_loss=0.9)
-    close = dict(speedup=6.2, speedup_p95=6.1, wer_loss=0.1)
-    accurate = dict(speedup=6.2, speedup_p95=5.9, wer_loss=-0.2)
+    close = dict(speedup=8.2, speedup_p95=8.1, wer_loss=0.1)
+    accurate = dict(speedup=8.2, speedup_p95=7.9, wer_loss=-0.2)
     assert max(fast, close, accurate, key=experiments.rank) == accurate
     assert experiments.rank(close) > experiments.rank(fast)
 

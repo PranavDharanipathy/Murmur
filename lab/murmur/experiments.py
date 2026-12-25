@@ -32,7 +32,11 @@ LOG = os.path.join(HERE, "..", "results", "experiments.jsonl")
 SPEECH = os.path.join(HERE, "..", "..", "..", "speech")
 
 BOLD_GAIN = 1.5  # a high-risk idea must aim at least this far beyond the current best
-GOAL = 6.0  # times faster than faster-whisper, per phrase, median and slowest 5%
+# Times faster than faster-whisper, each on the median phrase and on the slowest 5%:
+GOAL = 8.0  # the whole phrase
+# From the last sound to the first text, measured live. This one holds for EVERY phrase in
+# every run, and every phrase must also beat the Python Murmur.
+FIRST_TEXT_GOAL = 6.0
 # The goal also needs FEWER word errors than faster-whisper on the same phrases. An idea
 # up to this many points worse is kept as a building block, but never counts as a success.
 MAX_WER_LOSS = 1.0
@@ -133,7 +137,29 @@ def measure(config, data, repeats, limit_s):
     return result
 
 
-def judge(idea, result, base):
+def judge_first_text(result, base, python):
+    """Scores, and what is missing. `first_ms` holds one list per run, a time per phrase."""
+    ours, theirs = result.get("first_ms"), base.get("first_ms")
+    if not ours or not theirs:
+        return {}, "first text not measured"
+    if len({len(run) for run in ours + theirs}) != 1:
+        return {}, "first text not measured on the same phrases"
+    slowest = [max(times) for times in zip(*ours)]  # our worst run of each phrase
+    quickest = [min(times) for times in zip(*theirs)]  # against their best
+    worst = min(t / o for t, o in zip(quickest, slowest))
+    scores = dict(first_text_worst=round(worst, 2))
+    if worst < FIRST_TEXT_GOAL:
+        short = sum(t / o < FIRST_TEXT_GOAL for t, o in zip(quickest, slowest))
+        return scores, f"first text under {FIRST_TEXT_GOAL:g}x on {short} phrases"
+    old = (python or {}).get("first_ms")
+    if not old or {len(run) for run in old} != {len(slowest)}:
+        return scores, "first text not compared with the Python Murmur"
+    behind = sum(o >= p for o, p in zip(slowest, [min(t) for t in zip(*old)]))
+    scores["first_text_behind_python"] = behind
+    return scores, f"slower than the Python Murmur on {behind}" if behind else ""
+
+
+def judge(idea, result, base, python=None):
     if "error" in result:
         return dict(verdict="failed", reason=result["error"])
     speed = base["ms_median"] / result["ms_median"]
@@ -149,6 +175,10 @@ def judge(idea, result, base):
     missing = []
     if speed < GOAL or tail < GOAL:
         missing.append(f"not yet {GOAL:g}x")
+    first, reason = judge_first_text(result, base, python)
+    scores.update(first)
+    if reason:
+        missing.append(reason)
     if loss >= 0:
         missing.append("not more accurate than faster-whisper")
     if missing:
@@ -162,6 +192,8 @@ def rank(verdict):
         (verdict["speedup"] >= GOAL)
         + (verdict["speedup_p95"] >= GOAL)
         + (verdict["wer_loss"] < 0)
+        + (verdict.get("first_text_worst", 0) >= FIRST_TEXT_GOAL)
+        + (verdict.get("first_text_behind_python", 1) == 0)
     )
     return parts, -verdict["wer_loss"]
 
