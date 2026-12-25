@@ -1,6 +1,7 @@
 //! The tokenizer against answers of the original one, in `tokenizer_cases.json` or in the file
 //! that NANO_TOKENIZER_CASES names.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -8,11 +9,17 @@ use nano::tokenizer::Tokenizer;
 use serde_json::{Value, json};
 
 fn model_file() -> Option<PathBuf> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../models/nano/tokenizer.json");
+    let beside = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../models/nano");
+    let model = std::env::var_os("MURMUR_MODEL").map_or(beside, PathBuf::from);
+    let path = model.join("tokenizer.json");
     if path.exists() {
         return Some(path);
     }
-    println!("skipped: ../models/nano/tokenizer.json is not there");
+    // Past the captured output, so that it is seen
+    let _ = writeln!(
+        std::io::stderr(),
+        "\nskipped: no tokenizer.json in ../models/nano or MURMUR_MODEL"
+    );
     None
 }
 

@@ -481,8 +481,8 @@ mod tests {
         command.args(["/c", "ping -n 60 localhost"]).stdout(Stdio::null());
         let mut child = command.spawn().unwrap();
         let mut family = vec![];
-        for _ in 0..100 {
-            std::thread::sleep(Duration::from_millis(100));
+        for _ in 0..500 {
+            std::thread::sleep(Duration::from_millis(20));
             let now = sys::snapshot();
             family = now.family(child.id());
             if family.iter().any(|pid| now.programs[pid].name.eq_ignore_ascii_case("ping.exe")) {
@@ -491,12 +491,20 @@ mod tests {
         }
         assert!(family.len() > 1);
         crate::engines::stop(&mut child);
-        std::thread::sleep(Duration::from_millis(500));
-        let now = sys::snapshot();
-        let runs = |pid: &u32| {
-            now.programs.get(pid).is_some_and(|p| ["cmd.exe", "PING.EXE"].contains(&&p.name[..]))
+        let ended = || {
+            let now = sys::snapshot();
+            let runs = |pid: &u32| {
+                let p = now.programs.get(pid);
+                p.is_some_and(|p| ["cmd.exe", "PING.EXE"].contains(&&p.name[..]))
+            };
+            !family.iter().any(runs)
         };
-        assert!(!family.iter().any(runs));
+        // Windows may take a moment to forget them
+        let began = std::time::Instant::now();
+        while !ended() {
+            assert!(began.elapsed() < Duration::from_secs(3), "something still runs");
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 
     #[cfg(windows)]

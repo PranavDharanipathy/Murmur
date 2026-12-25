@@ -2,9 +2,24 @@
 members = ["crates/*"]
 resolver = "3"
 
+# Places in the code are enough to read a failure, and the rest of the debug information takes a
+# quarter of the time to build
+[profile.dev]
+debug = "line-tables-only"
+
 # Without this the tests of the whole engine take minutes
 [profile.dev.package.nano]
 opt-level = 2
+
+# Builds as fast as without, and the tests take half the time
+[profile.dev.package.words]
+opt-level = 1
+
+[profile.dev.package.live]
+opt-level = 1
+
+[profile.dev.package.check]
+opt-level = 1
 
 [profile.release]
 lto = "thin"

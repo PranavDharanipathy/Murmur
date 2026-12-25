@@ -1,9 +1,27 @@
-# what | command | inputs     (see crates/check/src/main.rs)
-# {*} puts all changed files in one run: starting a program can take seconds here.
-=rust format | cargo fmt --all --check | crates/**/*.rs crates/*/Cargo.toml Cargo.toml rustfmt.toml
-=rust lint | cargo clippy --offline --workspace --all-targets -q -- -D warnings | crates/** Cargo.toml Cargo.lock
-=rust tests | cargo test --offline --workspace -q | crates/** Cargo.toml Cargo.lock
-tests/test_*.py | ../venv-fw/Scripts/python.exe -m pytest -q -p no:cacheprovider {*} | +imports setup.cfg tests/data/**
+# The checks of crates/check, which finds the Rust ones itself. The forms of the lines are told in
+# crates/check/src/plan.rs. How to use it: CLAUDE.md
+
+# What cargo does not know: files outside its folder that a crate includes, and what tests need.
+@files nano | faster_whisper/assets/silero_vad_v6.onnx
+@need model | MURMUR_MODEL | ../models/nano
+@need replies | MURMUR_REPLIES | ../speech/replies
+@need compiler | MURMUR_NVRTC | ../venv-oa/Lib/site-packages/torch/lib/nvrtc*.dll
+@test nano/engine | card model compiler | tests/data/physicsworks.wav
+@test nano/honest | card model compiler replies | tests/data/physicsworks.wav
+@test nano/tokenizer | model |
+@test words/names | | lab/murmur/*.json
+@test words/python | | lab/murmur/*.json
+@test bench/rules | | lab/results/experiments.jsonl
+@test check/bin | | crates/check/src/**
+
+# The search for personal information. It remembers its own results, so it starts every time.
+@program privacy | target/release/privacy.exe
+
+# Starting Python takes seconds here, so {*} puts all changed files in one run.
+# The tests of faster-whisper itself, on the processor: on the card two of them fail with the
+# rounding of this card, also without any change of ours.
+tests/test_t*.py | CUDA_VISIBLE_DEVICES=-1 ../venv-fw/Scripts/python.exe -m pytest -q -p no:cacheprovider {*} | +imports setup.cfg tests/data/** | late
+tests/test_utils.py | ../venv-fw/Scripts/python.exe -m pytest -q -p no:cacheprovider {*} | +imports setup.cfg | online
 lab/*.py | ../venv-fw/Scripts/python.exe -m black -q --workers 1 --check {*} | setup.cfg
 lab/*.py | ../venv-fw/Scripts/python.exe -m flake8 -j 1 {*} | setup.cfg
 crates/live/children/*.py | ../venv-fw/Scripts/python.exe -m black -q --workers 1 --check {*} | setup.cfg

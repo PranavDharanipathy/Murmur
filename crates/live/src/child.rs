@@ -111,7 +111,7 @@ impl Drop for Child {
             if !matches!(self.process.try_wait(), Ok(None)) {
                 return;
             }
-            std::thread::sleep(Duration::from_millis(50));
+            std::thread::sleep(Duration::from_millis(5));
         }
         let _ = self.process.kill();
         let _ = self.process.wait();

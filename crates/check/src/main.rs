@@ -1,544 +1,556 @@
-//! Runs the project's checks, but only those whose inputs changed since they last passed.
+//! Checks the project, and proves that what is staged was checked. Start the program itself, not
+//! a script: `target/release/check.exe` (build it with `cargo build --release -p check`).
 //!
-//! `checks.txt` holds one check per line: `what | command | inputs`.
+//! Everything is a check with a key: each test program, the lint, the format of each file, and
+//! the lines of checks.txt (see plan.rs). A key is a hash of everything the result depends on:
+//! sources, those of the crates it uses, manifests, data files, the version of Rust, settings,
+//! the model, the graphics driver, and this program itself. A check that passed is a proof for
+//! its key, in every copy of the project on this computer. A check that failed, or that said it
+//! skipped something, is never a proof.
 //!
-//! - what: `=name` for a single check, or a file pattern for one check per file.
-//! - command: split at spaces. `{}` stands for the file, and `{*}` for all changed files at once.
-//! - inputs: file patterns the result depends on. `+imports` adds the project files that a
-//!   Python file uses, directly or not. The file itself always counts.
+//! What makes a proof safe to rely on:
 //!
-//! A pass is remembered by the content of everything it depends on: files, command and installed
-//! packages. A failure is never remembered, and neither is a check that printed a line starting
-//! with "skipped:", which is counted apart. Checks run side by side, except those using cargo.
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::fs;
-use std::io::{Read, Write};
-use std::os::windows::process::CommandExt;
+//! - rustc's own list of the files it used is compared with the key after every build.
+//! - A test program is known by its content too: if a change leaves it the same, with the same
+//!   data, it does not run again.
+//! - `ready` compares git's index with the folder by content. If any file differs, or is not
+//!   known to git, it works in a clean copy of what is staged instead.
+//! - `scratch` trusts nothing: it builds everything anew in a clean copy, and runs every test
+//!   program with only the files that its key has. A file that a key lacks makes a test fail.
+//! - `ready` runs one proved test again each time, and `audit` as many as you like.
+mod cargo;
+mod pattern;
+mod plan;
+mod process;
+mod program;
+mod proofs;
+mod run;
+mod sha;
+mod tree;
+
+use cargo::Toolchain;
+use plan::{Config, Outside, Plan, Unit};
+use proofs::{Lock, Proof, Store};
+use run::{Done, End, Place, Program};
+use sha::{from_hex, hex};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode, Stdio};
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::process::{Command, ExitCode};
+use std::time::{Duration, Instant, SystemTime};
+use std::{env, fs};
+use tree::Folder;
 
-const USAGE: &str = "usage: check [--all] [--list] [--jobs N] [--timeout SECONDS] [WORD ...]
-  --all   run everything, also what already passed
-  --list  show what would run, and run nothing
-  WORD    only checks whose name contains one of the words";
-const SKIP: [&str; 5] = [".git", "target", "__pycache__", ".pytest_cache", "node_modules"];
+const USAGE: &str = "usage: check [WHAT] [--all] [--list] [--jobs N] [--timeout SECONDS] [WORD ...]
+  (nothing)      what changed in this folder, without the graphics card: for while you work
+  prove          also the tests that need the card, and the examples
+  ready          proves what is staged: run it before each commit and push
+  pushed [REV]   whether the files of a commit (HEAD) were proved
+  scratch        everything that is staged, from nothing, trusting no proof
+  audit [N]      runs N (5) proved checks again, chosen by chance
+  --all          run everything, also what is proved
+  --list         show what would run, and run nothing
+  --online       also what downloads something
+  --wait         wait while a benchmark uses the graphics card
+  --verbose      also name the checks that pass
+  WORD           only checks whose name contains one of the words";
 
-struct Rule {
-    what: String,
-    command: Vec<String>,
-    inputs: Vec<String>,
+pub struct Options {
+    all: bool,
+    list: bool,
+    wait: bool,
+    online: bool,
+    verbose: bool,
+    jobs: usize,
+    timeout: Duration,
+    words: Vec<String>,
 }
 
-/// One command to run. Every key is remembered if it passes.
-struct Job {
-    name: String,
-    command: Vec<String>,
-    files: Vec<(String, String)>, // name of the check, its file ("" for a single check)
-    keys: Vec<u128>,
-    rule: usize,
-}
-
-fn fnv(mut h: u128, bytes: &[u8]) -> u128 {
-    for &b in bytes {
-        h = (h ^ b as u128).wrapping_mul(0x0000_0000_0100_0000_0000_0000_0000_013B);
-    }
-    // an end mark, so that "ab" + "c" differs from "a" + "bc"
-    (h ^ 0x1ff).wrapping_mul(0x0000_0000_0100_0000_0000_0000_0000_013B)
-}
-
-const START: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
-
-/// `*` matches within a folder, `**` across folders.
-fn matches(pattern: &[u8], path: &[u8]) -> bool {
-    match pattern {
-        [] => path.is_empty(),
-        [b'*', b'*', b'/', rest @ ..] => {
-            matches(rest, path)
-                || (0..path.len()).any(|i| path[i] == b'/' && matches(rest, &path[i + 1..]))
-        }
-        [b'*', b'*'] => true,
-        [b'*', rest @ ..] => (0..=path.len())
-            .take_while(|&i| i == 0 || path[i - 1] != b'/')
-            .any(|i| matches(rest, &path[i..])),
-        [c, rest @ ..] => path.first() == Some(c) && matches(rest, &path[1..]),
-    }
-}
-
-fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
-    let Ok(entries) = fs::read_dir(dir) else { return };
-    for e in entries.flatten() {
-        let name = e.file_name().to_string_lossy().into_owned();
-        let Ok(kind) = e.file_type() else { continue };
-        if kind.is_dir() {
-            if !SKIP.contains(&name.as_str()) {
-                walk(root, &e.path(), out);
-            }
-        } else if let Ok(p) = e.path().strip_prefix(root) {
-            out.push(p.to_string_lossy().replace('\\', "/"));
-        }
-    }
-}
-
-struct Project {
+struct App {
+    options: Options,
     root: PathBuf,
-    files: Vec<String>,
-    hashes: HashMap<String, u128>,
-    uses: HashMap<String, Vec<String>>,
-    tools: HashMap<String, u128>,
+    store: Store,
+    outside: Outside,
+    start: Instant,
 }
 
-impl Project {
-    fn new(root: &Path) -> Self {
-        let mut files = Vec::new();
-        walk(root, root, &mut files);
-        files.sort();
-        Project {
-            root: root.to_path_buf(),
-            files,
-            hashes: HashMap::new(),
-            uses: HashMap::new(),
-            tools: HashMap::new(),
+/// The checks of one folder: the project's, or a clean copy of what is staged.
+struct View {
+    folder: Folder,
+    rust: Option<Toolchain>,
+    plan: Plan,
+}
+
+#[derive(Default)]
+struct Summary {
+    passed: usize,
+    failed: usize,
+    skipped: usize,
+    waiting: usize,
+    unchanged: usize,
+    same: usize,
+    changed: usize,
+}
+
+fn chance() -> usize {
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
+    usize::try_from(now.as_nanos() / 100 % 1_000_003).unwrap_or(0)
+}
+
+impl App {
+    fn view(&self, root: &Path) -> Result<View, String> {
+        let folder = Folder::read(root);
+        if plan::is_outdated(&folder) {
+            let how = "cargo build --release --offline -p check";
+            return Err(format!("this program is not the version in {}: {how}", root.display()));
         }
+        let text = folder.text("checks.txt");
+        let config: Config = plan::read_config(&text)?;
+        let (mut rust, mut crates) = (None, vec![]);
+        if folder.files.contains("Cargo.toml") {
+            let found = Toolchain::find(root, &self.outside.memory)?;
+            crates = cargo::crates(&folder, &found)?;
+            rust = Some(found);
+        }
+        let rusty = rust.as_ref().map(|r| (r, &crates[..]));
+        let plan = plan::plan(&folder, &self.outside, rusty, &config)?;
+        Ok(View { folder, rust, plan })
     }
 
-    fn find(&self, pattern: &str) -> Vec<String> {
-        let p = pattern.as_bytes();
-        self.files.iter().filter(|f| matches(p, f.as_bytes())).cloned().collect()
+    /// One run at a time in a folder: another could replace programs that this one starts.
+    fn lock(&self, root: &Path) -> Result<Lock, String> {
+        Lock::wait(root.join("target/checks/lock"), "this folder")
     }
 
-    fn hash(&mut self, file: &str) -> u128 {
-        if let Some(&h) = self.hashes.get(file) {
-            return h;
-        }
-        // a file that can't be read never has the same key as one that can
-        let h = match fs::read(self.root.join(file)) {
-            Ok(b) => fnv(START, &b),
-            Err(e) => fnv(START ^ 1, e.to_string().as_bytes()),
+    fn is_chosen(&self, u: &Unit) -> bool {
+        let words = &self.options.words;
+        words.is_empty() || words.iter().any(|w| u.name.contains(w.as_str()))
+    }
+
+    fn is_proved(&self, u: &Unit) -> bool {
+        self.store.get(&u.key).is_some()
+    }
+
+    /// Takes out what would need the internet, and says so.
+    fn without_online(&self, v: &View, units: &mut Vec<&Unit>) -> Vec<String> {
+        let mut open = vec![];
+        units.retain(|u| {
+            let online = matches!(u.work, plan::Work::Rule(r) if v.plan.rules[r].online);
+            let keep = !online || self.options.online || self.is_proved(u);
+            if !keep {
+                open.push(format!("NOT CHECKED: {} needs the internet (--online)", u.name));
+            }
+            keep
+        });
+        open
+    }
+
+    /// Runs these checks and remembers what passed.
+    fn run(&self, v: &View, units: &[&Unit], strict: bool) -> Result<Summary, String> {
+        let place = Place {
+            folder: &v.folder,
+            plan: &v.plan,
+            rust: v.rust.as_ref(),
+            outside: &self.outside,
+            store: &self.store,
+            options: &self.options,
+            strict,
         };
-        self.hashes.insert(file.to_string(), h);
-        h
-    }
-
-    /// Project files that a Python file may use. Any word that names a neighbour or a package
-    /// of the project counts, also in strings: too many is safe, too few is not.
-    fn direct(&mut self, file: &str) -> Vec<String> {
-        if let Some(u) = self.uses.get(file) {
-            return u.clone();
-        }
-        let bytes = fs::read(self.root.join(file)).unwrap_or_default();
-        let text = String::from_utf8_lossy(&bytes);
-        let words: HashSet<&str> = text.split(|c: char| !c.is_alphanumeric() && c != '_').collect();
-        let dir = file.rfind('/').map_or("", |i| &file[..=i]);
-        let mut used = Vec::new();
-        for f in &self.files {
-            let near = f.strip_prefix(dir).filter(|n| !n.contains('/'));
-            let hit = match near {
-                Some(n) => words.contains(n.split('.').next().unwrap_or("")) || n == "conftest.py",
-                None => {
-                    let top = f.split('/').next().unwrap_or("");
-                    f.contains('/') && f.ends_with(".py") && words.contains(top)
+        let done = place.run(units);
+        // A pass counts only if nothing it depends on changed while it ran
+        let after = self.view(&v.folder.root)?;
+        let keys: BTreeSet<_> = after.plan.units.iter().map(|u| u.key).collect();
+        let mut s = Summary::default();
+        let mut programs = vec![];
+        for d in &done {
+            match d.end {
+                End::Failed => {
+                    s.failed += 1;
+                    if d.unit.test().is_some() && d.program.is_none() {
+                        continue; // it was not even built
+                    }
+                    let keys = [Some(d.unit.key), d.program.as_ref().map(|p| p.key)];
+                    let wrong = keys.iter().flatten().filter(|k| self.store.get(k).is_some());
+                    if wrong.inspect(|k| self.store.remove(k)).count() > 0 {
+                        println!(
+                            "A PROOF WAS WRONG: {} passed before with the same key. Either the \
+                             test depends on chance, or its key lacks something. Find out which, \
+                             and trust no other proof until `check scratch` passes.\n",
+                            d.unit.name
+                        );
+                    }
+                    continue;
                 }
-            };
-            if hit && f != file {
-                used.push(f.clone());
+                End::Skipped => s.skipped += 1,
+                End::Waiting => s.waiting += 1,
+                End::Passed | End::Same => {}
             }
-        }
-        self.uses.insert(file.to_string(), used.clone());
-        used
-    }
-
-    fn imports(&mut self, file: &str) -> BTreeSet<String> {
-        let (mut seen, mut todo) = (BTreeSet::new(), vec![file.to_string()]);
-        while let Some(f) = todo.pop() {
-            for u in self.direct(&f) {
-                if seen.insert(u.clone()) && u.ends_with(".py") {
-                    todo.push(u);
-                }
-            }
-        }
-        seen
-    }
-
-    /// The program, and for Python the packages installed next to it.
-    fn tool(&mut self, program: &str) -> u128 {
-        if let Some(&h) = self.tools.get(program) {
-            return h;
-        }
-        let mut h = fnv(START, program.as_bytes());
-        let path = self.root.join(program);
-        if program.contains('/') {
-            if let Ok(m) = fs::metadata(&path) {
-                h = fnv(h, format!("{} {:?}", m.len(), m.modified().ok()).as_bytes());
-            }
-            let packages =
-                path.parent().and_then(Path::parent).map(|p| p.join("Lib/site-packages"));
-            if let Some(Ok(list)) = packages.map(fs::read_dir) {
-                let mut names: Vec<_> = list.flatten().map(|e| e.file_name()).collect();
-                names.sort();
-                for n in names {
-                    h = fnv(h, n.to_string_lossy().as_bytes());
-                }
-            }
-        } else if program == "cargo" {
-            let v = Command::new("rustc").arg("-vV").output();
-            h = fnv(h, &v.map(|o| o.stdout).unwrap_or_default());
-        }
-        self.tools.insert(program.to_string(), h);
-        h
-    }
-
-    fn key(&mut self, rule: &Rule, file: &str) -> u128 {
-        let mut inputs = BTreeSet::new();
-        for i in &rule.inputs {
-            if i == "+imports" {
-                inputs.extend(self.imports(file));
-            } else {
-                inputs.extend(self.find(i));
-            }
-        }
-        if !file.is_empty() {
-            inputs.insert(file.to_string());
-        }
-        let mut h = self.tool(&rule.command[0].clone());
-        h = fnv(h, file.as_bytes());
-        for word in &rule.command {
-            h = fnv(h, word.as_bytes());
-        }
-        for f in inputs {
-            h = fnv(h, f.as_bytes());
-            h = fnv(h, &self.hash(&f).to_le_bytes());
-        }
-        h
-    }
-}
-
-fn read_rules(text: &str) -> Result<Vec<Rule>, String> {
-    let mut rules = Vec::new();
-    for (n, line) in text.lines().enumerate() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let part: Vec<&str> = line.split('|').map(str::trim).collect();
-        let words = |s: &str| s.split_whitespace().map(String::from).collect::<Vec<_>>();
-        if part.len() != 3 || part[0].is_empty() || part[1].is_empty() {
-            return Err(format!("checks.txt line {}: expected what | command | inputs", n + 1));
-        }
-        let rule = Rule { what: part[0].into(), command: words(part[1]), inputs: words(part[2]) };
-        let per_file = rule.command.iter().any(|w| w == "{}" || w == "{*}");
-        if per_file == rule.what.starts_with('=') {
-            return Err(format!("checks.txt line {}: {{}} goes with a file pattern", n + 1));
-        }
-        if !per_file && rule.inputs.is_empty() {
-            return Err(format!("checks.txt line {}: a single check needs inputs", n + 1));
-        }
-        rules.push(rule);
-    }
-    if rules.is_empty() { Err("checks.txt holds no checks".into()) } else { Ok(rules) }
-}
-
-/// What has to run now, and how many checks are unchanged.
-fn plan(
-    p: &mut Project,
-    rules: &[Rule],
-    passed: &HashSet<u128>,
-    words: &[String],
-) -> Result<(Vec<Job>, usize), String> {
-    let (mut jobs, mut same) = (Vec::new(), 0);
-    for (r, rule) in rules.iter().enumerate() {
-        let tool = rule.command.iter().find(|w| !w.starts_with('-') && !w.contains(['/', '{']));
-        let label = |f: &str| match f {
-            "" => rule.what[1..].to_string(),
-            f => format!("{f} ({})", tool.map_or("run", |t| t.as_str())),
-        };
-        let files =
-            if rule.what.starts_with('=') { vec![String::new()] } else { p.find(&rule.what) };
-        if files.is_empty() {
-            return Err(format!("no file matches {}", rule.what));
-        }
-        let mut stale = Vec::new();
-        for f in files {
-            let name = label(&f);
-            if !words.is_empty() && !words.iter().any(|w| name.contains(w.as_str())) {
+            if !matches!(d.end, End::Passed | End::Same) {
                 continue;
             }
-            let key = p.key(rule, &f);
-            if passed.contains(&key) {
-                same += 1;
-            } else {
-                stale.push((name, f, key));
+            if !keys.contains(&d.unit.key) {
+                println!("{} changed while it was checked, so this proves nothing", d.unit.name);
+                s.changed += 1;
+                continue;
             }
-        }
-        if stale.is_empty() {
-            continue;
-        }
-        let together = rule.command.iter().any(|w| w == "{*}");
-        let groups: Vec<Vec<_>> = if together {
-            // a Windows command line holds at most 32,767 characters
-            let mut groups = vec![Vec::new()];
-            let mut size = 0;
-            for s in stale {
-                if size + s.1.len() > 20_000 {
-                    groups.push(Vec::new());
-                    size = 0;
-                }
-                size += s.1.len() + 3;
-                groups.last_mut().unwrap().push(s);
+            match d.end {
+                End::Same => s.same += 1,
+                _ => s.passed += 1,
             }
-            groups
-        } else {
-            stale.into_iter().map(|s| vec![s]).collect()
+            self.remember(d)?;
+            programs.extend(d.program.as_ref().map(|p| (d.unit, p)));
+        }
+        note_programs(&v.folder.root, &programs);
+        Ok(s)
+    }
+
+    fn remember(&self, d: &Done) -> Result<(), String> {
+        let name = d.unit.name.clone();
+        let mut p =
+            Proof { name, tests: d.tests, ignored: d.ignored, ms: d.ms, note: String::new() };
+        if let Some(program) = d.program.as_ref().filter(|_| d.end == End::Passed) {
+            self.store.put(&program.key, &p)?;
+        }
+        if d.end == End::Same {
+            p.note = "the same program passed".into();
+        }
+        self.store.put(&d.unit.key, &p)
+    }
+
+    fn summary(&self, s: &Summary) -> String {
+        let more = |n: usize, what: &str| if n > 0 { format!(", {n} {what}") } else { "".into() };
+        format!(
+            "{} passed, {} failed{}{}{}, {} unchanged{}, {} ms",
+            s.passed,
+            s.failed,
+            more(s.skipped, "NOT ALL RUN"),
+            more(s.waiting, "NOT RUN"),
+            more(s.changed, "CHANGED MEANWHILE"),
+            s.unchanged + s.same,
+            if s.same > 0 { format!(" ({} built the same)", s.same) } else { "".into() },
+            self.start.elapsed().as_millis()
+        )
+    }
+
+    /// `check` and `prove`.
+    fn check(&self, full: bool) -> Result<bool, String> {
+        let _lock = self.lock(&self.root)?;
+        let v = self.view(&self.root)?;
+        let late =
+            |u: &Unit| u.card() || matches!(u.work, plan::Work::Rule(r) if v.plan.rules[r].late);
+        let (chosen, left): (Vec<&Unit>, Vec<&Unit>) = v
+            .plan
+            .units
+            .iter()
+            .filter(|u| self.is_chosen(u))
+            // a check that is asked for by its name is wanted, whatever it needs
+            .partition(|u| full || !late(u) || !self.options.words.is_empty());
+        if chosen.is_empty() {
+            return Err(format!("no check is called {}", self.options.words.join(" or ")));
+        }
+        let mut chosen = chosen;
+        let open = self.without_online(&v, &mut chosen);
+        let (stale, same): (Vec<&Unit>, Vec<&Unit>) =
+            chosen.into_iter().partition(|u| self.options.all || !self.is_proved(u));
+        let left = left.iter().filter(|u| !self.is_proved(u)).count();
+        if self.options.list {
+            stale.iter().for_each(|u| println!("{}", u.name));
+            println!("{} to run, {} unchanged", stale.len(), same.len());
+            return Ok(true);
+        }
+        let mut s = Summary::default();
+        if !stale.is_empty() {
+            s = self.run(&v, &stale, false)?;
+        }
+        s.unchanged = same.len();
+        let left = if left > 0 { format!("; {left} left for `prove`") } else { "".into() };
+        println!("{}{left}", self.summary(&s));
+        open.iter().for_each(|o| println!("{o}"));
+        Ok(s.failed == 0 && (!full || s.skipped + s.waiting + s.changed == 0))
+    }
+
+    /// The folder whose files are exactly those that are staged, and what to say about it.
+    fn exact(&self, index: &tree::Index, always_copy: bool) -> Result<(PathBuf, String), String> {
+        let folder = Folder::read(&self.root);
+        let differ = tree::differences(&folder, index);
+        if differ.is_empty() && !always_copy {
+            return Ok((self.root.clone(), "this folder is exactly what is staged".into()));
+        }
+        let copy = self.root.join("target/clean/tree");
+        tree::export(&self.root, index, &copy)?;
+        let some = differ.iter().take(3).map(String::as_str).collect::<Vec<_>>().join(", ");
+        let why = match differ.len() {
+            0 => "in a clean copy".into(),
+            n => format!("in a clean copy, because {n} files here are not as staged ({some})"),
         };
-        for g in groups {
-            let mut command = Vec::new();
-            for w in &rule.command {
-                match w.as_str() {
-                    "{*}" | "{}" => command.extend(g.iter().map(|s| s.1.clone())),
-                    _ => command.push(w.clone()),
+        Ok((copy, why))
+    }
+
+    /// Proves the staged tree.
+    fn ready(&self) -> Result<bool, String> {
+        let _lock = self.lock(&self.root)?;
+        let index = tree::staged(&self.root)?;
+        let id = tree::tree_id(&index);
+        let (root, how) = self.exact(&index, false)?;
+        let v = self.view(&root)?;
+        let mut all: Vec<&Unit> = v.plan.units.iter().collect();
+        let mut open = self.without_online(&v, &mut all);
+        let (stale, same): (Vec<&Unit>, Vec<&Unit>) =
+            all.iter().partition(|u| self.options.all || !self.is_proved(u));
+        println!("tree {}, {how}", &hex(&id)[..12]);
+        if self.options.list {
+            stale.iter().for_each(|u| println!("{}", u.name));
+            println!("{} to run, {} proved", stale.len(), same.len());
+            return Ok(true);
+        }
+        let mut s = Summary::default();
+        if !stale.is_empty() {
+            s = self.run(&v, &stale, false)?;
+        }
+        s.unchanged = same.len();
+        let sample = self.sample(&v, &same)?;
+        let mut good = true;
+        for (name, command) in &v.plan.programs {
+            match self.program(command, &hex(&id)) {
+                Ok(None) => open.push(format!("NOT CHECKED: {name}: {} is not there", command[0])),
+                Ok(Some(ms)) => println!("{name} passed ({ms} ms)"),
+                Err(e) => {
+                    println!("FAILED {name}\n{e}\n");
+                    good = false;
                 }
             }
-            let name = match g.len() {
-                1 => g[0].0.clone(),
-                n => format!("{} files ({})", n, tool.map_or("run", |t| t.as_str())),
+        }
+        println!("{}{sample}", self.summary(&s));
+        open.iter().for_each(|o| println!("{o}"));
+        let missing: Vec<&str> =
+            all.iter().filter(|u| !self.is_proved(u)).map(|u| u.name.as_str()).collect();
+        if !missing.is_empty() || !good {
+            println!("NOT READY: {} not proved: {}", missing.len(), missing.join(", "));
+            return Ok(false);
+        }
+        if tree::staged(&self.root).map(|i| tree::tree_id(&i)) != Ok(id) {
+            println!("NOT READY: something else was staged meanwhile");
+            return Ok(false);
+        }
+        let proofs: Vec<Proof> = all.iter().filter_map(|u| self.store.get(&u.key)).collect();
+        let tests = proofs.iter().map(|p| p.tests).sum();
+        let ignored: usize = proofs.iter().map(|p| p.ignored).sum();
+        let proof = Proof {
+            name: format!("tree {}", hex(&id)),
+            tests,
+            ignored,
+            ms: self.start.elapsed().as_millis(),
+            note: open.join("\n"),
+        };
+        self.store.put(&plan::tree_key(&id), &proof)?;
+        let but = if open.is_empty() { "" } else { ", except what is NOT CHECKED above" };
+        println!("READY: {} checks with {tests} tests hold ({ignored} ignored){but}", all.len());
+        Ok(true)
+    }
+
+    /// Another program that has a say. None: it is not there.
+    fn program(&self, command: &[String], tree: &str) -> Result<Option<u128>, String> {
+        let path = match command[0].contains('/') {
+            true => self.outside.find(&command[0]).unwrap_or_else(|| self.root.join(&command[0])),
+            false => PathBuf::from(&command[0]),
+        };
+        if command[0].contains('/') && !path.is_file() {
+            return Ok(None);
+        }
+        let mut c = Command::new(path);
+        c.args(command[1..].iter().map(|w| w.replace("{tree}", tree))).current_dir(&self.root);
+        let start = Instant::now();
+        let e = process::run(c, self.options.timeout)?;
+        match e.good && e.skipped().is_empty() {
+            true => Ok(Some(start.elapsed().as_millis())),
+            false => Err(e.tail()),
+        }
+    }
+
+    /// Runs one quick test again whose proof was just relied on, if its program is still there.
+    fn sample(&self, v: &View, proved: &[&Unit]) -> Result<String, String> {
+        let text = fs::read_to_string(v.folder.root.join(PROGRAMS)).unwrap_or_default();
+        let mut found = vec![];
+        for line in text.lines() {
+            let [key, program, id, path] = line.splitn(4, ' ').collect::<Vec<_>>()[..] else {
+                continue;
             };
-            let keys = g.iter().map(|s| s.2).collect();
-            let files = g.into_iter().map(|s| (s.0, s.1)).collect();
-            jobs.push(Job { name, command, files, keys, rule: r });
-        }
-    }
-    Ok((jobs, same))
-}
-
-/// A check together with everything it starts, so that all of it can be ended at once. Starting
-/// `taskkill` for this can take seconds on a busy laptop.
-mod family {
-    use std::ffi::c_void;
-    use std::os::windows::io::AsRawHandle;
-    use std::process::Child;
-
-    pub const SUSPENDED: u32 = 4;
-    type Handle = *mut c_void;
-
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn CreateJobObjectW(security: *const c_void, name: *const u16) -> Handle;
-        fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
-        fn TerminateJobObject(job: Handle, code: u32) -> i32;
-        fn CloseHandle(h: Handle) -> i32;
-    }
-    #[link(name = "ntdll")]
-    unsafe extern "system" {
-        fn NtResumeProcess(process: Handle) -> i32;
-    }
-
-    pub struct Family(Handle);
-
-    impl Family {
-        /// Takes a program that was started SUSPENDED, and lets it go.
-        pub fn of(child: &Child) -> Family {
-            let process = child.as_raw_handle();
-            // SAFETY: plain calls with a live process handle; a failed job only means `end` does
-            // nothing, and the caller also ends the program itself.
-            unsafe {
-                let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
-                AssignProcessToJobObject(job, process);
-                NtResumeProcess(process);
-                Family(job)
+            let unit = proved.iter().find(|u| hex(&u.key) == key && !u.card());
+            let quick = |u: &&&Unit| self.store.get(&u.key).is_some_and(|p| p.ms < 1000);
+            if let (Some(unit), Some(program), Some(id)) =
+                (unit.filter(quick), from_hex(program), from_hex(id))
+            {
+                found.push((*unit, Program { path: path.into(), id, key: program }));
             }
         }
-
-        pub fn end(&self) {
-            // SAFETY: the handle is open until drop
-            unsafe { TerminateJobObject(self.0, 1) };
+        if found.is_empty() {
+            return Ok(String::new());
         }
+        let (unit, program) = found.swap_remove(chance() % found.len());
+        let bytes = fs::read(&program.path).unwrap_or_default();
+        if program::id(&bytes) != program.id {
+            return Ok(String::new()); // built again since
+        }
+        let place = Place {
+            folder: &v.folder,
+            plan: &v.plan,
+            rust: v.rust.as_ref(),
+            outside: &self.outside,
+            store: &self.store,
+            options: &self.options,
+            strict: false,
+        };
+        let d = place.do_test(unit, program.clone());
+        if d.end != End::Passed {
+            self.store.remove(&unit.key);
+            self.store.remove(&program.key);
+            println!("A PROOF WAS WRONG: {} was run again and did not pass\n", unit.name);
+        }
+        Ok(format!("; ran {} again", unit.name))
     }
 
-    impl Drop for Family {
-        fn drop(&mut self) {
-            // SAFETY: opened in `of`, closed only here
-            unsafe { CloseHandle(self.0) };
+    /// Everything from nothing.
+    fn scratch(&self) -> Result<bool, String> {
+        let _lock = self.lock(&self.root)?;
+        let index = tree::staged(&self.root)?;
+        let clean = self.root.join("target/clean");
+        if clean.exists() {
+            fs::remove_dir_all(&clean).map_err(|e| format!("{}: {e}", clean.display()))?;
         }
+        let (root, how) = self.exact(&index, true)?;
+        println!("tree {}, {how}, without any proof", &hex(&tree::tree_id(&index))[..12]);
+        let v = self.view(&root)?;
+        let mut all: Vec<&Unit> = v.plan.units.iter().filter(|u| self.is_chosen(u)).collect();
+        let open = self.without_online(&v, &mut all);
+        let s = self.run(&v, &all, true)?;
+        println!("{}", self.summary(&s));
+        open.iter().for_each(|o| println!("{o}"));
+        Ok(s.passed == all.len())
     }
-}
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum End {
-    Passed,
-    Failed,
-    Skipped,
-}
+    fn audit(&self) -> Result<bool, String> {
+        let count = self.options.words.first().map_or(Ok(5), |w| w.parse::<usize>());
+        let count = count.map_err(|_| "audit needs a number")?;
+        let _lock = self.lock(&self.root)?;
+        let v = self.view(&self.root)?;
+        let mut proved: Vec<&Unit> = v.plan.units.iter().filter(|u| self.is_proved(u)).collect();
+        let (all, mut chosen) = (proved.len(), vec![]);
+        while chosen.len() < count && !proved.is_empty() {
+            // a prime step, because the time changes little from one choice to the next
+            let at = (chance() + 7919 * chosen.len()) % proved.len();
+            chosen.push(proved.swap_remove(at));
+        }
+        if chosen.is_empty() {
+            return Err("nothing is proved here yet".into());
+        }
+        let s = self.run(&v, &chosen, false)?;
+        println!("{} of {all} proofs again: {}", chosen.len(), self.summary(&s));
+        Ok(s.passed == chosen.len())
+    }
 
-/// What it skipped, or why it failed.
-fn run(root: &Path, command: &[String], limit: Duration) -> Result<Vec<String>, String> {
-    let program = match command[0].contains('/') {
-        true => root.join(&command[0]),
-        false => PathBuf::from(&command[0]),
-    };
-    let mut child = Command::new(&program)
-        .args(&command[1..])
-        .current_dir(root)
-        .env("PYTHONUTF8", "1")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .creation_flags(family::SUSPENDED)
-        .spawn()
-        .map_err(|e| format!("{}: {e}", program.display()))?;
-    let family = family::Family::of(&child);
-    let (a, b) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
-    // Both are read while the program runs, or a full pipe would stop it
-    let read = |mut from: Box<dyn Read + Send>| {
-        let (send, receive) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let mut v = Vec::new();
-            let _ = from.read_to_end(&mut v);
-            let _ = send.send(v);
-        });
-        receive
-    };
-    let out = read(Box::new(a));
-    let err = read(Box::new(b));
-    let start = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(s)) => break Some(s),
-            Ok(None) if start.elapsed() > limit => {
-                family.end();
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
+    fn pushed(&self) -> Result<bool, String> {
+        let revision = self.options.words.first().map_or("HEAD", String::as_str);
+        let out = tree::git(&self.root, &["rev-parse", &format!("{revision}^{{tree}}")])?;
+        let text = String::from_utf8_lossy(&out).trim().to_string();
+        let id = from_hex(&text).ok_or("git gives no tree")?;
+        let proof = self.store.get(&plan::tree_key(&id));
+        match &proof {
+            None => println!("{revision} was NOT proved: tree {}", &text[..12]),
+            Some(p) => {
+                println!("{revision} was proved: tree {}, {} tests", &text[..12], p.tests);
+                p.note.lines().for_each(|l| println!("{l}"));
             }
-            Ok(None) => std::thread::sleep(Duration::from_millis(3)),
-            Err(e) => return Err(e.to_string()),
         }
-    };
-    // a program left behind may hold the pipes open, so don't wait for them forever
-    let wait = Duration::from_secs(2);
-    let mut text = out.recv_timeout(wait).unwrap_or_default();
-    text.extend(err.recv_timeout(wait).unwrap_or_default());
-    let text = String::from_utf8_lossy(&text).trim_end().to_string();
-    let lines: Vec<&str> = text.lines().collect();
-    if status.is_some_and(|s| s.success()) {
-        let skipped = lines.iter().filter(|l| l.starts_with("skipped:"));
-        return Ok(skipped.map(|l| l.to_string()).collect());
+        Ok(proof.is_some())
     }
-    let tail = lines[lines.len().saturating_sub(40)..].join("\n");
-    Err(match status {
-        None => format!("stopped after {} s\n{tail}", limit.as_secs()),
-        Some(s) => format!("{tail}\n({s})"),
-    })
 }
 
-fn load(path: &Path) -> Vec<u128> {
-    let text = fs::read_to_string(path).unwrap_or_default();
-    text.lines().filter_map(|l| u128::from_str_radix(l, 16).ok()).collect()
-}
+/// The test programs that passed and are still there, for `sample`.
+const PROGRAMS: &str = "target/checks/programs.txt";
 
-fn save(path: &Path, old: &[u128], new: &[u128]) -> std::io::Result<()> {
-    fs::create_dir_all(path.parent().unwrap())?;
-    if old.len() < 20_000 {
-        let text: String = new.iter().map(|k| format!("{k:032x}\n")).collect();
-        let mut f = fs::OpenOptions::new().create(true).append(true).open(path)?;
-        return f.write_all(text.as_bytes());
+fn note_programs(root: &Path, new: &[(&Unit, &Program)]) {
+    let file = root.join(PROGRAMS);
+    let old = fs::read_to_string(&file).unwrap_or_default();
+    // cargo gives a test program the same name each time, so the path says which is replaced
+    let mut lines: BTreeMap<String, String> = old
+        .lines()
+        .filter_map(|l| Some((l.splitn(4, ' ').nth(3)?.to_string(), l.to_string())))
+        .collect();
+    for (unit, p) in new {
+        let path = p.path.display().to_string();
+        lines.insert(
+            path.clone(),
+            format!("{} {} {} {path}", hex(&unit.key), hex(&p.key), hex(&p.id)),
+        );
     }
-    let keep = old[old.len() / 2..].iter().chain(new);
-    fs::write(path, keep.map(|k| format!("{k:032x}\n")).collect::<String>())
+    let text = lines.into_values().collect::<Vec<_>>().join("\n");
+    // without it only the sample is missed
+    let _ = fs::write(file, text);
 }
 
 fn go() -> Result<bool, String> {
-    let (mut all, mut list, mut jobs_at_once) = (false, false, 0usize);
-    let (mut limit, mut words) = (600u64, Vec::new());
-    let mut args = std::env::args().skip(1);
+    let start = Instant::now();
+    // a quarter of the processor: the laptop stays usable
+    let quarter = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(4));
+    let mut o = Options {
+        all: false,
+        list: false,
+        wait: false,
+        online: false,
+        verbose: false,
+        jobs: 0,
+        timeout: Duration::from_secs(900),
+        words: vec![],
+    };
+    let mut args = env::args().skip(1);
     while let Some(a) = args.next() {
         let mut number = || {
-            let n = args.next().and_then(|x| x.parse::<u64>().ok()).filter(|&n| n > 0);
+            let n = args.next().and_then(|x| x.parse::<f64>().ok()).filter(|&n| n > 0.0);
             n.ok_or(format!("{a} needs a number\n{USAGE}"))
         };
         match a.as_str() {
-            "--all" => all = true,
-            "--list" => list = true,
-            "--jobs" => jobs_at_once = number()? as usize,
-            "--timeout" => limit = number()?,
+            "--all" => o.all = true,
+            "--list" => o.list = true,
+            "--wait" => o.wait = true,
+            "--online" => o.online = true,
+            "--verbose" => o.verbose = true,
+            "--jobs" => o.jobs = (number()? as usize).max(1),
+            "--timeout" => o.timeout = Duration::from_secs_f64(number()?.min(1e6)),
             x if x.starts_with('-') => return Err(USAGE.into()),
-            _ => words.push(a),
+            _ => o.words.push(a),
         }
     }
-    let start = Instant::now();
-    let here = std::env::current_dir().map_err(|e| e.to_string())?;
+    if o.jobs == 0 {
+        // a benchmark would measure this program too
+        o.jobs = if process::benchmark_runs() { 2.min(quarter) } else { quarter };
+        if o.jobs < quarter && !o.list {
+            println!("a benchmark runs, so this takes only {} threads and longer", o.jobs);
+        }
+    }
+    let known = ["check", "prove", "ready", "pushed", "scratch", "audit"];
+    let what = match o.words.first() {
+        Some(w) if known.contains(&w.as_str()) => o.words.remove(0),
+        _ => "check".into(),
+    };
+    if what == "ready" && !o.words.is_empty() {
+        return Err(format!("ready proves everything, so it takes no words\n{USAGE}"));
+    }
+    if ["scratch", "audit"].contains(&&*what) {
+        o.all = true;
+    }
+    let here = env::current_dir().map_err(|e| e.to_string())?;
     let root = here.ancestors().find(|d| d.join("checks.txt").is_file());
     let root = root.ok_or("no checks.txt here or above")?.to_path_buf();
-    let text = fs::read_to_string(root.join("checks.txt")).map_err(|e| e.to_string())?;
-    let rules = read_rules(&text)?;
-    let store = root.join("target/checks/passed.txt");
-    let old = load(&store);
-    let passed = if all { HashSet::new() } else { old.iter().copied().collect() };
-    let mut p = Project::new(&root);
-    let (jobs, same) = plan(&mut p, &rules, &passed, &words)?;
-    if list {
-        jobs.iter().for_each(|j| println!("{}", j.name));
-        println!("{} to run, {same} unchanged", jobs.len());
-        return Ok(true);
+    let store = Store::open()?;
+    let outside = Outside::of(&root, store.0.join("outside"));
+    let app = App { options: o, root, store, outside, start };
+    match what.as_str() {
+        "prove" => app.check(true),
+        "ready" => app.ready(),
+        "pushed" => app.pushed(),
+        "scratch" => app.scratch(),
+        "audit" => app.audit(),
+        _ => app.check(false),
     }
-    if jobs.is_empty() && same == 0 {
-        return Err(format!("no check is called {}", words.join(" or ")));
-    }
-    if jobs_at_once == 0 {
-        // half the processor: the laptop stays usable
-        jobs_at_once = std::thread::available_parallelism().map_or(4, |n| n.get().div_ceil(2));
-    }
-    let (next, cargo) = (AtomicUsize::new(0), Mutex::new(()));
-    let results = Mutex::new(BTreeMap::new());
-    std::thread::scope(|s| {
-        for _ in 0..jobs_at_once.min(jobs.len()) {
-            s.spawn(|| {
-                while let Some(j) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    // cargo locks its folder, so more than one at once only waits
-                    let _turn = (j.command[0] == "cargo").then(|| cargo.lock().unwrap());
-                    let t = Instant::now();
-                    let r = run(&root, &j.command, Duration::from_secs(limit));
-                    let ms = t.elapsed().as_millis();
-                    let end = match &r {
-                        Err(e) => {
-                            println!("FAILED {} ({ms} ms)\n{e}\n", j.name);
-                            End::Failed
-                        }
-                        Ok(skipped) if skipped.is_empty() => End::Passed,
-                        Ok(skipped) => {
-                            println!("NOT ALL RUN {} ({ms} ms)\n{}\n", j.name, skipped.join("\n"));
-                            End::Skipped
-                        }
-                    };
-                    results.lock().unwrap().insert(j.name.clone(), (end, ms, j));
-                }
-            });
-        }
-    });
-    // Remember a pass only if nothing it depends on changed while it ran
-    let results = results.into_inner().unwrap();
-    let mut after = Project::new(&root);
-    let mut new = Vec::new();
-    for (end, _, j) in results.values() {
-        for ((_, file), key) in j.files.iter().zip(&j.keys) {
-            if *end == End::Passed && after.key(&rules[j.rule], file) == *key {
-                new.push(*key);
-            }
-        }
-    }
-    save(&store, &old, &new).map_err(|e| format!("{}: {e}", store.display()))?;
-    let count = |end| results.values().filter(|r| r.0 == end).count();
-    let (bad, skipped) = (count(End::Failed), count(End::Skipped));
-    let skips = if skipped > 0 { format!(", {skipped} NOT ALL RUN") } else { String::new() };
-    let slowest = results.iter().max_by_key(|r| r.1.1);
-    let slowest = slowest.map_or(String::new(), |(n, r)| format!(", slowest {n} {} ms", r.1));
-    println!(
-        "{} passed, {bad} failed{skips}, {same} unchanged, {} ms{slowest}",
-        count(End::Passed),
-        start.elapsed().as_millis()
-    );
-    Ok(bad == 0)
 }
 
 fn main() -> ExitCode {
@@ -549,40 +561,5 @@ fn main() -> ExitCode {
             eprintln!("{e}");
             ExitCode::from(2)
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn m(a: &str, b: &str) -> bool {
-        matches(a.as_bytes(), b.as_bytes())
-    }
-
-    #[test]
-    fn patterns() {
-        assert!(m("a/*.py", "a/b.py") && !m("a/*.py", "a/c/b.py") && !m("a/*.py", "a/b.pyc"));
-        assert!(m("**/*.py", "b.py") && m("**/*.py", "a/c/b.py") && m("a/**", "a/c/b.py"));
-        assert!(m("a/**/x", "a/x") && m("a/**/x", "a/b/c/x") && !m("a/**/x", "a/bx"));
-        assert!(m("test_*.py", "test_.py") && !m("", "a") && m("", ""));
-    }
-
-    #[test]
-    fn hash_keeps_pieces_apart() {
-        let h = |parts: &[&str]| parts.iter().fold(START, |h, p| fnv(h, p.as_bytes()));
-        assert_ne!(h(&["ab", "c"]), h(&["a", "bc"]));
-        assert_ne!(h(&["a"]), h(&["a", ""]));
-        assert_eq!(h(&["a", "b"]), h(&["a", "b"]));
-    }
-
-    #[test]
-    fn rules_are_checked() {
-        assert!(read_rules("# only a note\n").is_err());
-        assert!(read_rules("a | b").is_err());
-        assert!(read_rules("=x | run {} | a").is_err());
-        assert!(read_rules("*.py | run | a").is_err());
-        assert!(read_rules("=x | run |").is_err());
-        assert_eq!(read_rules("=x | run y | a b\n*.py | t {} |").unwrap().len(), 2);
     }
 }

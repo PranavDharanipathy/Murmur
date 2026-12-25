@@ -259,11 +259,11 @@ impl Drop for Engine {
     fn drop(&mut self) {
         self.to = None; // the end of its input asks it to end
         let mut child = self.child.lock().unwrap();
-        for _ in 0..50 {
+        for _ in 0..500 {
             if !matches!(child.try_wait(), Ok(None)) {
                 return;
             }
-            std::thread::sleep(Duration::from_millis(100));
+            std::thread::sleep(Duration::from_millis(10));
         }
         stop(&mut child);
     }

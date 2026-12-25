@@ -88,7 +88,8 @@ struct Said {
 
 /// Short answers and pairs of opposite sentences, spoken by tests/replies.ps1.
 fn replies() -> Option<Vec<Said>> {
-    let folder = common::repository().join("../speech/replies");
+    let other = std::env::var_os("MURMUR_REPLIES").map(std::path::PathBuf::from);
+    let folder = other.unwrap_or_else(|| common::repository().join("../speech/replies"));
     let index = std::fs::read_to_string(folder.join("index.txt")).ok()?;
     let sound = common::samples(&std::fs::read(folder.join("audio.pcm")).ok()?);
     let line = |l: &str| {

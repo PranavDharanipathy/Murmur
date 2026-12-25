@@ -672,41 +672,50 @@ fn a_draft_from_before_a_cut_is_not_shown_twice() {
 
 #[test]
 fn whatever_is_said_no_word_is_lost_doubled_or_taken_back() {
-    let (mut worst, mut hangs) = (0, 0);
-    for seed in 1..=60 {
-        let mut next = chance(seed);
-        let (mut talk, mut word) = (Talk::default().quiet(3), 0);
-        while word < 150 {
-            let most = [3, 20, 60][next(3) as usize];
-            let count = 1 + next(most) as usize;
-            talk = talk.say(word, count);
-            word += count;
-            talk = match next(4) {
-                0 => talk.values(&[0.6]).quiet(1 + next(9) as usize),
-                1 => talk.values(&[0.1, 0.4, 0.4]),
-                _ => talk.quiet(1 + next(20) as usize),
-            };
-        }
-        // one laptop in three has an engine that sometimes takes very long
-        let slow = seed % 3 == 0;
-        hangs += u64::from(slow);
-        let costs: Vec<f64> = (0..4000)
-            .map(|_| {
-                if slow && next(60) == 0 {
-                    0.1 * next(40) as f64
-                } else {
-                    0.004 + 0.001 * next(10) as f64
-                }
-            })
-            .collect();
-        let p = play_with(Plan::default(), Rules::murmur(), talk.quiet(PAUSE), |i, plan| {
-            plan.cost.set(costs[i]);
-        });
-        check_texts(&p, word);
-        if !slow {
-            let first = p.kinds().into_iter().filter(|k| matches!(k.0, Show::First | Show::Late));
-            worst = worst.max(first.map(|k| k.1).max().unwrap());
-        }
-    }
+    // sixty people, on a few threads: each has a clock of its own
+    let mut worst = vec![];
+    std::thread::scope(|s| {
+        let some = |first| move || (first..=60).step_by(6).map(whatever_is_said).collect();
+        let threads: Vec<_> = (1..=6).map(|first| s.spawn(some(first))).collect();
+        let all = threads.into_iter().map(|t| t.join().unwrap());
+        worst.extend(all.flat_map(|part: Vec<Option<u64>>| part));
+    });
+    assert_eq!(worst.len(), 60);
+    let hangs = worst.iter().filter(|w| w.is_none()).count();
+    let worst = worst.into_iter().flatten().max().unwrap();
     assert!(hangs == 20 && worst <= 62, "{worst} ms");
+}
+
+/// The slowest first text in milliseconds. None for an engine that sometimes takes very long.
+fn whatever_is_said(seed: u64) -> Option<u64> {
+    let mut next = chance(seed);
+    let (mut talk, mut word) = (Talk::default().quiet(3), 0);
+    while word < 150 {
+        let most = [3, 20, 60][next(3) as usize];
+        let count = 1 + next(most) as usize;
+        talk = talk.say(word, count);
+        word += count;
+        talk = match next(4) {
+            0 => talk.values(&[0.6]).quiet(1 + next(9) as usize),
+            1 => talk.values(&[0.1, 0.4, 0.4]),
+            _ => talk.quiet(1 + next(20) as usize),
+        };
+    }
+    // one laptop in three has an engine that sometimes takes very long
+    let slow = seed.is_multiple_of(3);
+    let costs: Vec<f64> = (0..4000)
+        .map(|_| {
+            if slow && next(60) == 0 {
+                0.1 * next(40) as f64
+            } else {
+                0.004 + 0.001 * next(10) as f64
+            }
+        })
+        .collect();
+    let p = play_with(Plan::default(), Rules::murmur(), talk.quiet(PAUSE), |i, plan| {
+        plan.cost.set(costs[i]);
+    });
+    check_texts(&p, word);
+    let first = p.kinds().into_iter().filter(|k| matches!(k.0, Show::First | Show::Late));
+    (!slow).then(|| first.map(|k| k.1).max().unwrap())
 }

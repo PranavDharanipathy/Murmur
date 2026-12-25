@@ -1,57 +1,11 @@
 //! Drives the built program in small made-up projects.
+
+mod common;
+
+use common::{Dir, GOOD};
 use std::fs;
-use std::path::PathBuf;
-use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::process::{Command, Stdio};
 use std::time::Instant;
-
-struct Dir(PathBuf);
-
-impl Dir {
-    fn new(files: &[(&str, &str)]) -> Dir {
-        static N: AtomicUsize = AtomicUsize::new(0);
-        let n = N.fetch_add(1, Ordering::Relaxed);
-        let base = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
-        let d = Dir(base.join(format!("check-{}-{n}", std::process::id())));
-        fs::create_dir_all(&d.0).unwrap();
-        files.iter().for_each(|(f, t)| d.write(f, t));
-        d
-    }
-
-    fn write(&self, file: &str, text: &str) {
-        let p = self.0.join(file);
-        fs::create_dir_all(p.parent().unwrap()).unwrap();
-        fs::write(p, text).unwrap();
-    }
-
-    fn check(&self, args: &str) -> (i32, String) {
-        let out = Command::new(env!("CARGO_BIN_EXE_check"))
-            .args(args.split_whitespace())
-            .current_dir(&self.0)
-            .output()
-            .unwrap();
-        let text = [out.stdout, out.stderr].concat();
-        (out.status.code().unwrap(), String::from_utf8_lossy(&text).into_owned())
-    }
-
-    #[track_caller]
-    fn expect(&self, args: &str, code: i32, summary: &str) -> String {
-        let (c, text) = self.check(args);
-        assert!(
-            c == code && text.contains(summary),
-            "code {c}, wanted {code} and {summary}:\n{text}"
-        );
-        text
-    }
-}
-
-impl Drop for Dir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-const GOOD: &str = "*.txt2 | findstr good {} |\n";
 
 #[test]
 fn runs_only_what_changed() {
@@ -89,6 +43,26 @@ fn a_skipped_check_is_not_a_pass() {
 }
 
 #[test]
+fn a_rule_can_set_variables() {
+    let rule =
+        |value: &str| format!("*.txt2 | SOME_WORD={value} cmd /c findstr %SOME_WORD% {{}} |");
+    let d = Dir::new(&[("checks.txt", &rule("good")), ("a.txt2", "good")]);
+    d.expect("", 0, "1 passed");
+    d.write("checks.txt", &rule("bad"));
+    d.expect("", 1, "0 passed, 1 failed");
+}
+
+#[test]
+fn a_late_check_is_left_to_prove() {
+    let d = Dir::new(&[("checks.txt", "*.txt2 | findstr good {} | | late\n=x | cmd /c rem | *")]);
+    d.write("a.txt2", "good");
+    d.expect("", 0, "1 passed, 0 failed, 0 unchanged");
+    let text = d.expect("", 0, "0 passed, 0 failed, 1 unchanged");
+    assert!(text.contains("1 left for `prove`"), "{text}");
+    d.expect("prove", 0, "1 passed, 0 failed, 1 unchanged");
+}
+
+#[test]
 fn a_changed_command_runs_again() {
     let d = Dir::new(&[("checks.txt", GOOD), ("a.txt2", "good fine")]);
     d.expect("", 0, "1 passed");
@@ -101,7 +75,7 @@ fn all_changed_files_in_one_command() {
     let rule = "*.txt2 | cmd /c echo {*}>>log |";
     let rule = rule.replace("{*}>>log", "{*} >>log");
     let d = Dir::new(&[("checks.txt", &rule), ("a.txt2", "1"), ("b.txt2", "1"), ("c.txt2", "1")]);
-    d.expect("", 0, "1 passed, 0 failed, 0 unchanged");
+    d.expect("", 0, "3 passed, 0 failed, 0 unchanged");
     d.write("b.txt2", "2");
     d.expect("", 0, "1 passed, 0 failed, 2 unchanged");
     let log = fs::read_to_string(d.0.join("log")).unwrap();
@@ -153,8 +127,9 @@ fn a_new_or_deleted_input_counts() {
 #[test]
 fn an_input_changed_during_the_run_is_not_remembered() {
     let d = Dir::new(&[("checks.txt", "=one | cmd /c echo more>>in.x | *.x"), ("in.x", "1")]);
-    d.expect("", 0, "1 passed");
-    d.expect("", 0, "1 passed, 0 failed, 0 unchanged");
+    d.expect("", 0, "0 passed, 0 failed, 1 CHANGED MEANWHILE, 0 unchanged");
+    d.expect("", 0, "0 passed, 0 failed, 1 CHANGED MEANWHILE, 0 unchanged");
+    d.expect("prove", 1, "1 CHANGED MEANWHILE");
 }
 
 /// Not a test: programs for the checks below, started as `this test file helper_... `.
@@ -201,11 +176,11 @@ fn a_hanging_check_is_stopped_with_all_it_started() {
     let rule = format!("=slow | {} | *.txt", helper("child_that_stays"));
     let d = Dir::new(&[("checks.txt", &rule)]);
     let alive = d.0.join("alive");
-    let mut seconds = 2; // longer if the laptop is too busy to start the programs in time
+    let mut seconds = 0.2; // longer if the laptop is too busy to start the programs in time
     while !alive.exists() {
         d.expect(&format!("--timeout {seconds}"), 1, "stopped after");
-        seconds *= 2;
-        assert!(seconds < 100);
+        seconds *= 2.0;
+        assert!(seconds < 100.0);
     }
     let last = fs::read_to_string(&alive).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(300));
@@ -253,6 +228,57 @@ fn words_choose_checks() {
 fn a_damaged_memory_only_costs_time() {
     let d = Dir::new(&[("checks.txt", GOOD), ("a.txt2", "good")]);
     d.expect("", 0, "1 passed");
-    d.write("target/checks/passed.txt", "zz\n\u{1}garbage\n12");
-    d.expect("", 0, "1 passed, 0 failed, 0 unchanged");
+    for text in ["zz\n\u{1}garbage\n12", "", "a.txt2 (findstr)\n0\n0\n1\n\n"] {
+        let mut proofs = 0;
+        let list = |dir| fs::read_dir(dir).unwrap().flatten().map(|e| e.path());
+        for file in list(d.proofs()).flat_map(list) {
+            fs::write(file, text).unwrap();
+            proofs += 1;
+        }
+        assert_eq!(proofs, 1);
+        d.expect("", 0, "1 passed, 0 failed, 0 unchanged");
+        d.expect("", 0, "0 passed, 0 failed, 1 unchanged");
+    }
+}
+
+#[test]
+fn a_proof_holds_in_every_copy() {
+    let files = [("checks.txt", GOOD), ("a.txt2", "good")];
+    let (one, two) = (Dir::new(&files), Dir::new(&files));
+    one.expect("", 0, "1 passed");
+    let out = two.command("").env("MURMUR_PROOFS", one.proofs()).output().unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("0 passed, 0 failed, 1 unchanged"), "{text}");
+}
+
+#[test]
+fn a_wrong_proof_is_found_and_ends() {
+    // the rule does not name data.log, so the key lacks it
+    let rule = "=one | findstr good data.log | *.x";
+    let d = Dir::new(&[("checks.txt", rule), ("a.x", ""), ("data.log", "good")]);
+    d.expect("audit", 2, "nothing is proved");
+    d.expect("", 0, "1 passed");
+    d.expect("audit 1", 0, "1 of 1 proofs again: 1 passed");
+    d.write("data.log", "bad");
+    d.expect("", 0, "0 passed, 0 failed, 1 unchanged");
+    d.expect("audit 1", 1, "A PROOF WAS WRONG: one");
+    d.expect("", 1, "0 passed, 1 failed, 0 unchanged");
+}
+
+#[test]
+#[ignore]
+fn helper_slow() {
+    std::thread::sleep(std::time::Duration::from_millis(300));
+}
+
+#[test]
+fn two_runs_share_the_work() {
+    let rule = format!("=slow | {} | *.x", helper("slow"));
+    let d = Dir::new(&[("checks.txt", &rule), ("a.x", "")]);
+    let start = || d.command("").stdout(Stdio::piped()).spawn().unwrap();
+    let both = [start(), start()].map(|c| c.wait_with_output().unwrap());
+    let mut texts = both.map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+    texts.sort_by_key(|t| t.contains("1 passed"));
+    assert!(texts[0].contains("0 passed, 0 failed, 1 unchanged"), "{texts:?}");
+    assert!(texts[1].contains("1 passed, 0 failed, 0 unchanged"), "{texts:?}");
 }

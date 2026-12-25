@@ -303,7 +303,7 @@ With the guard 23 of 391 phrases were below 8 times, the smallest 4.0. Times: `l
 ### Stricter tests
 
 - `crates/nano/tests/honest.rs`: 102 sounds without words must give none, silence around speech must add nothing, no short answer may be lost or turned into its opposite, and at most 1 in 100 may be garbled. The answers are made by `crates/nano/tests/replies.ps1` and stay outside the repository.
-- A test that could not run, for lack of the model, the card or the answers, says so. `check.sh` counts it apart and does not remember it as passed.
+- A test that could not run, for lack of the model, the card or the answers, says so. `check` counts it apart and does not remember it as passed.
 
 Not tested: real rooms (coughs, television, distant voices), other languages, more than two voices for the short answers, the live app with the guard, and any way to keep the card awake.
 
@@ -418,7 +418,7 @@ Not tested: coughs, running on battery, real voices for the hard names.
 ## Commands
 
 ```bash
-sh check.sh                                                      # every check whose inputs changed
+target/release/check                                                    # every check whose inputs changed
 cargo run --release -p bench -- run other unscripted final3      # the benchmark
 cargo run --release -p live -- replay ../speech/sets/tuning --model ../models/nano
 ```

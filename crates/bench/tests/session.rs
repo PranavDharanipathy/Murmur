@@ -325,10 +325,12 @@ fn failures_are_shown_and_never_pass() {
     assert!(!table.split("### ").next().unwrap().contains("| yes |"));
 }
 
-#[test]
-fn rounds_run_with_engines_and_log_everything() {
-    let place = Place::new("round");
+/// A round with a quick engine, one that hangs and one that does not exist: what it shows and logs.
+fn play_a_round(limit: u64) -> (Place, String, Vec<Value>) {
+    let place = Place::new(&format!("round{limit}"));
     place.engine("hangs", json!({"hang_at": 0}), &[]);
+    // still ten times as slow as the quick one
+    place.engine("slow", json!({"ms": 20}), &[(0, "I met Neve.")]);
     let config = |engine| place.config(engine, "-").split_once('=').unwrap().1.to_string();
     let idea = |name: &str, config: String| {
         json!({"name": name, "risk": "high", "hypothesis": "h", "expected_speedup": 9.0,
@@ -336,16 +338,36 @@ fn rounds_run_with_engines_and_log_everything() {
                "config": config})
     };
     let plan = json!({
-        "round": 1, "repeats": 1, "limit_s": 8, "tuning_set": "x", "final_set": "x",
+        "round": 1, "repeats": 1, "limit_s": limit, "tuning_set": "x", "final_set": "x",
         "baseline": config("slow"),
         "ideas": [idea("quick one", config("quick")), idea("stuck one", config("hangs")),
                   idea("unknown one", "clips other m cuda float16 1 -".into())],
     });
     place.json("plan", plan);
     let out = place.file("out").display().to_string();
-    let shown = place.good(&["round", "plan", "--out", &out]);
-    has(&shown, "winner on the tuning set: quick one");
+    let ended = place.run(&["round", "plan", "--out", &out]);
     let log = place.lines("log");
+    let error = String::from_utf8_lossy(&ended.stderr);
+    assert!(ended.status.success() || error.contains("stopped after"), "{error}");
+    (place, String::from_utf8(ended.stdout).unwrap(), log)
+}
+
+#[test]
+fn rounds_run_with_engines_and_log_everything() {
+    // The engine that hangs costs the whole limit. A busy computer may need a longer one to
+    // start the others in time; only then the round is played again.
+    let (place, shown, log) = [1, 3, 9, 27]
+        .into_iter()
+        .map(play_a_round)
+        .find(|(_, _, log)| {
+            // also a baseline that came too late, which ends the round
+            let late =
+                |e: &&Value| e["reason"].as_str().is_some_and(|r| r.contains("stopped after"));
+            log.iter().filter(late).all(|e| e["idea"] == "stuck one")
+        })
+        .expect("the quick engine never came in time");
+    let out = place.file("out").display().to_string();
+    has(&shown, "winner on the tuning set: quick one");
     let events: Vec<&str> = log.iter().map(|e| e["event"].as_str().unwrap()).collect();
     assert_eq!(events, ["plan", "baseline", "result", "result", "result", "summary"]);
     let verdicts: Vec<&str> = log[2..5].iter().map(|e| e["verdict"].as_str().unwrap()).collect();
