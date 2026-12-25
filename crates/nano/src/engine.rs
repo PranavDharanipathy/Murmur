@@ -1,16 +1,18 @@
 //! One phrase of sound in, word pieces out.
 
 use crate::draft::{Pieces, quiet_cuts};
-use crate::gpu::{Buffer, Gpu, Pinned, Recording, Result, fail};
+use crate::gpu::{Buffer, Error, Gpu, Pinned, Recording, Result, fail};
 use crate::model::{
     Counts, HOP, LONGEST, Model, ROOM, Row, Rows, SOUND_TILES, STEPS, TEXTS, TILES, VOCABULARY,
     WINDOW,
 };
+use crate::voice::Detector;
 use crate::weights::Weights;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 const EMPHASIS: f32 = 0.97;
 const DITHER: f32 = 1e-5;
@@ -19,6 +21,10 @@ pub const PROMPT: [u32; 6] = [13764, 7, 4, 5, 221, 62];
 pub const END: u32 = 3;
 /// Word pieces in the longest text.
 pub const MOST: usize = ROOM - PROMPT.len();
+
+/// Below these the guard drops a text: the detector's highest value, and how much better the text
+/// fits the sound than no text does. The second pair is for texts without a short answer in them.
+const SURE: [(f32, f32); 2] = [(0.1, 2.0), (0.25, 3.0)];
 
 /// Parts written side by side. Their texts are followed by those for other ways to go on.
 const PARTS: usize = 11;
@@ -87,6 +93,7 @@ impl Files {
 pub struct Engine {
     pub m: Model,
     pieces: Pieces,
+    voice: Arc<Mutex<Detector>>,
     noise: Vec<f32>,
     samples: Pinned<f32>,
     counts: Pinned<Counts>,
@@ -177,6 +184,7 @@ impl Engine {
         let size = LONGEST * HOP + WINDOW;
         Ok(Engine {
             pieces,
+            voice: Arc::new(Mutex::new(Detector::open().map_err(Error)?)),
             noise: noise(size),
             samples: g.pinned(size)?,
             counts: g.pinned(1)?,
@@ -375,12 +383,47 @@ impl Engine {
         self.finish(&mut w)
     }
 
+    /// `clip`, but no text for a sound in which nobody seems to talk. The voice is looked for
+    /// while the card writes, so that it takes no time of its own.
+    pub fn spoken(&mut self, audio: &[f32]) -> Result<Vec<u32>> {
+        let voice = self.voice.clone();
+        let (text, value) = std::thread::scope(|s| {
+            let value = s.spawn(move || voice.lock().unwrap().highest(audio, SURE[1].0));
+            (self.clip(audio), value.join())
+        });
+        let (text, Ok(value)) = (text?, value) else { return fail("the voice check failed") };
+        Ok(if self.doubtful(value, &text)? { vec![] } else { text })
+    }
+
+    /// Whether the model wrote words for a sound without any. Only for the final text of the
+    /// phrase heard last.
+    pub fn made_up(&mut self, audio: &[f32], text: &[u32]) -> Result<bool> {
+        let value = self.voice.lock().unwrap().highest(audio, SURE[1].0);
+        self.doubtful(value, text)
+    }
+
+    /// The detector hears no voice, or the text fits hardly better than none.
+    fn doubtful(&mut self, value: f32, text: &[u32]) -> Result<bool> {
+        if text.is_empty() {
+            return Ok(false);
+        }
+        let (voice, fits) = SURE[!self.pieces.replies(text) as usize];
+        if value < voice {
+            return Ok(true);
+        }
+        let fit = self.fit(&[text, &PROMPT[..1]])?;
+        Ok(fit[0] - fit[1] < fits)
+    }
+
     /// While the person still talks: the text so far. It is the draft for the next call, so that
     /// a call mostly costs hearing and a step or two. Give all sound from the phrase's start.
     pub fn ahead(&mut self, audio: &[f32]) -> Result<Vec<u32>> {
         let mut w = self.first(audio)?;
         self.finish(&mut w)?;
-        self.ahead.clone_from(&w.out);
+        // A draft that loops would show made-up words in the next first text
+        if !self.pieces.runs_away(&w.out, audio.len() as f32 / 16000.0) {
+            self.ahead.clone_from(&w.out);
+        }
         Ok(w.out)
     }
 

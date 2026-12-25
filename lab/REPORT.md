@@ -237,6 +237,76 @@ The rebuilt Murmur runs the weights of [Cohere Transcribe 2 Nano](https://huggin
 
 Limits: about a minute to start on a busy laptop, phrases of at most 16 s, no names list, 25 of 48 hard names in synthetic voices against 29 for faster-whisper, and about 175 ms for a phrase after 3 s of silence, because the graphics card goes to sleep.
 
+## 16. Honesty audit of the Rust engine, December 25
+
+Does Murmur cheat on its tests, and does it make words up? Three checks of commit 165b301, and a fourth that tried to refute them. The engine compared is faster-whisper with large-v3-turbo, float16, beam 1, one phrase at a time. Murmur runs another, smaller model (Cohere Nano), so the word errors are mostly the model's merit and the speed is that of model and engine together. The laptop was never quiet: other programs used the card in every session.
+
+**Cheating: none found.** No reference text, saved result or earlier phrase reaches the engine. Given only sound, in shuffled order, it wrote the same text for 391 of 391 new phrases. Its result memory was overwritten before each of 1814 calls, and no answer was read too early. The new recordings share no sound with those used before.
+
+**What was too good in earlier claims.** "About 18 times, 12 to 13 ms" came from mostly short phrases, timed alone, with a card that was awake. On new phrases, taking turns, it is about 14 times and 18 ms. Both numbers leave out the pause that ends a phrase.
+
+New clips: 194 phrases by 28 readers, 122 by 32 callers and 75 new sentences in synthetic voices. Milliseconds from samples to text, both engines in turn, 3 rounds:
+
+| Whole phrase | faster-whisper | Murmur | Times faster | 8 times? |
+|---|---|---|---|---|
+| Typical | 259 | 18.2 | 14.3 | yes |
+| Slowest 5% | 395 | 37.1 | 10.6 | yes |
+| Slowest 5%, calls only, calm card | | | 8.6-8.8 | yes, barely |
+| Slowest 5%, older calls (331), calm card | 398 | 54 | 7.3 | **no** |
+| Typical after a pause of 4 s, two sessions | 425 / 484 | 68 / 52 | 6.3 / 9.3 | **not reliably** |
+| The same once the card's memory has slowed down | 528 | 178 | 3.0 | **no** |
+
+Single phrases go below 8 times: 7 and 14 of 391 in two sessions, the smallest 6.0. The time to the first text was not part of this audit.
+
+| Words wrong | faster-whisper | Murmur (Rust) |
+|---|---|---|
+| New books | 4.10% | 3.41% |
+| New calls | 15.2% | 9.06% |
+| New sentences, synthetic voices | 1.97% | 1.97% |
+| Older books (368 phrases) | 4.36% | 3.13% |
+| Older calls (331 phrases) | 13.85% | 10.62% |
+
+**Made-up words: yes, until now.** On 327 clips without speech, all made by code, Murmur wrote words on 82 and faster-whisper on 323 (64 with its voice detection on). Names methods also put in names that nobody said; that is not fixed here. The first text, shown before the check, differs in words from the final one in about 1 phrase in 5.
+
+### The guard
+
+`Engine::spoken` drops a text if the Silero voice detector hears nobody, or if the text fits the sound hardly better than no text does. The first version would have dropped 4 real short answers ("yes" and the like) from calls. Now the detector hears half a second of silence first, and texts with a short answer in them get a lower limit. The limits were chosen on half of the clips. `ahead` no longer keeps a draft that loops.
+
+| | Before | With the guard |
+|---|---|---|
+| Clips without speech that got words (328) | 83, 465 words | 28, 113 words |
+| Of these, noise, tones, clicks, music (272) | 38 | 5 |
+| Of these, reversed or mixed voices (56) | 49 | 23 |
+| Damaged speech dropped (396) | | 1, a cut of 0.25 s |
+| Ordinary, new and spoken phrases dropped (1165) | | 0 |
+| Word errors on the new clips | 3.41 / 9.06 / 1.97% | the same |
+
+It costs 1.4 ms on a typical phrase. A second race with the guard, 3 rounds, on a busier laptop:
+
+| | faster-whisper | Murmur | With the guard | Times faster, with the guard |
+|---|---|---|---|---|
+| Typical | 338 | 23.4 | 24.8 | 13.6 |
+| Slowest 5%, calmest round | 515 | 52.3 | 56.4 | 9.1 |
+| Slowest 5%, all rounds | 1818 | 99.6 | 98.6 | 18.4, because the load slowed faster-whisper more |
+
+With the guard 23 of 391 phrases were below 8 times, the smallest 4.0. Times: `lab/results/audit-race.csv`.
+
+### Yes, no and not
+
+52 short answers and opposite sentences ("I can", "I can't") in two synthetic voices, each clean, quiet and in noise: 312 clips. The guard dropped none.
+
+| | faster-whisper | Murmur with the guard |
+|---|---|---|
+| Said the opposite | 1 | 0 |
+| Another word instead of a yes or no | 8 | 2 |
+
+### Stricter tests
+
+- `crates/nano/tests/honest.rs`: 102 sounds without words must give none, silence around speech must add nothing, no short answer may be lost or turned into its opposite, and at most 1 in 100 may be garbled. The answers are made by `crates/nano/tests/replies.ps1` and stay outside the repository.
+- A test that could not run, for lack of the model, the card or the answers, says so. `check.sh` counts it apart and does not remember it as passed.
+
+Not tested: real rooms (coughs, television, distant voices), other languages, more than two voices for the short answers, the live app with the guard, and any way to keep the card awake.
+
 ## Live app
 
 `lab/murmur/live.py` transcribes from the microphone on this PC only and saves nothing. Measured by playing 5 recordings (10.8 min, 137 phrases) through it at normal speed: Murmur's own work after a phrase ends took 67 ms at the median and 269 ms in the slowest 5%, with 2.57% word error. The simulated figures above are lower than this. The 0.3 s pause that ends a phrase comes on top.

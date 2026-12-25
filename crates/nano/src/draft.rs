@@ -14,7 +14,17 @@ pub struct Pieces {
     same: Vec<u32>,
     small: Vec<u32>,
     kind: Vec<u8>,
+    /// In small letters, with spaces.
+    spoken: Vec<String>,
 }
+
+/// Short answers. A wrongly dropped one can change what a person said, so the guard against
+/// made-up words is gentler with them.
+const REPLIES: [&str; 13] = [
+    "yes", "yeah", "yep", "yup", "ok", "okay", "no", "nope", "not", "never", "sure", "right", "don",
+];
+/// Nobody says more words in a second for long.
+const FASTEST: f32 = 6.0;
 
 const LETTERS: u8 = 1;
 const WORD: u8 = 2; // letters or digits
@@ -60,7 +70,30 @@ impl Pieces {
             ];
             kind.push(kinds.iter().filter(|k| k.1).map(|k| k.0).sum());
         }
-        Pieces { same, small, kind }
+        let spoken = names.iter().map(|n| n.replace('▁', " ").to_lowercase()).collect();
+        Pieces { same, small, kind, spoken }
+    }
+
+    /// Whether a short answer such as "yes" or "no" is among the words.
+    pub fn replies(&self, ids: &[u32]) -> bool {
+        let text: String =
+            ids.iter().filter_map(|&i| self.spoken.get(i as usize)).map(String::as_str).collect();
+        text.split(|c: char| !c.is_alphabetic()).any(|w| REPLIES.contains(&w))
+    }
+
+    /// Whether a draft is no use: the same pieces four times in a row, or too many words.
+    pub fn runs_away(&self, ids: &[u32], seconds: f32) -> bool {
+        let same = |a: &u32, b: &u32| self.same(*a) == self.same(*b);
+        let again = |size: usize| {
+            let mut run = 0;
+            ids.iter().zip(&ids[size.min(ids.len())..]).any(|(a, b)| {
+                run = if same(a, b) { run + 1 } else { 0 };
+                run >= 3 * size
+            })
+        };
+        let begins = |&&i: &&u32| self.spoken.get(i as usize).is_some_and(|w| w.starts_with(' '));
+        let words = ids.iter().filter(begins).count();
+        words > 3 && words as f32 > FASTEST * seconds || (1..=16).any(again)
     }
 
     fn same(&self, id: u32) -> u32 {
@@ -278,5 +311,20 @@ mod tests {
         assert!(cuts.len() == 1 && (15000..18000).contains(&cuts[0]), "{cuts:?}");
         assert!(quiet_cuts(&[0.0; 100], 3).is_empty());
         assert_eq!(quiet_cuts(&[f32::NAN; 32000], 2).len(), 1);
+    }
+
+    #[test]
+    fn knows_short_answers_and_runaway_drafts() {
+        let names = ["▁Yes", ",", "▁yes", "▁yester", "day", "▁don", "'", "t", "▁I", "▁go"];
+        let p = Pieces::new(&names.map(String::from));
+        assert!(p.replies(&[0, 1]) && p.replies(&[8, 5, 6, 7]));
+        assert!(!p.replies(&[3, 4]) && !p.replies(&[]) && !p.replies(&[99]));
+        // the same four times in a row, however it is written; three times is speech
+        assert!(p.runs_away(&[8, 0, 1, 2, 1, 2, 1, 0, 1], 9.0));
+        assert!(!p.runs_away(&[8, 0, 1, 2, 1, 2, 1, 9], 9.0));
+        // too many words for the time
+        let quick = [8, 9, 0, 3, 5, 8, 9];
+        assert!(p.runs_away(&quick, 1.0) && !p.runs_away(&quick, 2.0));
+        assert!(!p.runs_away(&[8, 9, 0], 0.1) && !p.runs_away(&[], 0.0));
     }
 }

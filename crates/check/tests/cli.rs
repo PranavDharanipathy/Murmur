@@ -76,6 +76,19 @@ fn a_failure_is_never_remembered() {
 }
 
 #[test]
+fn a_skipped_check_is_not_a_pass() {
+    // `type` prints the file and always succeeds
+    let rule = "*.txt2 | cmd /c type {} |";
+    let d =
+        Dir::new(&[("checks.txt", rule), ("a.txt2", "fine\nskipped: no card"), ("b.txt2", "x")]);
+    let text = d.expect("", 0, "1 passed, 0 failed, 1 NOT ALL RUN, 0 unchanged");
+    assert!(text.contains("NOT ALL RUN a.txt2") && text.contains("skipped: no card"));
+    d.expect("", 0, "0 passed, 0 failed, 1 NOT ALL RUN, 1 unchanged");
+    d.write("a.txt2", "it was not skipped: fine");
+    d.expect("", 0, "1 passed, 0 failed, 1 unchanged");
+}
+
+#[test]
 fn a_changed_command_runs_again() {
     let d = Dir::new(&[("checks.txt", GOOD), ("a.txt2", "good fine")]);
     d.expect("", 0, "1 passed");

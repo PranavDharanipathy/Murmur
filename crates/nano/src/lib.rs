@@ -5,4 +5,5 @@ pub mod engine;
 pub mod gpu;
 pub mod model;
 pub mod tokenizer;
+pub mod voice;
 pub mod weights;

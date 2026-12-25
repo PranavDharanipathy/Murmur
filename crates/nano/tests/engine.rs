@@ -1,42 +1,10 @@
 //! Checks of the whole engine. They need the model (MURMUR_MODEL, or ../models/nano next to the
 //! repository) and an NVIDIA card, and are skipped without them.
 
-use nano::engine::{Engine, Files, MOST};
-use std::path::{Path, PathBuf};
+mod common;
 
-fn repository() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn open() -> Option<Engine> {
-    let other = std::env::var_os("MURMUR_MODEL").map(PathBuf::from);
-    let model = other.unwrap_or_else(|| repository().join("../models/nano"));
-    if !model.join("model.safetensors").exists() {
-        eprintln!("skipped: no model in {}", model.display());
-        return None;
-    }
-    let mut files = Files::of(&model);
-    files.cache = repository().join("target/kernels");
-    match Engine::open(&files) {
-        Ok(e) => Some(e),
-        // Without a card, or without the compiler for changed kernels, there is nothing to test
-        Err(e) if e.0.contains("NVIDIA driver") || e.0.contains("must be compiled") => {
-            eprintln!("skipped: {e}");
-            None
-        }
-        Err(e) => panic!("{e}"),
-    }
-}
-
-/// Speech from the repository's test data: 16-bit samples at 16 kHz, one channel.
-fn speech() -> Vec<f32> {
-    let bytes = std::fs::read(repository().join("tests/data/physicsworks.wav")).unwrap();
-    let data = bytes.windows(4).position(|w| w == b"data").unwrap() + 8;
-    let number = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
-    assert_eq!([number(22), number(24), number(34)], [1, 16000, 16]);
-    let sample = |b: &[u8; 2]| i16::from_le_bytes(*b) as f32 / 32768.0;
-    bytes[data..].as_chunks::<2>().0.iter().map(sample).collect()
-}
+use common::{open, speech};
+use nano::engine::MOST;
 
 /// One test, because loading the model takes seconds and the card should have one user.
 #[test]
@@ -76,6 +44,11 @@ fn engine() {
     assert!(e.fit(&[&[9, 16384]]).is_err() && e.fit(&[&[u32::MAX]]).is_err());
     assert!(e.clip(&[]).unwrap().is_empty());
     assert!(e.fit(&[&text]).is_err(), "nothing was heard, so nothing can fit");
+
+    // Speech passes the guard, and silence has no text
+    assert_eq!(e.spoken(sound).unwrap(), text);
+    assert!(!e.made_up(sound, &text).unwrap() && !e.made_up(sound, &[]).unwrap());
+    assert!(e.spoken(&vec![0.0; 40_000]).unwrap().is_empty());
 
     // Sounds without words, and broken ones
     let tone = |i: usize| (i as f32 * 0.05).sin() * 0.3;

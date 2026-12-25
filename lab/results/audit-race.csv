@@ -1,0 +1,3520 @@
+round,set,phrase,engine,ms
+1,books,84,faster-whisper,497.98
+1,books,84,murmur,54.54
+1,books,84,murmur with guard,27.47
+1,books,75,faster-whisper,362.33
+1,books,75,murmur with guard,27.43
+1,books,75,murmur,15.91
+1,spoken,22,murmur,16.25
+1,spoken,22,faster-whisper,241.07
+1,spoken,22,murmur with guard,14.17
+1,books,52,murmur,39.15
+1,books,52,murmur with guard,30.91
+1,books,52,faster-whisper,709.12
+1,books,170,murmur with guard,45.42
+1,books,170,faster-whisper,646.57
+1,books,170,murmur,30.94
+1,calls,305,murmur with guard,122.53
+1,calls,305,murmur,55.08
+1,calls,305,faster-whisper,1083.78
+1,calls,221,faster-whisper,455.47
+1,calls,221,murmur,65.12
+1,calls,221,murmur with guard,48.23
+1,books,183,faster-whisper,539.89
+1,books,183,murmur with guard,62.61
+1,books,183,murmur,54.18
+1,books,76,murmur,72.40
+1,books,76,faster-whisper,584.32
+1,books,76,murmur with guard,77.33
+1,books,83,murmur,125.31
+1,books,83,murmur with guard,55.29
+1,books,83,faster-whisper,401.73
+1,books,117,murmur with guard,97.25
+1,books,117,faster-whisper,522.39
+1,books,117,murmur,38.59
+1,spoken,74,murmur with guard,46.23
+1,spoken,74,murmur,26.24
+1,spoken,74,faster-whisper,336.84
+1,books,58,faster-whisper,440.23
+1,books,58,murmur,52.72
+1,books,58,murmur with guard,61.56
+1,calls,314,faster-whisper,323.81
+1,calls,314,murmur with guard,39.65
+1,calls,314,murmur,33.47
+1,books,6,murmur,29.45
+1,books,6,faster-whisper,303.49
+1,books,6,murmur with guard,27.62
+1,books,95,murmur,33.11
+1,books,95,murmur with guard,36.46
+1,books,95,faster-whisper,444.36
+1,books,111,murmur with guard,98.21
+1,books,111,faster-whisper,656.73
+1,books,111,murmur,60.46
+1,books,144,murmur with guard,73.92
+1,books,144,murmur,55.80
+1,books,144,faster-whisper,528.72
+1,calls,313,faster-whisper,334.69
+1,calls,313,murmur,23.26
+1,calls,313,murmur with guard,29.70
+1,calls,213,faster-whisper,255.81
+1,calls,213,murmur with guard,23.64
+1,calls,213,murmur,21.03
+1,books,41,murmur,85.45
+1,books,41,faster-whisper,482.54
+1,books,41,murmur with guard,79.69
+1,calls,261,murmur,58.83
+1,calls,261,murmur with guard,53.45
+1,calls,261,faster-whisper,421.87
+1,books,17,murmur with guard,53.89
+1,books,17,faster-whisper,383.68
+1,books,17,murmur,35.59
+1,spoken,50,murmur with guard,43.28
+1,spoken,50,murmur,35.37
+1,spoken,50,faster-whisper,318.09
+1,spoken,33,faster-whisper,316.19
+1,spoken,33,murmur,41.11
+1,spoken,33,murmur with guard,35.18
+1,calls,312,faster-whisper,365.76
+1,calls,312,murmur with guard,45.55
+1,calls,312,murmur,50.56
+1,books,145,murmur,68.21
+1,books,145,faster-whisper,350.43
+1,books,145,murmur with guard,41.58
+1,spoken,37,murmur,22.30
+1,spoken,37,murmur with guard,16.66
+1,spoken,37,faster-whisper,391.72
+1,calls,226,murmur with guard,42.54
+1,calls,226,faster-whisper,300.92
+1,calls,226,murmur,18.80
+1,calls,200,murmur with guard,24.78
+1,calls,200,murmur,19.15
+1,calls,200,faster-whisper,300.37
+1,books,176,faster-whisper,283.49
+1,books,176,murmur,18.44
+1,books,176,murmur with guard,16.70
+1,calls,292,faster-whisper,337.33
+1,calls,292,murmur with guard,41.49
+1,calls,292,murmur,31.13
+1,spoken,18,murmur,19.48
+1,spoken,18,faster-whisper,239.16
+1,spoken,18,murmur with guard,18.18
+1,books,119,murmur,14.46
+1,books,119,murmur with guard,12.84
+1,books,119,faster-whisper,222.47
+1,calls,210,murmur with guard,30.89
+1,calls,210,faster-whisper,265.82
+1,calls,210,murmur,23.72
+1,books,166,murmur with guard,20.55
+1,books,166,murmur,13.64
+1,books,166,faster-whisper,237.94
+1,books,59,faster-whisper,240.76
+1,books,59,murmur,16.00
+1,books,59,murmur with guard,15.06
+1,spoken,61,faster-whisper,238.69
+1,spoken,61,murmur with guard,17.66
+1,spoken,61,murmur,12.92
+1,books,4,murmur,42.26
+1,books,4,faster-whisper,499.54
+1,books,4,murmur with guard,26.77
+1,books,43,murmur,26.35
+1,books,43,murmur with guard,23.27
+1,books,43,faster-whisper,262.99
+1,calls,215,murmur with guard,22.13
+1,calls,215,faster-whisper,330.95
+1,calls,215,murmur,15.78
+1,spoken,8,murmur with guard,16.25
+1,spoken,8,murmur,12.94
+1,spoken,8,faster-whisper,253.69
+1,calls,266,faster-whisper,215.13
+1,calls,266,murmur,10.34
+1,calls,266,murmur with guard,9.93
+1,spoken,62,faster-whisper,281.22
+1,spoken,62,murmur with guard,25.67
+1,spoken,62,murmur,18.37
+1,books,61,murmur,18.98
+1,books,61,faster-whisper,337.19
+1,books,61,murmur with guard,37.75
+1,calls,272,murmur,183.77
+1,calls,272,murmur with guard,109.12
+1,calls,272,faster-whisper,529.60
+1,books,51,murmur with guard,29.40
+1,books,51,faster-whisper,329.86
+1,books,51,murmur,19.47
+1,books,82,murmur with guard,11.60
+1,books,82,murmur,10.19
+1,books,82,faster-whisper,198.55
+1,books,193,faster-whisper,234.47
+1,books,193,murmur,16.91
+1,books,193,murmur with guard,16.23
+1,books,89,faster-whisper,315.70
+1,books,89,murmur with guard,23.48
+1,books,89,murmur,18.05
+1,books,126,murmur,15.31
+1,books,126,faster-whisper,257.48
+1,books,126,murmur with guard,17.63
+1,calls,259,murmur,30.60
+1,calls,259,murmur with guard,19.64
+1,calls,259,faster-whisper,252.21
+1,books,79,murmur with guard,23.30
+1,books,79,faster-whisper,249.90
+1,books,79,murmur,16.52
+1,calls,209,murmur with guard,45.77
+1,calls,209,murmur,37.73
+1,calls,209,faster-whisper,371.40
+1,calls,290,faster-whisper,333.99
+1,calls,290,murmur,22.29
+1,calls,290,murmur with guard,21.38
+1,books,77,faster-whisper,388.41
+1,books,77,murmur with guard,32.93
+1,books,77,murmur,38.13
+1,books,186,murmur,25.31
+1,books,186,faster-whisper,298.61
+1,books,186,murmur with guard,17.75
+1,spoken,29,murmur,16.90
+1,spoken,29,murmur with guard,16.15
+1,spoken,29,faster-whisper,267.28
+1,calls,249,murmur with guard,33.04
+1,calls,249,faster-whisper,438.57
+1,calls,249,murmur,28.28
+1,books,137,murmur with guard,26.68
+1,books,137,murmur,30.91
+1,books,137,faster-whisper,328.10
+1,books,130,faster-whisper,250.44
+1,books,130,murmur,10.48
+1,books,130,murmur with guard,10.47
+1,books,124,faster-whisper,230.98
+1,books,124,murmur with guard,17.31
+1,books,124,murmur,13.50
+1,books,158,murmur,9.35
+1,books,158,faster-whisper,192.86
+1,books,158,murmur with guard,8.50
+1,calls,222,murmur,14.52
+1,calls,222,murmur with guard,13.06
+1,calls,222,faster-whisper,244.48
+1,calls,274,murmur with guard,32.94
+1,calls,274,faster-whisper,315.00
+1,calls,274,murmur,24.45
+1,books,167,murmur with guard,46.73
+1,books,167,murmur,28.69
+1,books,167,faster-whisper,397.48
+1,calls,225,faster-whisper,366.92
+1,calls,225,murmur,39.23
+1,calls,225,murmur with guard,37.92
+1,books,138,faster-whisper,307.10
+1,books,138,murmur with guard,23.14
+1,books,138,murmur,25.77
+1,calls,224,murmur,28.34
+1,calls,224,faster-whisper,337.50
+1,calls,224,murmur with guard,34.23
+1,books,120,murmur,32.88
+1,books,120,murmur with guard,31.68
+1,books,120,faster-whisper,510.24
+1,books,70,murmur with guard,18.80
+1,books,70,faster-whisper,277.00
+1,books,70,murmur,28.50
+1,books,27,murmur with guard,61.60
+1,books,27,murmur,27.06
+1,books,27,faster-whisper,466.28
+1,spoken,70,faster-whisper,274.37
+1,spoken,70,murmur,19.87
+1,spoken,70,murmur with guard,20.62
+1,spoken,72,faster-whisper,239.19
+1,spoken,72,murmur with guard,19.64
+1,spoken,72,murmur,16.86
+1,spoken,48,murmur,22.95
+1,spoken,48,faster-whisper,236.36
+1,spoken,48,murmur with guard,17.47
+1,books,184,murmur,35.60
+1,books,184,murmur with guard,40.36
+1,books,184,faster-whisper,326.45
+1,books,71,murmur with guard,13.56
+1,books,71,faster-whisper,198.30
+1,books,71,murmur,11.79
+1,spoken,19,murmur with guard,19.32
+1,spoken,19,murmur,16.45
+1,spoken,19,faster-whisper,349.40
+1,spoken,53,faster-whisper,286.76
+1,spoken,53,murmur,24.42
+1,spoken,53,murmur with guard,17.91
+1,calls,241,faster-whisper,463.48
+1,calls,241,murmur with guard,36.06
+1,calls,241,murmur,23.73
+1,calls,250,murmur,31.93
+1,calls,250,faster-whisper,306.07
+1,calls,250,murmur with guard,19.17
+1,calls,227,murmur,21.75
+1,calls,227,murmur with guard,20.43
+1,calls,227,faster-whisper,248.62
+1,calls,219,murmur with guard,46.66
+1,calls,219,faster-whisper,304.65
+1,calls,219,murmur,30.54
+1,calls,300,murmur with guard,32.56
+1,calls,300,murmur,30.69
+1,calls,300,faster-whisper,318.00
+1,spoken,67,faster-whisper,221.52
+1,spoken,67,murmur,14.36
+1,spoken,67,murmur with guard,13.01
+1,books,128,faster-whisper,326.24
+1,books,128,murmur with guard,31.92
+1,books,128,murmur,27.77
+1,spoken,6,murmur,28.32
+1,spoken,6,faster-whisper,228.60
+1,spoken,6,murmur with guard,17.05
+1,calls,293,murmur,26.62
+1,calls,293,murmur with guard,23.07
+1,calls,293,faster-whisper,285.39
+1,calls,302,murmur with guard,22.55
+1,calls,302,faster-whisper,273.77
+1,calls,302,murmur,17.84
+1,calls,248,murmur with guard,20.52
+1,calls,248,murmur,16.14
+1,calls,248,faster-whisper,220.90
+1,calls,194,faster-whisper,294.88
+1,calls,194,murmur,28.97
+1,calls,194,murmur with guard,25.10
+1,spoken,25,faster-whisper,239.83
+1,spoken,25,murmur with guard,34.16
+1,spoken,25,murmur,23.33
+1,books,133,murmur,14.66
+1,books,133,faster-whisper,226.94
+1,books,133,murmur with guard,13.52
+1,calls,276,murmur,37.96
+1,calls,276,murmur with guard,42.26
+1,calls,276,faster-whisper,276.42
+1,spoken,68,murmur with guard,21.84
+1,spoken,68,faster-whisper,263.99
+1,spoken,68,murmur,14.88
+1,calls,229,murmur with guard,41.72
+1,calls,229,murmur,30.48
+1,calls,229,faster-whisper,344.65
+1,calls,234,faster-whisper,287.99
+1,calls,234,murmur,27.19
+1,calls,234,murmur with guard,24.63
+1,calls,267,faster-whisper,328.91
+1,calls,267,murmur with guard,47.23
+1,calls,267,murmur,41.07
+1,books,87,murmur,38.16
+1,books,87,faster-whisper,290.00
+1,books,87,murmur with guard,29.02
+1,calls,315,murmur,15.19
+1,calls,315,murmur with guard,13.91
+1,calls,315,faster-whisper,228.95
+1,books,181,murmur with guard,14.63
+1,books,181,faster-whisper,206.56
+1,books,181,murmur,12.13
+1,books,101,murmur with guard,28.62
+1,books,101,murmur,24.15
+1,books,101,faster-whisper,313.39
+1,books,88,faster-whisper,238.81
+1,books,88,murmur,19.96
+1,books,88,murmur with guard,17.59
+1,calls,258,faster-whisper,228.08
+1,calls,258,murmur with guard,20.88
+1,calls,258,murmur,18.60
+1,calls,280,murmur,12.36
+1,calls,280,faster-whisper,256.39
+1,calls,280,murmur with guard,12.90
+1,spoken,58,murmur,22.77
+1,spoken,58,murmur with guard,22.22
+1,spoken,58,faster-whisper,268.03
+1,books,177,murmur with guard,24.17
+1,books,177,faster-whisper,331.84
+1,books,177,murmur,18.04
+1,books,69,murmur with guard,22.44
+1,books,69,murmur,17.35
+1,books,69,faster-whisper,316.20
+1,calls,298,faster-whisper,336.69
+1,calls,298,murmur,40.45
+1,calls,298,murmur with guard,44.06
+1,books,122,faster-whisper,289.44
+1,books,122,murmur with guard,19.85
+1,books,122,murmur,14.20
+1,calls,297,murmur,10.87
+1,calls,297,faster-whisper,193.64
+1,calls,297,murmur with guard,11.06
+1,calls,275,murmur,33.17
+1,calls,275,murmur with guard,29.45
+1,calls,275,faster-whisper,346.71
+1,books,161,murmur with guard,19.55
+1,books,161,faster-whisper,259.27
+1,books,161,murmur,14.13
+1,spoken,0,murmur with guard,14.67
+1,spoken,0,murmur,13.82
+1,spoken,0,faster-whisper,309.06
+1,books,86,faster-whisper,287.19
+1,books,86,murmur,16.68
+1,books,86,murmur with guard,16.22
+1,books,178,faster-whisper,359.60
+1,books,178,murmur with guard,24.13
+1,books,178,murmur,19.39
+1,books,15,murmur,31.63
+1,books,15,faster-whisper,363.14
+1,books,15,murmur with guard,29.25
+1,spoken,28,murmur,21.12
+1,spoken,28,murmur with guard,19.59
+1,spoken,28,faster-whisper,258.58
+1,calls,247,murmur with guard,19.53
+1,calls,247,faster-whisper,239.49
+1,calls,247,murmur,16.53
+1,books,190,murmur with guard,26.91
+1,books,190,murmur,20.69
+1,books,190,faster-whisper,309.67
+1,books,40,faster-whisper,301.58
+1,books,40,murmur,25.36
+1,books,40,murmur with guard,20.87
+1,calls,251,faster-whisper,510.85
+1,calls,251,murmur with guard,100.76
+1,calls,251,murmur,62.55
+1,calls,206,murmur,60.66
+1,calls,206,faster-whisper,608.85
+1,calls,206,murmur with guard,32.61
+1,calls,303,murmur,33.17
+1,calls,303,murmur with guard,31.36
+1,calls,303,faster-whisper,437.45
+1,spoken,42,murmur with guard,19.37
+1,spoken,42,faster-whisper,273.58
+1,spoken,42,murmur,12.51
+1,spoken,55,murmur with guard,24.57
+1,spoken,55,murmur,15.02
+1,spoken,55,faster-whisper,256.83
+1,spoken,17,faster-whisper,380.29
+1,spoken,17,murmur,21.24
+1,spoken,17,murmur with guard,18.42
+1,books,26,faster-whisper,400.20
+1,books,26,murmur with guard,35.55
+1,books,26,murmur,26.71
+1,books,0,murmur,24.03
+1,books,0,faster-whisper,345.65
+1,books,0,murmur with guard,18.09
+1,spoken,51,murmur,21.31
+1,spoken,51,murmur with guard,21.44
+1,spoken,51,faster-whisper,298.71
+1,books,118,murmur with guard,13.03
+1,books,118,faster-whisper,307.54
+1,books,118,murmur,12.83
+1,books,182,murmur with guard,40.14
+1,books,182,murmur,25.11
+1,books,182,faster-whisper,345.39
+1,books,21,faster-whisper,535.25
+1,books,21,murmur,60.64
+1,books,21,murmur with guard,60.35
+1,books,159,faster-whisper,478.90
+1,books,159,murmur with guard,32.13
+1,books,159,murmur,26.34
+1,books,7,murmur,19.92
+1,books,7,faster-whisper,294.81
+1,books,7,murmur with guard,15.89
+1,books,23,murmur,12.80
+1,books,23,murmur with guard,12.31
+1,books,23,faster-whisper,239.90
+1,books,33,murmur with guard,41.81
+1,books,33,faster-whisper,414.06
+1,books,33,murmur,27.79
+1,books,150,murmur with guard,21.18
+1,books,150,murmur,20.05
+1,books,150,faster-whisper,473.20
+1,calls,253,faster-whisper,463.95
+1,calls,253,murmur,56.53
+1,calls,253,murmur with guard,55.38
+1,spoken,30,faster-whisper,364.60
+1,spoken,30,murmur with guard,35.97
+1,spoken,30,murmur,18.23
+1,books,31,murmur,18.12
+1,books,31,faster-whisper,302.66
+1,books,31,murmur with guard,21.68
+1,books,188,murmur,19.93
+1,books,188,murmur with guard,24.34
+1,books,188,faster-whisper,421.98
+1,spoken,43,murmur with guard,23.19
+1,spoken,43,faster-whisper,266.75
+1,spoken,43,murmur,18.39
+1,books,127,murmur with guard,11.53
+1,books,127,murmur,9.80
+1,books,127,faster-whisper,327.99
+1,books,14,faster-whisper,257.64
+1,books,14,murmur,17.65
+1,books,14,murmur with guard,18.98
+1,books,112,faster-whisper,396.49
+1,books,112,murmur with guard,37.89
+1,books,112,murmur,32.27
+1,calls,256,murmur,46.29
+1,calls,256,faster-whisper,352.84
+1,calls,256,murmur with guard,109.38
+1,spoken,12,murmur,42.07
+1,spoken,12,murmur with guard,33.81
+1,spoken,12,faster-whisper,344.67
+1,books,93,murmur with guard,72.57
+1,books,93,faster-whisper,535.46
+1,books,93,murmur,25.53
+1,calls,236,murmur with guard,33.47
+1,calls,236,murmur,20.64
+1,calls,236,faster-whisper,259.59
+1,calls,242,faster-whisper,395.46
+1,calls,242,murmur,39.03
+1,calls,242,murmur with guard,33.15
+1,books,179,faster-whisper,318.38
+1,books,179,murmur with guard,27.41
+1,books,179,murmur,20.93
+1,spoken,3,murmur,15.86
+1,spoken,3,faster-whisper,376.67
+1,spoken,3,murmur with guard,51.11
+1,spoken,13,murmur,43.65
+1,spoken,13,murmur with guard,32.18
+1,spoken,13,faster-whisper,484.55
+1,spoken,52,murmur with guard,22.88
+1,spoken,52,faster-whisper,343.60
+1,spoken,52,murmur,16.99
+1,books,53,murmur with guard,23.09
+1,books,53,murmur,19.00
+1,books,53,faster-whisper,415.00
+1,books,129,faster-whisper,370.24
+1,books,129,murmur,20.03
+1,books,129,murmur with guard,18.16
+1,books,28,faster-whisper,337.45
+1,books,28,murmur with guard,20.55
+1,books,28,murmur,18.15
+1,books,45,murmur,16.64
+1,books,45,faster-whisper,226.76
+1,books,45,murmur with guard,15.40
+1,books,139,murmur,20.53
+1,books,139,murmur with guard,17.57
+1,books,139,faster-whisper,262.63
+1,books,25,murmur with guard,17.22
+1,books,25,faster-whisper,229.26
+1,books,25,murmur,12.28
+1,spoken,21,murmur with guard,19.83
+1,spoken,21,murmur,16.02
+1,spoken,21,faster-whisper,246.39
+1,spoken,26,faster-whisper,240.18
+1,spoken,26,murmur,15.77
+1,spoken,26,murmur with guard,14.63
+1,spoken,45,faster-whisper,356.22
+1,spoken,45,murmur with guard,29.24
+1,spoken,45,murmur,18.62
+1,books,12,murmur,17.32
+1,books,12,faster-whisper,395.16
+1,books,12,murmur with guard,14.14
+1,books,44,murmur,28.86
+1,books,44,murmur with guard,24.78
+1,books,44,faster-whisper,402.06
+1,spoken,64,murmur with guard,22.97
+1,spoken,64,faster-whisper,260.22
+1,spoken,64,murmur,15.03
+1,spoken,69,murmur with guard,14.97
+1,spoken,69,murmur,12.55
+1,spoken,69,faster-whisper,247.03
+1,books,109,faster-whisper,225.54
+1,books,109,murmur,14.43
+1,books,109,murmur with guard,13.47
+1,spoken,65,faster-whisper,310.46
+1,spoken,65,murmur with guard,19.64
+1,spoken,65,murmur,15.69
+1,calls,279,murmur,27.55
+1,calls,279,faster-whisper,311.17
+1,calls,279,murmur with guard,19.52
+1,calls,307,murmur,21.43
+1,calls,307,murmur with guard,19.45
+1,calls,307,faster-whisper,250.16
+1,books,180,murmur with guard,27.96
+1,books,180,faster-whisper,328.14
+1,books,180,murmur,21.28
+1,calls,264,murmur with guard,40.86
+1,calls,264,murmur,33.37
+1,calls,264,faster-whisper,333.21
+1,books,5,faster-whisper,362.57
+1,books,5,murmur,36.75
+1,books,5,murmur with guard,34.12
+1,calls,269,faster-whisper,272.50
+1,calls,269,murmur with guard,26.43
+1,calls,269,murmur,19.85
+1,spoken,71,murmur,17.52
+1,spoken,71,faster-whisper,270.35
+1,spoken,71,murmur with guard,24.04
+1,spoken,5,murmur,22.99
+1,spoken,5,murmur with guard,19.29
+1,spoken,5,faster-whisper,503.64
+1,calls,285,murmur with guard,303.80
+1,calls,285,faster-whisper,539.65
+1,calls,285,murmur,43.77
+1,spoken,49,murmur with guard,19.20
+1,spoken,49,murmur,13.64
+1,spoken,49,faster-whisper,358.86
+1,spoken,4,faster-whisper,452.63
+1,spoken,4,murmur,24.85
+1,spoken,4,murmur with guard,23.78
+1,books,67,faster-whisper,418.04
+1,books,67,murmur with guard,39.82
+1,books,67,murmur,36.99
+1,calls,205,murmur,42.69
+1,calls,205,faster-whisper,465.63
+1,calls,205,murmur with guard,24.11
+1,books,37,murmur,17.67
+1,books,37,murmur with guard,14.17
+1,books,37,faster-whisper,243.63
+1,books,54,murmur with guard,25.53
+1,books,54,faster-whisper,407.61
+1,books,54,murmur,18.99
+1,spoken,60,murmur with guard,21.37
+1,spoken,60,murmur,18.67
+1,spoken,60,faster-whisper,267.58
+1,spoken,54,faster-whisper,340.26
+1,spoken,54,murmur,21.61
+1,spoken,54,murmur with guard,17.85
+1,books,157,faster-whisper,473.52
+1,books,157,murmur with guard,38.52
+1,books,157,murmur,39.84
+1,books,91,murmur,16.15
+1,books,91,faster-whisper,275.69
+1,books,91,murmur with guard,15.60
+1,spoken,73,murmur,15.69
+1,spoken,73,murmur with guard,14.64
+1,spoken,73,faster-whisper,286.92
+1,calls,244,murmur with guard,14.29
+1,calls,244,faster-whisper,239.15
+1,calls,244,murmur,19.85
+1,books,73,murmur with guard,78.48
+1,books,73,murmur,38.85
+1,books,73,faster-whisper,453.37
+1,books,100,faster-whisper,377.66
+1,books,100,murmur,32.08
+1,books,100,murmur with guard,28.18
+1,calls,230,faster-whisper,272.29
+1,calls,230,murmur with guard,23.73
+1,calls,230,murmur,20.29
+1,calls,278,murmur,51.02
+1,calls,278,faster-whisper,428.27
+1,calls,278,murmur with guard,27.19
+1,calls,283,murmur,21.56
+1,calls,283,murmur with guard,17.84
+1,calls,283,faster-whisper,441.68
+1,books,135,murmur with guard,16.16
+1,books,135,faster-whisper,307.41
+1,books,135,murmur,29.67
+1,spoken,32,murmur with guard,29.24
+1,spoken,32,murmur,25.51
+1,spoken,32,faster-whisper,365.25
+1,books,172,faster-whisper,286.69
+1,books,172,murmur,20.39
+1,books,172,murmur with guard,21.34
+1,books,106,faster-whisper,278.14
+1,books,106,murmur with guard,36.53
+1,books,106,murmur,25.29
+1,books,30,murmur,21.16
+1,books,30,faster-whisper,285.70
+1,books,30,murmur with guard,24.20
+1,calls,255,murmur,44.26
+1,calls,255,murmur with guard,47.11
+1,calls,255,faster-whisper,535.03
+1,books,97,murmur with guard,43.71
+1,books,97,faster-whisper,541.86
+1,books,97,murmur,34.31
+1,books,189,murmur with guard,42.88
+1,books,189,murmur,39.28
+1,books,189,faster-whisper,503.73
+1,books,134,faster-whisper,421.55
+1,books,134,murmur,18.87
+1,books,134,murmur with guard,14.37
+1,books,151,faster-whisper,288.92
+1,books,151,murmur with guard,14.68
+1,books,151,murmur,12.91
+1,books,153,murmur,33.00
+1,books,153,faster-whisper,338.08
+1,books,153,murmur with guard,21.18
+1,books,107,murmur,21.13
+1,books,107,murmur with guard,21.60
+1,books,107,faster-whisper,315.45
+1,spoken,10,murmur with guard,17.79
+1,spoken,10,faster-whisper,260.62
+1,spoken,10,murmur,16.01
+1,calls,233,murmur with guard,20.12
+1,calls,233,murmur,15.80
+1,calls,233,faster-whisper,344.21
+1,calls,304,faster-whisper,287.32
+1,calls,304,murmur,21.23
+1,calls,304,murmur with guard,20.01
+1,books,47,faster-whisper,371.87
+1,books,47,murmur with guard,31.76
+1,books,47,murmur,35.97
+1,calls,263,murmur,46.73
+1,calls,263,faster-whisper,372.05
+1,calls,263,murmur with guard,33.48
+1,calls,218,murmur,40.05
+1,calls,218,murmur with guard,28.04
+1,calls,218,faster-whisper,361.04
+1,books,163,murmur with guard,22.11
+1,books,163,faster-whisper,344.00
+1,books,163,murmur,25.56
+1,calls,207,murmur with guard,39.34
+1,calls,207,murmur,25.27
+1,calls,207,faster-whisper,317.41
+1,calls,287,faster-whisper,287.29
+1,calls,287,murmur,23.35
+1,calls,287,murmur with guard,22.90
+1,books,156,faster-whisper,384.46
+1,books,156,murmur with guard,26.15
+1,books,156,murmur,23.81
+1,books,149,murmur,14.51
+1,books,149,faster-whisper,256.74
+1,books,149,murmur with guard,12.89
+1,spoken,14,murmur,18.13
+1,spoken,14,murmur with guard,18.36
+1,spoken,14,faster-whisper,266.10
+1,calls,228,murmur with guard,17.92
+1,calls,228,faster-whisper,263.95
+1,calls,228,murmur,13.63
+1,books,57,murmur with guard,26.16
+1,books,57,murmur,19.05
+1,books,57,faster-whisper,274.70
+1,calls,204,faster-whisper,334.17
+1,calls,204,murmur,42.50
+1,calls,204,murmur with guard,30.75
+1,spoken,7,faster-whisper,290.13
+1,spoken,7,murmur with guard,23.37
+1,spoken,7,murmur,18.30
+1,books,110,murmur,19.74
+1,books,110,faster-whisper,347.40
+1,books,110,murmur with guard,15.57
+1,books,155,murmur,23.67
+1,books,155,murmur with guard,29.86
+1,books,155,faster-whisper,287.01
+1,calls,265,murmur with guard,11.85
+1,calls,265,faster-whisper,217.79
+1,calls,265,murmur,9.08
+1,calls,216,murmur with guard,18.38
+1,calls,216,murmur,14.81
+1,calls,216,faster-whisper,1116.51
+1,spoken,15,faster-whisper,240.30
+1,spoken,15,murmur,20.21
+1,spoken,15,murmur with guard,20.15
+1,calls,273,faster-whisper,291.27
+1,calls,273,murmur with guard,26.33
+1,calls,273,murmur,30.36
+1,books,9,murmur,17.05
+1,books,9,faster-whisper,224.74
+1,books,9,murmur with guard,10.51
+1,books,99,murmur,46.41
+1,books,99,murmur with guard,40.60
+1,books,99,faster-whisper,379.36
+1,spoken,47,murmur with guard,24.28
+1,spoken,47,faster-whisper,257.78
+1,spoken,47,murmur,14.97
+1,books,148,murmur with guard,16.55
+1,books,148,murmur,13.38
+1,books,148,faster-whisper,318.67
+1,calls,288,faster-whisper,365.28
+1,calls,288,murmur,37.16
+1,calls,288,murmur with guard,37.37
+1,books,169,faster-whisper,353.92
+1,books,169,murmur with guard,32.43
+1,books,169,murmur,17.55
+1,calls,289,murmur,57.43
+1,calls,289,faster-whisper,519.88
+1,calls,289,murmur with guard,65.04
+1,books,2,murmur,17.05
+1,books,2,murmur with guard,17.73
+1,books,2,faster-whisper,345.98
+1,books,162,murmur with guard,28.36
+1,books,162,faster-whisper,266.04
+1,books,162,murmur,22.04
+1,spoken,39,murmur with guard,19.99
+1,spoken,39,murmur,14.97
+1,spoken,39,faster-whisper,254.31
+1,books,34,faster-whisper,305.55
+1,books,34,murmur,23.24
+1,books,34,murmur with guard,21.44
+1,calls,231,faster-whisper,231.55
+1,calls,231,murmur with guard,14.50
+1,calls,231,murmur,11.86
+1,books,160,murmur,16.61
+1,books,160,faster-whisper,280.84
+1,books,160,murmur with guard,16.42
+1,calls,195,murmur,27.41
+1,calls,195,murmur with guard,30.39
+1,calls,195,faster-whisper,307.02
+1,calls,254,murmur with guard,22.54
+1,calls,254,faster-whisper,439.42
+1,calls,254,murmur,17.07
+1,spoken,35,murmur with guard,21.12
+1,spoken,35,murmur,16.68
+1,spoken,35,faster-whisper,253.05
+1,calls,286,faster-whisper,276.32
+1,calls,286,murmur,19.29
+1,calls,286,murmur with guard,17.18
+1,calls,212,faster-whisper,295.54
+1,calls,212,murmur with guard,25.06
+1,calls,212,murmur,21.28
+1,spoken,27,murmur,17.76
+1,spoken,27,faster-whisper,265.40
+1,spoken,27,murmur with guard,15.86
+1,books,121,murmur,26.78
+1,books,121,murmur with guard,24.12
+1,books,121,faster-whisper,329.00
+1,spoken,38,murmur with guard,23.86
+1,spoken,38,faster-whisper,255.62
+1,spoken,38,murmur,19.05
+1,calls,257,murmur with guard,18.46
+1,calls,257,murmur,12.74
+1,calls,257,faster-whisper,277.19
+1,books,19,faster-whisper,306.11
+1,books,19,murmur,21.95
+1,books,19,murmur with guard,18.71
+1,calls,235,faster-whisper,379.64
+1,calls,235,murmur with guard,40.64
+1,calls,235,murmur,30.80
+1,books,123,murmur,17.43
+1,books,123,faster-whisper,230.46
+1,books,123,murmur with guard,11.56
+1,books,56,murmur,31.21
+1,books,56,murmur with guard,24.91
+1,books,56,faster-whisper,329.38
+1,books,74,murmur with guard,21.79
+1,books,74,faster-whisper,262.35
+1,books,74,murmur,16.10
+1,calls,232,murmur with guard,36.89
+1,calls,232,murmur,25.81
+1,calls,232,faster-whisper,346.93
+1,calls,268,faster-whisper,262.42
+1,calls,268,murmur,18.09
+1,calls,268,murmur with guard,17.56
+1,spoken,34,faster-whisper,441.25
+1,spoken,34,murmur with guard,36.31
+1,spoken,34,murmur,29.85
+1,spoken,9,murmur,29.44
+1,spoken,9,faster-whisper,393.43
+1,spoken,9,murmur with guard,16.85
+1,books,168,murmur,17.84
+1,books,168,murmur with guard,17.15
+1,books,168,faster-whisper,289.22
+1,books,140,murmur with guard,33.34
+1,books,140,faster-whisper,582.75
+1,books,140,murmur,44.26
+1,calls,199,murmur with guard,29.38
+1,calls,199,murmur,21.01
+1,calls,199,faster-whisper,338.61
+1,calls,308,faster-whisper,281.96
+1,calls,308,murmur,20.46
+1,calls,308,murmur with guard,16.42
+1,spoken,23,faster-whisper,286.56
+1,spoken,23,murmur with guard,16.65
+1,spoken,23,murmur,15.37
+1,spoken,36,murmur,17.95
+1,spoken,36,faster-whisper,261.15
+1,spoken,36,murmur with guard,16.70
+1,calls,208,murmur,38.05
+1,calls,208,murmur with guard,38.25
+1,calls,208,faster-whisper,323.81
+1,calls,198,murmur with guard,45.65
+1,calls,198,faster-whisper,362.46
+1,calls,198,murmur,38.79
+1,books,10,murmur with guard,27.93
+1,books,10,murmur,17.30
+1,books,10,faster-whisper,300.72
+1,books,146,faster-whisper,262.71
+1,books,146,murmur,18.39
+1,books,146,murmur with guard,26.47
+1,books,98,faster-whisper,319.70
+1,books,98,murmur with guard,16.91
+1,books,98,murmur,16.04
+1,books,32,murmur,20.01
+1,books,32,faster-whisper,275.72
+1,books,32,murmur with guard,17.52
+1,books,103,murmur,15.03
+1,books,103,murmur with guard,13.05
+1,books,103,faster-whisper,206.19
+1,books,164,murmur with guard,20.06
+1,books,164,faster-whisper,254.16
+1,books,164,murmur,23.12
+1,books,62,murmur with guard,42.71
+1,books,62,murmur,23.44
+1,books,62,faster-whisper,314.51
+1,books,132,faster-whisper,243.97
+1,books,132,murmur,16.53
+1,books,132,murmur with guard,16.72
+1,calls,217,faster-whisper,326.03
+1,calls,217,murmur with guard,23.35
+1,calls,217,murmur,18.70
+1,calls,296,murmur,14.93
+1,calls,296,faster-whisper,245.65
+1,calls,296,murmur with guard,14.48
+1,books,55,murmur,15.40
+1,books,55,murmur with guard,14.78
+1,books,55,faster-whisper,261.40
+1,books,174,murmur with guard,23.92
+1,books,174,faster-whisper,254.96
+1,books,174,murmur,14.83
+1,calls,301,murmur with guard,36.26
+1,calls,301,murmur,30.52
+1,calls,301,faster-whisper,404.72
+1,spoken,11,faster-whisper,270.64
+1,spoken,11,murmur,17.71
+1,spoken,11,murmur with guard,17.86
+1,spoken,31,faster-whisper,240.28
+1,spoken,31,murmur with guard,19.03
+1,spoken,31,murmur,15.63
+1,books,147,murmur,31.50
+1,books,147,faster-whisper,329.32
+1,books,147,murmur with guard,30.06
+1,calls,240,murmur,16.30
+1,calls,240,murmur with guard,15.13
+1,calls,240,faster-whisper,240.78
+1,books,136,murmur with guard,32.12
+1,books,136,faster-whisper,328.00
+1,books,136,murmur,28.81
+1,calls,282,murmur with guard,25.34
+1,calls,282,murmur,21.56
+1,calls,282,faster-whisper,370.69
+1,calls,281,faster-whisper,375.14
+1,calls,281,murmur,25.64
+1,calls,281,murmur with guard,27.73
+1,spoken,16,faster-whisper,317.24
+1,spoken,16,murmur with guard,25.91
+1,spoken,16,murmur,21.77
+1,calls,220,murmur,35.84
+1,calls,220,faster-whisper,449.27
+1,calls,220,murmur with guard,23.39
+1,books,94,murmur,34.95
+1,books,94,murmur with guard,24.66
+1,books,94,faster-whisper,307.79
+1,books,90,murmur with guard,21.85
+1,books,90,faster-whisper,363.26
+1,books,90,murmur,14.55
+1,books,141,murmur with guard,46.56
+1,books,141,murmur,34.09
+1,books,141,faster-whisper,341.80
+1,calls,203,faster-whisper,365.73
+1,calls,203,murmur,31.68
+1,calls,203,murmur with guard,27.84
+1,books,49,faster-whisper,221.84
+1,books,49,murmur with guard,14.19
+1,books,49,murmur,11.64
+1,spoken,1,murmur,16.80
+1,spoken,1,faster-whisper,263.06
+1,spoken,1,murmur with guard,14.76
+1,spoken,59,murmur,21.31
+1,spoken,59,murmur with guard,14.51
+1,spoken,59,faster-whisper,267.45
+1,books,102,murmur with guard,15.60
+1,books,102,faster-whisper,284.75
+1,books,102,murmur,12.07
+1,spoken,40,murmur with guard,19.64
+1,spoken,40,murmur,15.46
+1,spoken,40,faster-whisper,268.10
+1,books,50,faster-whisper,262.90
+1,books,50,murmur,21.68
+1,books,50,murmur with guard,19.78
+1,spoken,41,faster-whisper,265.41
+1,spoken,41,murmur with guard,24.13
+1,spoken,41,murmur,21.21
+1,calls,252,murmur,22.50
+1,calls,252,faster-whisper,300.19
+1,calls,252,murmur with guard,18.80
+1,calls,310,murmur,13.58
+1,calls,310,murmur with guard,13.02
+1,calls,310,faster-whisper,217.66
+1,books,192,murmur with guard,27.12
+1,books,192,faster-whisper,258.61
+1,books,192,murmur,21.82
+1,calls,309,murmur with guard,38.04
+1,calls,309,murmur,29.93
+1,calls,309,faster-whisper,369.85
+1,books,24,faster-whisper,274.75
+1,books,24,murmur,16.34
+1,books,24,murmur with guard,14.35
+1,calls,237,faster-whisper,247.65
+1,calls,237,murmur with guard,20.42
+1,calls,237,murmur,21.17
+1,books,108,murmur,19.06
+1,books,108,faster-whisper,334.69
+1,books,108,murmur with guard,33.53
+1,calls,262,murmur,33.57
+1,calls,262,murmur with guard,30.98
+1,calls,262,faster-whisper,278.96
+1,books,78,murmur with guard,31.55
+1,books,78,faster-whisper,246.43
+1,books,78,murmur,27.56
+1,spoken,2,murmur with guard,15.61
+1,spoken,2,murmur,13.60
+1,spoken,2,faster-whisper,267.30
+1,books,191,faster-whisper,397.13
+1,books,191,murmur,36.96
+1,books,191,murmur with guard,35.14
+1,spoken,44,faster-whisper,248.44
+1,spoken,44,murmur with guard,21.54
+1,spoken,44,murmur,16.32
+1,books,171,murmur,34.85
+1,books,171,faster-whisper,312.57
+1,books,171,murmur with guard,25.25
+1,spoken,46,murmur,17.49
+1,spoken,46,murmur with guard,15.93
+1,spoken,46,faster-whisper,246.13
+1,books,125,murmur with guard,12.55
+1,books,125,faster-whisper,195.68
+1,books,125,murmur,9.30
+1,books,81,murmur with guard,37.51
+1,books,81,murmur,32.70
+1,books,81,faster-whisper,417.03
+1,books,131,faster-whisper,358.92
+1,books,131,murmur,29.20
+1,books,131,murmur with guard,34.91
+1,books,85,faster-whisper,226.05
+1,books,85,murmur with guard,13.20
+1,books,85,murmur,10.93
+1,calls,214,murmur,23.69
+1,calls,214,faster-whisper,289.54
+1,calls,214,murmur with guard,28.10
+1,books,42,murmur,26.75
+1,books,42,murmur with guard,40.99
+1,books,42,faster-whisper,352.82
+1,calls,245,murmur with guard,40.56
+1,calls,245,faster-whisper,582.44
+1,calls,245,murmur,42.06
+1,books,185,murmur with guard,25.71
+1,books,185,murmur,20.93
+1,books,185,faster-whisper,288.39
+1,books,39,faster-whisper,276.07
+1,books,39,murmur,21.39
+1,books,39,murmur with guard,16.11
+1,books,68,faster-whisper,369.13
+1,books,68,murmur with guard,34.42
+1,books,68,murmur,29.59
+1,calls,243,murmur,24.72
+1,calls,243,faster-whisper,264.14
+1,calls,243,murmur with guard,20.64
+1,spoken,20,murmur,18.12
+1,spoken,20,murmur with guard,16.26
+1,spoken,20,faster-whisper,247.52
+1,books,154,murmur with guard,36.45
+1,books,154,faster-whisper,345.07
+1,books,154,murmur,29.66
+1,spoken,66,murmur with guard,22.44
+1,spoken,66,murmur,13.45
+1,spoken,66,faster-whisper,247.55
+1,books,3,faster-whisper,209.96
+1,books,3,murmur,13.54
+1,books,3,murmur with guard,13.05
+1,books,60,faster-whisper,267.75
+1,books,60,murmur with guard,20.21
+1,books,60,murmur,15.56
+1,calls,311,murmur,23.96
+1,calls,311,faster-whisper,267.09
+1,calls,311,murmur with guard,20.31
+1,books,115,murmur,27.75
+1,books,115,murmur with guard,21.64
+1,books,115,faster-whisper,300.41
+1,spoken,56,murmur with guard,18.69
+1,spoken,56,faster-whisper,464.30
+1,spoken,56,murmur,15.94
+1,calls,201,murmur with guard,14.06
+1,calls,201,murmur,7.17
+1,calls,201,faster-whisper,220.24
+1,books,143,faster-whisper,308.91
+1,books,143,murmur,22.97
+1,books,143,murmur with guard,20.66
+1,spoken,63,faster-whisper,335.31
+1,spoken,63,murmur with guard,19.25
+1,spoken,63,murmur,15.29
+1,calls,260,murmur,19.13
+1,calls,260,faster-whisper,281.92
+1,calls,260,murmur with guard,16.06
+1,books,8,murmur,15.58
+1,books,8,murmur with guard,12.81
+1,books,8,faster-whisper,210.18
+1,spoken,57,murmur with guard,20.02
+1,spoken,57,faster-whisper,247.32
+1,spoken,57,murmur,16.10
+1,calls,196,murmur with guard,20.97
+1,calls,196,murmur,17.54
+1,calls,196,faster-whisper,265.99
+1,books,35,faster-whisper,304.47
+1,books,35,murmur,36.60
+1,books,35,murmur with guard,26.46
+1,books,20,faster-whisper,271.77
+1,books,20,murmur with guard,24.23
+1,books,20,murmur,19.59
+1,calls,223,murmur,42.68
+1,calls,223,faster-whisper,280.18
+1,calls,223,murmur with guard,34.77
+1,books,11,murmur,31.18
+1,books,11,murmur with guard,21.50
+1,books,11,faster-whisper,336.79
+1,books,175,murmur with guard,28.80
+1,books,175,faster-whisper,395.62
+1,books,175,murmur,24.53
+1,books,65,murmur with guard,58.67
+1,books,65,murmur,30.32
+1,books,65,faster-whisper,409.07
+1,books,187,faster-whisper,459.88
+1,books,187,murmur,45.72
+1,books,187,murmur with guard,52.82
+1,calls,202,faster-whisper,457.06
+1,calls,202,murmur with guard,58.39
+1,calls,202,murmur,50.14
+1,books,80,murmur,29.60
+1,books,80,faster-whisper,297.76
+1,books,80,murmur with guard,16.20
+1,books,113,murmur,14.31
+1,books,113,murmur with guard,14.08
+1,books,113,faster-whisper,283.36
+1,calls,277,murmur with guard,26.77
+1,calls,277,faster-whisper,292.20
+1,calls,277,murmur,17.95
+1,calls,299,murmur with guard,24.30
+1,calls,299,murmur,17.32
+1,calls,299,faster-whisper,296.21
+1,books,48,faster-whisper,213.67
+1,books,48,murmur,10.65
+1,books,48,murmur with guard,11.05
+1,books,72,faster-whisper,235.99
+1,books,72,murmur with guard,18.23
+1,books,72,murmur,13.95
+1,books,1,murmur,39.46
+1,books,1,faster-whisper,284.65
+1,books,1,murmur with guard,22.03
+1,books,64,murmur,18.12
+1,books,64,murmur with guard,15.06
+1,books,64,faster-whisper,266.29
+1,books,92,murmur with guard,18.03
+1,books,92,faster-whisper,238.84
+1,books,92,murmur,14.17
+1,books,13,murmur with guard,39.15
+1,books,13,murmur,25.63
+1,books,13,faster-whisper,341.46
+1,books,105,faster-whisper,398.64
+1,books,105,murmur,51.92
+1,books,105,murmur with guard,54.62
+1,books,18,faster-whisper,395.52
+1,books,18,murmur with guard,27.67
+1,books,18,murmur,25.18
+1,calls,271,murmur,35.36
+1,calls,271,faster-whisper,337.16
+1,calls,271,murmur with guard,25.09
+1,calls,246,murmur,35.28
+1,calls,246,murmur with guard,26.65
+1,calls,246,faster-whisper,308.74
+1,books,96,murmur with guard,25.33
+1,books,96,faster-whisper,337.42
+1,books,96,murmur,19.18
+1,spoken,24,murmur with guard,21.80
+1,spoken,24,murmur,17.40
+1,spoken,24,faster-whisper,271.54
+1,books,152,faster-whisper,241.30
+1,books,152,murmur,17.22
+1,books,152,murmur with guard,17.43
+1,books,46,faster-whisper,346.06
+1,books,46,murmur with guard,43.55
+1,books,46,murmur,49.53
+1,calls,306,murmur,15.65
+1,calls,306,faster-whisper,251.96
+1,calls,306,murmur with guard,15.29
+1,calls,291,murmur,37.49
+1,calls,291,murmur with guard,31.42
+1,calls,291,faster-whisper,374.88
+1,calls,238,murmur with guard,18.80
+1,calls,238,faster-whisper,307.55
+1,calls,238,murmur,20.57
+1,books,116,murmur with guard,34.78
+1,books,116,murmur,22.82
+1,books,116,faster-whisper,419.09
+1,books,63,faster-whisper,348.66
+1,books,63,murmur,27.71
+1,books,63,murmur with guard,24.45
+1,calls,197,faster-whisper,277.91
+1,calls,197,murmur with guard,36.69
+1,calls,197,murmur,32.05
+1,books,104,murmur,18.97
+1,books,104,faster-whisper,296.35
+1,books,104,murmur with guard,19.01
+1,books,36,murmur,30.89
+1,books,36,murmur with guard,30.14
+1,books,36,faster-whisper,404.35
+1,books,38,murmur with guard,36.22
+1,books,38,faster-whisper,464.36
+1,books,38,murmur,25.84
+1,books,16,murmur with guard,33.27
+1,books,16,murmur,21.41
+1,books,16,faster-whisper,320.25
+1,calls,239,faster-whisper,386.47
+1,calls,239,murmur,31.11
+1,calls,239,murmur with guard,26.78
+1,books,142,faster-whisper,452.96
+1,books,142,murmur with guard,57.51
+1,books,142,murmur,67.33
+1,calls,294,murmur,106.41
+1,calls,294,faster-whisper,625.61
+1,calls,294,murmur with guard,50.61
+1,books,66,murmur,17.98
+1,books,66,murmur with guard,14.96
+1,books,66,faster-whisper,297.99
+1,calls,284,murmur with guard,28.48
+1,calls,284,faster-whisper,400.54
+1,calls,284,murmur,20.78
+1,books,29,murmur with guard,14.39
+1,books,29,murmur,11.24
+1,books,29,faster-whisper,271.80
+1,calls,270,faster-whisper,445.45
+1,calls,270,murmur,40.37
+1,calls,270,murmur with guard,28.03
+1,calls,211,faster-whisper,392.14
+1,calls,211,murmur with guard,39.32
+1,calls,211,murmur,30.98
+1,books,114,murmur,29.06
+1,books,114,faster-whisper,308.19
+1,books,114,murmur with guard,21.39
+1,calls,295,murmur,42.00
+1,calls,295,murmur with guard,37.39
+1,calls,295,faster-whisper,314.93
+1,books,173,murmur with guard,35.11
+1,books,173,faster-whisper,329.59
+1,books,173,murmur,21.50
+1,books,22,murmur with guard,31.36
+1,books,22,murmur,21.85
+1,books,22,faster-whisper,349.53
+1,books,165,faster-whisper,409.77
+1,books,165,murmur,35.62
+1,books,165,murmur with guard,29.97
+2,books,81,faster-whisper,388.85
+2,books,81,murmur with guard,31.71
+2,books,81,murmur,32.11
+2,calls,306,murmur,12.54
+2,calls,306,faster-whisper,342.13
+2,calls,306,murmur with guard,12.67
+2,calls,215,murmur,15.89
+2,calls,215,murmur with guard,17.86
+2,calls,215,faster-whisper,344.22
+2,books,68,murmur with guard,39.62
+2,books,68,faster-whisper,445.84
+2,books,68,murmur,39.66
+2,books,100,murmur with guard,41.11
+2,books,100,murmur,32.83
+2,books,100,faster-whisper,395.36
+2,calls,194,faster-whisper,449.55
+2,calls,194,murmur,21.32
+2,calls,194,murmur with guard,24.21
+2,calls,296,faster-whisper,213.77
+2,calls,296,murmur with guard,13.57
+2,calls,296,murmur,13.95
+2,calls,290,murmur,12.19
+2,calls,290,faster-whisper,314.23
+2,calls,290,murmur with guard,14.00
+2,calls,289,murmur,42.11
+2,calls,289,murmur with guard,48.67
+2,calls,289,faster-whisper,421.30
+2,books,11,murmur with guard,19.23
+2,books,11,faster-whisper,552.38
+2,books,11,murmur,23.30
+2,spoken,5,murmur with guard,18.47
+2,spoken,5,murmur,13.91
+2,spoken,5,faster-whisper,256.45
+2,books,126,faster-whisper,244.43
+2,books,126,murmur,12.00
+2,books,126,murmur with guard,12.67
+2,books,45,faster-whisper,237.04
+2,books,45,murmur with guard,19.60
+2,books,45,murmur,21.54
+2,books,77,murmur,30.55
+2,books,77,faster-whisper,435.03
+2,books,77,murmur with guard,32.77
+2,books,79,murmur,17.37
+2,books,79,murmur with guard,18.32
+2,books,79,faster-whisper,473.83
+2,books,178,murmur with guard,39.89
+2,books,178,faster-whisper,479.75
+2,books,178,murmur,37.30
+2,books,71,murmur with guard,21.37
+2,books,71,murmur,22.98
+2,books,71,faster-whisper,322.81
+2,books,33,faster-whisper,438.44
+2,books,33,murmur,28.23
+2,books,33,murmur with guard,27.49
+2,calls,241,faster-whisper,671.24
+2,calls,241,murmur with guard,31.99
+2,calls,241,murmur,27.86
+2,calls,208,murmur,49.60
+2,calls,208,faster-whisper,599.50
+2,calls,208,murmur with guard,99.24
+2,spoken,36,murmur,30.06
+2,spoken,36,murmur with guard,32.18
+2,spoken,36,faster-whisper,423.37
+2,calls,276,murmur with guard,68.15
+2,calls,276,faster-whisper,614.86
+2,calls,276,murmur,51.89
+2,books,2,murmur with guard,17.99
+2,books,2,murmur,15.04
+2,books,2,faster-whisper,370.87
+2,books,171,faster-whisper,771.36
+2,books,171,murmur,81.85
+2,books,171,murmur with guard,92.04
+2,spoken,22,faster-whisper,504.98
+2,spoken,22,murmur with guard,22.44
+2,spoken,22,murmur,19.63
+2,books,42,murmur,35.12
+2,books,42,faster-whisper,498.99
+2,books,42,murmur with guard,57.30
+2,spoken,63,murmur,49.57
+2,spoken,63,murmur with guard,51.92
+2,spoken,63,faster-whisper,556.51
+2,calls,240,murmur with guard,20.65
+2,calls,240,faster-whisper,284.81
+2,calls,240,murmur,28.75
+2,spoken,15,murmur with guard,48.32
+2,spoken,15,murmur,49.50
+2,spoken,15,faster-whisper,708.09
+2,calls,274,faster-whisper,625.34
+2,calls,274,murmur,34.64
+2,calls,274,murmur with guard,39.88
+2,spoken,12,faster-whisper,752.97
+2,spoken,12,murmur with guard,38.90
+2,spoken,12,murmur,17.43
+2,calls,221,murmur,20.51
+2,calls,221,faster-whisper,387.68
+2,calls,221,murmur with guard,44.83
+2,spoken,8,murmur,23.65
+2,spoken,8,murmur with guard,41.70
+2,spoken,8,faster-whisper,639.36
+2,spoken,29,murmur with guard,59.56
+2,spoken,29,faster-whisper,501.10
+2,spoken,29,murmur,24.51
+2,spoken,38,murmur with guard,29.90
+2,spoken,38,murmur,50.34
+2,spoken,38,faster-whisper,276.02
+2,books,116,faster-whisper,493.35
+2,books,116,murmur,34.60
+2,books,116,murmur with guard,37.02
+2,spoken,3,faster-whisper,627.94
+2,spoken,3,murmur with guard,32.09
+2,spoken,3,murmur,33.35
+2,calls,273,murmur,30.92
+2,calls,273,faster-whisper,637.57
+2,calls,273,murmur with guard,109.79
+2,books,46,murmur,97.61
+2,books,46,murmur with guard,108.50
+2,books,46,faster-whisper,729.04
+2,calls,301,murmur with guard,32.32
+2,calls,301,faster-whisper,759.76
+2,calls,301,murmur,28.91
+2,calls,239,murmur with guard,29.80
+2,calls,239,murmur,29.19
+2,calls,239,faster-whisper,1064.81
+2,calls,257,faster-whisper,314.95
+2,calls,257,murmur,25.06
+2,calls,257,murmur with guard,59.69
+2,books,158,faster-whisper,373.89
+2,books,158,murmur with guard,20.60
+2,books,158,murmur,26.98
+2,spoken,2,murmur,39.07
+2,spoken,2,faster-whisper,568.40
+2,spoken,2,murmur with guard,17.51
+2,spoken,14,murmur,18.76
+2,spoken,14,murmur with guard,21.46
+2,spoken,14,faster-whisper,338.68
+2,calls,302,murmur with guard,35.81
+2,calls,302,faster-whisper,1037.00
+2,calls,302,murmur,58.70
+2,books,135,murmur with guard,45.69
+2,books,135,murmur,31.51
+2,books,135,faster-whisper,311.45
+2,books,162,faster-whisper,872.38
+2,books,162,murmur,77.70
+2,books,162,murmur with guard,83.82
+2,books,132,faster-whisper,307.82
+2,books,132,murmur with guard,16.39
+2,books,132,murmur,14.99
+2,books,166,murmur,12.54
+2,books,166,faster-whisper,830.67
+2,books,166,murmur with guard,55.73
+2,calls,229,murmur,83.78
+2,calls,229,murmur with guard,99.12
+2,calls,229,faster-whisper,2157.42
+2,calls,315,murmur with guard,23.24
+2,calls,315,faster-whisper,754.77
+2,calls,315,murmur,59.48
+2,spoken,72,murmur with guard,87.21
+2,spoken,72,murmur,63.59
+2,spoken,72,faster-whisper,719.81
+2,calls,227,faster-whisper,1458.74
+2,calls,227,murmur,130.56
+2,calls,227,murmur with guard,85.35
+2,books,72,faster-whisper,701.25
+2,books,72,murmur with guard,113.57
+2,books,72,murmur,79.46
+2,calls,226,murmur,94.06
+2,calls,226,faster-whisper,673.33
+2,calls,226,murmur with guard,23.57
+2,calls,234,murmur,34.87
+2,calls,234,murmur with guard,33.92
+2,calls,234,faster-whisper,989.07
+2,books,90,murmur with guard,50.43
+2,books,90,faster-whisper,810.79
+2,books,90,murmur,41.33
+2,spoken,64,murmur with guard,56.61
+2,spoken,64,murmur,42.45
+2,spoken,64,faster-whisper,802.24
+2,spoken,48,faster-whisper,1656.80
+2,spoken,48,murmur,51.07
+2,spoken,48,murmur with guard,64.87
+2,books,24,faster-whisper,950.00
+2,books,24,murmur with guard,50.60
+2,books,24,murmur,42.11
+2,calls,310,murmur,44.97
+2,calls,310,faster-whisper,712.48
+2,calls,310,murmur with guard,44.12
+2,books,157,murmur,34.85
+2,books,157,murmur with guard,64.58
+2,books,157,faster-whisper,1412.13
+2,spoken,52,murmur with guard,42.10
+2,spoken,52,faster-whisper,735.69
+2,spoken,52,murmur,30.23
+2,books,62,murmur with guard,49.62
+2,books,62,murmur,76.42
+2,books,62,faster-whisper,1151.86
+2,books,119,faster-whisper,1143.99
+2,books,119,murmur,73.35
+2,books,119,murmur with guard,74.77
+2,books,25,faster-whisper,1359.14
+2,books,25,murmur with guard,26.56
+2,books,25,murmur,37.70
+2,calls,252,murmur,86.31
+2,calls,252,faster-whisper,1541.60
+2,calls,252,murmur with guard,69.78
+2,books,30,murmur,44.08
+2,books,30,murmur with guard,56.34
+2,books,30,faster-whisper,647.25
+2,books,18,murmur with guard,112.27
+2,books,18,faster-whisper,1066.41
+2,books,18,murmur,101.27
+2,calls,282,murmur with guard,108.04
+2,calls,282,murmur,84.17
+2,calls,282,faster-whisper,1328.74
+2,spoken,59,faster-whisper,1935.88
+2,spoken,59,murmur,139.50
+2,spoken,59,murmur with guard,164.35
+2,calls,251,faster-whisper,3499.29
+2,calls,251,murmur with guard,42.40
+2,calls,251,murmur,51.53
+2,books,134,murmur,24.39
+2,books,134,faster-whisper,405.93
+2,books,134,murmur with guard,21.74
+2,calls,196,murmur,24.25
+2,calls,196,murmur with guard,18.60
+2,calls,196,faster-whisper,403.69
+2,calls,210,murmur with guard,29.87
+2,calls,210,faster-whisper,368.88
+2,calls,210,murmur,33.54
+2,spoken,19,murmur with guard,22.49
+2,spoken,19,murmur,20.75
+2,spoken,19,faster-whisper,360.49
+2,books,9,faster-whisper,298.59
+2,books,9,murmur,8.88
+2,books,9,murmur with guard,11.11
+2,calls,258,faster-whisper,260.26
+2,calls,258,murmur with guard,20.30
+2,calls,258,murmur,18.57
+2,books,21,murmur,35.83
+2,books,21,faster-whisper,379.05
+2,books,21,murmur with guard,34.76
+2,spoken,68,murmur,15.81
+2,spoken,68,murmur with guard,16.85
+2,spoken,68,faster-whisper,271.97
+2,calls,219,murmur with guard,30.95
+2,calls,219,faster-whisper,307.10
+2,calls,219,murmur,29.54
+2,calls,247,murmur with guard,18.42
+2,calls,247,murmur,16.99
+2,calls,247,faster-whisper,235.78
+2,calls,207,faster-whisper,239.85
+2,calls,207,murmur,18.42
+2,calls,207,murmur with guard,19.73
+2,books,39,faster-whisper,279.21
+2,books,39,murmur with guard,17.79
+2,books,39,murmur,15.57
+2,calls,311,murmur,20.77
+2,calls,311,faster-whisper,246.43
+2,calls,311,murmur with guard,22.02
+2,books,105,murmur,35.70
+2,books,105,murmur with guard,37.17
+2,books,105,faster-whisper,300.46
+2,books,149,murmur with guard,12.41
+2,books,149,faster-whisper,245.66
+2,books,149,murmur,11.16
+2,books,4,murmur with guard,24.44
+2,books,4,murmur,24.53
+2,books,4,faster-whisper,391.76
+2,spoken,54,faster-whisper,304.07
+2,spoken,54,murmur,14.21
+2,spoken,54,murmur with guard,18.82
+2,spoken,13,faster-whisper,252.18
+2,spoken,13,murmur with guard,18.48
+2,spoken,13,murmur,16.16
+2,calls,243,murmur,21.46
+2,calls,243,faster-whisper,427.46
+2,calls,243,murmur with guard,30.69
+2,spoken,10,murmur,22.25
+2,spoken,10,murmur with guard,23.37
+2,spoken,10,faster-whisper,239.31
+2,calls,228,murmur with guard,14.17
+2,calls,228,faster-whisper,225.77
+2,calls,228,murmur,14.21
+2,calls,314,murmur with guard,15.22
+2,calls,314,murmur,14.72
+2,calls,314,faster-whisper,224.89
+2,books,0,faster-whisper,280.30
+2,books,0,murmur,17.61
+2,books,0,murmur with guard,18.66
+2,spoken,7,faster-whisper,234.50
+2,spoken,7,murmur with guard,17.39
+2,spoken,7,murmur,15.45
+2,books,133,murmur,11.02
+2,books,133,faster-whisper,214.01
+2,books,133,murmur with guard,13.13
+2,spoken,61,murmur,14.48
+2,spoken,61,murmur with guard,15.33
+2,spoken,61,faster-whisper,240.40
+2,calls,217,murmur with guard,20.28
+2,calls,217,faster-whisper,291.81
+2,calls,217,murmur,18.19
+2,spoken,35,murmur with guard,19.52
+2,spoken,35,murmur,18.55
+2,spoken,35,faster-whisper,244.49
+2,spoken,51,faster-whisper,280.77
+2,spoken,51,murmur,21.40
+2,spoken,51,murmur with guard,22.45
+2,calls,237,faster-whisper,347.07
+2,calls,237,murmur with guard,25.71
+2,calls,237,murmur,24.96
+2,calls,232,murmur,42.56
+2,calls,232,faster-whisper,479.91
+2,calls,232,murmur with guard,24.96
+2,books,34,murmur,21.08
+2,books,34,murmur with guard,36.18
+2,books,34,faster-whisper,1453.16
+2,books,181,murmur with guard,53.83
+2,books,181,faster-whisper,751.09
+2,books,181,murmur,39.77
+2,books,150,murmur with guard,68.06
+2,books,150,murmur,68.53
+2,books,150,faster-whisper,1186.14
+2,spoken,11,faster-whisper,1393.70
+2,spoken,11,murmur,34.33
+2,spoken,11,murmur with guard,108.60
+2,spoken,73,faster-whisper,514.40
+2,spoken,73,murmur with guard,14.34
+2,spoken,73,murmur,12.92
+2,books,161,murmur,13.20
+2,books,161,faster-whisper,219.77
+2,books,161,murmur with guard,43.59
+2,books,113,murmur,56.92
+2,books,113,murmur with guard,58.06
+2,books,113,faster-whisper,688.37
+2,books,121,murmur with guard,75.21
+2,books,121,faster-whisper,375.63
+2,books,121,murmur,54.65
+2,books,1,murmur with guard,93.58
+2,books,1,murmur,90.60
+2,books,1,faster-whisper,1191.21
+2,calls,216,faster-whisper,861.31
+2,calls,216,murmur,21.90
+2,calls,216,murmur with guard,18.41
+2,books,13,faster-whisper,373.95
+2,books,13,murmur with guard,25.90
+2,books,13,murmur,26.13
+2,books,16,murmur,23.94
+2,books,16,faster-whisper,291.07
+2,books,16,murmur with guard,21.50
+2,books,88,murmur,16.00
+2,books,88,murmur with guard,17.25
+2,books,88,faster-whisper,265.16
+2,calls,261,murmur with guard,15.60
+2,calls,261,faster-whisper,359.74
+2,calls,261,murmur,24.31
+2,books,131,murmur with guard,41.64
+2,books,131,murmur,38.15
+2,books,131,faster-whisper,541.43
+2,books,3,faster-whisper,425.01
+2,books,3,murmur,22.81
+2,books,3,murmur with guard,20.51
+2,books,187,faster-whisper,544.87
+2,books,187,murmur with guard,39.81
+2,books,187,murmur,43.09
+2,calls,195,murmur,30.90
+2,calls,195,faster-whisper,469.94
+2,calls,195,murmur with guard,25.30
+2,books,43,murmur,33.02
+2,books,43,murmur with guard,39.58
+2,books,43,faster-whisper,407.02
+2,books,44,murmur with guard,19.59
+2,books,44,faster-whisper,320.89
+2,books,44,murmur,18.64
+2,books,159,murmur with guard,24.00
+2,books,159,murmur,23.49
+2,books,159,faster-whisper,378.47
+2,books,172,faster-whisper,305.14
+2,books,172,murmur,19.00
+2,books,172,murmur with guard,24.82
+2,calls,286,faster-whisper,363.10
+2,calls,286,murmur with guard,17.91
+2,calls,286,murmur,16.39
+2,books,127,murmur,9.49
+2,books,127,faster-whisper,224.05
+2,books,127,murmur with guard,10.59
+2,calls,279,murmur,19.25
+2,calls,279,murmur with guard,20.70
+2,calls,279,faster-whisper,336.33
+2,calls,209,murmur with guard,38.57
+2,calls,209,faster-whisper,628.14
+2,calls,209,murmur,36.40
+2,calls,278,murmur with guard,29.83
+2,calls,278,murmur,28.42
+2,calls,278,faster-whisper,317.44
+2,books,183,faster-whisper,342.42
+2,books,183,murmur,24.08
+2,books,183,murmur with guard,27.95
+2,calls,262,faster-whisper,233.70
+2,calls,262,murmur with guard,11.82
+2,calls,262,murmur,10.04
+2,calls,298,murmur,18.41
+2,calls,298,faster-whisper,324.46
+2,calls,298,murmur with guard,23.07
+2,calls,248,murmur,27.86
+2,calls,248,murmur with guard,22.59
+2,calls,248,faster-whisper,357.12
+2,books,64,murmur with guard,16.58
+2,books,64,faster-whisper,538.91
+2,books,64,murmur,16.97
+2,books,93,murmur with guard,55.79
+2,books,93,murmur,51.95
+2,books,93,faster-whisper,455.94
+2,books,186,faster-whisper,336.43
+2,books,186,murmur,19.67
+2,books,186,murmur with guard,20.46
+2,spoken,0,faster-whisper,299.24
+2,spoken,0,murmur with guard,14.73
+2,spoken,0,murmur,13.15
+2,books,156,murmur,22.13
+2,books,156,faster-whisper,522.84
+2,books,156,murmur with guard,39.92
+2,calls,198,murmur,71.14
+2,calls,198,murmur with guard,75.25
+2,calls,198,faster-whisper,397.23
+2,spoken,41,murmur with guard,22.02
+2,spoken,41,faster-whisper,292.21
+2,spoken,41,murmur,32.78
+2,books,53,murmur with guard,26.29
+2,books,53,murmur,30.51
+2,books,53,faster-whisper,521.73
+2,calls,199,faster-whisper,500.73
+2,calls,199,murmur,33.19
+2,calls,199,murmur with guard,40.57
+2,calls,197,faster-whisper,738.02
+2,calls,197,murmur with guard,47.63
+2,calls,197,murmur,36.46
+2,books,65,murmur,47.79
+2,books,65,faster-whisper,594.93
+2,books,65,murmur with guard,33.04
+2,calls,284,murmur,24.88
+2,calls,284,murmur with guard,27.30
+2,calls,284,faster-whisper,620.22
+2,books,58,murmur with guard,30.66
+2,books,58,faster-whisper,543.65
+2,books,58,murmur,35.82
+2,calls,292,murmur with guard,38.86
+2,calls,292,murmur,36.10
+2,calls,292,faster-whisper,430.84
+2,books,98,faster-whisper,325.25
+2,books,98,murmur,13.73
+2,books,98,murmur with guard,14.64
+2,books,76,faster-whisper,2329.48
+2,books,76,murmur with guard,544.76
+2,books,76,murmur,219.67
+2,books,54,murmur,366.38
+2,books,54,faster-whisper,1118.98
+2,books,54,murmur with guard,20.51
+2,books,99,murmur,35.69
+2,books,99,murmur with guard,39.11
+2,books,99,faster-whisper,336.89
+2,spoken,21,murmur with guard,15.52
+2,spoken,21,faster-whisper,220.15
+2,spoken,21,murmur,14.19
+2,calls,295,murmur with guard,35.21
+2,calls,295,murmur,34.13
+2,calls,295,faster-whisper,270.86
+2,calls,305,faster-whisper,415.42
+2,calls,305,murmur,32.34
+2,calls,305,murmur with guard,35.55
+2,books,123,faster-whisper,252.00
+2,books,123,murmur with guard,13.16
+2,books,123,murmur,9.95
+2,calls,263,murmur,26.31
+2,calls,263,faster-whisper,410.81
+2,calls,263,murmur with guard,53.22
+2,spoken,56,murmur,31.13
+2,spoken,56,murmur with guard,32.71
+2,spoken,56,faster-whisper,420.78
+2,books,83,murmur with guard,30.62
+2,books,83,faster-whisper,428.14
+2,books,83,murmur,31.33
+2,books,47,murmur with guard,34.36
+2,books,47,murmur,33.81
+2,books,47,faster-whisper,441.78
+2,books,91,faster-whisper,422.17
+2,books,91,murmur,15.94
+2,books,91,murmur with guard,21.92
+2,calls,256,faster-whisper,736.66
+2,calls,256,murmur with guard,88.20
+2,calls,256,murmur,59.10
+2,books,6,murmur,10.19
+2,books,6,faster-whisper,224.29
+2,books,6,murmur with guard,11.08
+2,books,61,murmur,13.18
+2,books,61,murmur with guard,15.43
+2,books,61,faster-whisper,295.92
+2,books,56,murmur with guard,24.43
+2,books,56,faster-whisper,292.63
+2,books,56,murmur,22.16
+2,spoken,65,murmur with guard,15.94
+2,spoken,65,murmur,14.97
+2,spoken,65,faster-whisper,275.20
+2,spoken,42,faster-whisper,244.11
+2,spoken,42,murmur,13.68
+2,spoken,42,murmur with guard,14.88
+2,books,92,faster-whisper,253.20
+2,books,92,murmur with guard,15.79
+2,books,92,murmur,15.22
+2,calls,231,murmur,13.06
+2,calls,231,faster-whisper,228.44
+2,calls,231,murmur with guard,14.49
+2,calls,265,murmur,9.91
+2,calls,265,murmur with guard,12.09
+2,calls,265,faster-whisper,205.80
+2,books,63,murmur with guard,26.01
+2,books,63,faster-whisper,318.99
+2,books,63,murmur,22.55
+2,books,112,murmur with guard,36.56
+2,books,112,murmur,34.17
+2,books,112,faster-whisper,328.80
+2,books,175,faster-whisper,344.52
+2,books,175,murmur,22.81
+2,books,175,murmur with guard,26.14
+2,books,179,faster-whisper,258.09
+2,books,179,murmur with guard,20.22
+2,books,179,murmur,19.08
+2,calls,309,murmur,28.48
+2,calls,309,faster-whisper,403.43
+2,calls,309,murmur with guard,29.20
+2,books,108,murmur,30.34
+2,books,108,murmur with guard,30.78
+2,books,108,faster-whisper,570.10
+2,books,82,murmur with guard,555.49
+2,books,82,faster-whisper,856.58
+2,books,82,murmur,46.57
+2,calls,307,murmur with guard,83.84
+2,calls,307,murmur,48.36
+2,calls,307,faster-whisper,386.82
+2,books,35,faster-whisper,584.15
+2,books,35,murmur,34.94
+2,books,35,murmur with guard,51.66
+2,calls,283,faster-whisper,336.74
+2,calls,283,murmur with guard,16.78
+2,calls,283,murmur,15.96
+2,books,103,murmur,11.79
+2,books,103,faster-whisper,224.72
+2,books,103,murmur with guard,12.96
+2,calls,213,murmur,13.68
+2,calls,213,murmur with guard,14.79
+2,calls,213,faster-whisper,224.49
+2,books,73,murmur with guard,36.39
+2,books,73,faster-whisper,442.67
+2,books,73,murmur,34.67
+2,calls,275,murmur with guard,30.77
+2,calls,275,murmur,28.54
+2,calls,275,faster-whisper,336.64
+2,spoken,24,faster-whisper,270.70
+2,spoken,24,murmur,16.31
+2,spoken,24,murmur with guard,17.12
+2,calls,303,faster-whisper,360.63
+2,calls,303,murmur with guard,26.75
+2,calls,303,murmur,26.56
+2,books,12,murmur,12.88
+2,books,12,faster-whisper,257.80
+2,books,12,murmur with guard,13.18
+2,calls,293,murmur,21.60
+2,calls,293,murmur with guard,23.94
+2,calls,293,faster-whisper,445.68
+2,calls,218,murmur with guard,17.72
+2,calls,218,faster-whisper,669.12
+2,calls,218,murmur,23.49
+2,books,101,murmur with guard,34.90
+2,books,101,murmur,28.11
+2,books,101,faster-whisper,380.93
+2,books,185,faster-whisper,347.92
+2,books,185,murmur,16.70
+2,books,185,murmur with guard,13.94
+2,calls,214,faster-whisper,263.44
+2,calls,214,murmur with guard,19.76
+2,calls,214,murmur,18.59
+2,books,23,murmur,9.38
+2,books,23,faster-whisper,214.64
+2,books,23,murmur with guard,11.23
+2,spoken,62,murmur,18.49
+2,spoken,62,murmur with guard,19.46
+2,spoken,62,faster-whisper,244.18
+2,books,85,murmur with guard,12.64
+2,books,85,faster-whisper,255.28
+2,books,85,murmur,11.25
+2,calls,202,murmur with guard,27.77
+2,calls,202,murmur,30.59
+2,calls,202,faster-whisper,373.35
+2,books,192,faster-whisper,276.80
+2,books,192,murmur,21.98
+2,books,192,murmur with guard,23.43
+2,calls,246,faster-whisper,295.43
+2,calls,246,murmur with guard,23.55
+2,calls,246,murmur,23.26
+2,spoken,40,murmur,14.27
+2,spoken,40,faster-whisper,496.64
+2,spoken,40,murmur with guard,24.38
+2,calls,222,murmur,22.79
+2,calls,222,murmur with guard,26.87
+2,calls,222,faster-whisper,289.82
+2,books,70,murmur with guard,16.17
+2,books,70,faster-whisper,236.81
+2,books,70,murmur,11.48
+2,spoken,46,murmur with guard,14.98
+2,spoken,46,murmur,14.12
+2,spoken,46,faster-whisper,282.43
+2,books,163,faster-whisper,261.81
+2,books,163,murmur,15.78
+2,books,163,murmur with guard,17.89
+2,spoken,37,faster-whisper,245.57
+2,spoken,37,murmur with guard,13.70
+2,spoken,37,murmur,12.93
+2,books,143,murmur,18.19
+2,books,143,faster-whisper,274.88
+2,books,143,murmur with guard,20.02
+2,books,87,murmur,28.22
+2,books,87,murmur with guard,32.42
+2,books,87,faster-whisper,718.96
+2,calls,255,murmur with guard,34.37
+2,calls,255,faster-whisper,1341.64
+2,calls,255,murmur,26.28
+2,calls,281,murmur with guard,22.79
+2,calls,281,murmur,21.36
+2,calls,281,faster-whisper,465.85
+2,spoken,58,faster-whisper,263.77
+2,spoken,58,murmur,16.40
+2,spoken,58,murmur with guard,17.96
+2,books,89,faster-whisper,308.50
+2,books,89,murmur with guard,19.12
+2,books,89,murmur,17.35
+2,books,188,murmur,16.68
+2,books,188,faster-whisper,299.04
+2,books,188,murmur with guard,17.96
+2,books,177,murmur,17.60
+2,books,177,murmur with guard,18.77
+2,books,177,faster-whisper,289.50
+2,books,109,murmur with guard,13.65
+2,books,109,faster-whisper,235.76
+2,books,109,murmur,11.97
+2,books,152,murmur with guard,14.93
+2,books,152,murmur,16.35
+2,books,152,faster-whisper,291.23
+2,books,191,faster-whisper,684.01
+2,books,191,murmur,56.83
+2,books,191,murmur with guard,54.44
+2,calls,291,faster-whisper,331.74
+2,calls,291,murmur with guard,33.44
+2,calls,291,murmur,51.10
+2,books,28,murmur,31.51
+2,books,28,faster-whisper,435.25
+2,books,28,murmur with guard,24.15
+2,calls,201,murmur,9.27
+2,calls,201,murmur with guard,10.61
+2,calls,201,faster-whisper,204.68
+2,calls,244,murmur with guard,14.84
+2,calls,244,faster-whisper,227.19
+2,calls,244,murmur,12.42
+2,books,130,murmur with guard,9.96
+2,books,130,murmur,8.88
+2,books,130,faster-whisper,254.72
+2,books,106,faster-whisper,478.70
+2,books,106,murmur,30.49
+2,books,106,murmur with guard,33.06
+2,books,29,faster-whisper,410.56
+2,books,29,murmur with guard,19.42
+2,books,29,murmur,16.88
+2,calls,270,murmur,48.84
+2,calls,270,faster-whisper,367.74
+2,calls,270,murmur with guard,23.65
+2,calls,236,murmur,24.52
+2,calls,236,murmur with guard,21.36
+2,calls,236,faster-whisper,313.15
+2,books,32,murmur with guard,19.79
+2,books,32,faster-whisper,290.30
+2,books,32,murmur,17.06
+2,books,27,murmur with guard,29.57
+2,books,27,murmur,28.13
+2,books,27,faster-whisper,351.50
+2,books,146,faster-whisper,330.89
+2,books,146,murmur,15.45
+2,books,146,murmur with guard,20.08
+2,books,38,faster-whisper,456.36
+2,books,38,murmur with guard,67.29
+2,books,38,murmur,57.46
+2,books,22,murmur,44.72
+2,books,22,faster-whisper,538.67
+2,books,22,murmur with guard,54.09
+2,spoken,9,murmur,69.77
+2,spoken,9,murmur with guard,44.49
+2,spoken,9,faster-whisper,1249.12
+2,books,151,murmur with guard,73.22
+2,books,151,faster-whisper,1803.50
+2,books,151,murmur,98.96
+2,calls,211,murmur with guard,277.20
+2,calls,211,murmur,185.79
+2,calls,211,faster-whisper,552.13
+2,books,10,faster-whisper,925.70
+2,books,10,murmur,51.49
+2,books,10,murmur with guard,58.99
+2,books,180,faster-whisper,634.65
+2,books,180,murmur with guard,32.49
+2,books,180,murmur,25.77
+2,calls,269,murmur,21.91
+2,calls,269,faster-whisper,1020.02
+2,calls,269,murmur with guard,24.41
+2,books,74,murmur,19.93
+2,books,74,murmur with guard,18.92
+2,books,74,faster-whisper,750.13
+2,books,176,murmur with guard,54.60
+2,books,176,faster-whisper,750.77
+2,books,176,murmur,15.73
+2,books,173,murmur with guard,24.58
+2,books,173,murmur,23.58
+2,books,173,faster-whisper,548.89
+2,books,184,faster-whisper,712.49
+2,books,184,murmur,99.63
+2,books,184,murmur with guard,104.56
+2,books,52,faster-whisper,1065.00
+2,books,52,murmur with guard,40.31
+2,books,52,murmur,33.10
+2,spoken,6,murmur,17.43
+2,spoken,6,faster-whisper,578.16
+2,spoken,6,murmur with guard,60.20
+2,spoken,60,murmur,54.17
+2,spoken,60,murmur with guard,64.17
+2,spoken,60,faster-whisper,262.08
+2,books,96,murmur with guard,23.40
+2,books,96,faster-whisper,1230.56
+2,books,96,murmur,34.77
+2,spoken,55,murmur with guard,23.78
+2,spoken,55,murmur,24.29
+2,spoken,55,faster-whisper,349.54
+2,spoken,32,faster-whisper,618.38
+2,spoken,32,murmur,16.51
+2,spoken,32,murmur with guard,16.00
+2,books,26,faster-whisper,3397.00
+2,books,26,murmur with guard,196.31
+2,books,26,murmur,188.35
+2,calls,223,murmur,201.29
+2,calls,223,faster-whisper,1137.83
+2,calls,223,murmur with guard,108.80
+2,books,111,murmur,86.93
+2,books,111,murmur with guard,87.18
+2,books,111,faster-whisper,1199.99
+2,books,86,murmur with guard,55.49
+2,books,86,faster-whisper,589.50
+2,books,86,murmur,37.17
+2,books,170,murmur with guard,47.08
+2,books,170,murmur,41.13
+2,books,170,faster-whisper,748.19
+2,spoken,18,faster-whisper,487.06
+2,spoken,18,murmur,63.67
+2,spoken,18,murmur with guard,68.69
+2,books,154,faster-whisper,1180.59
+2,books,154,murmur with guard,101.08
+2,books,154,murmur,83.45
+2,books,55,murmur,43.18
+2,books,55,faster-whisper,815.53
+2,books,55,murmur with guard,29.56
+2,spoken,71,murmur,46.81
+2,spoken,71,murmur with guard,59.10
+2,spoken,71,faster-whisper,652.63
+2,books,125,murmur with guard,45.74
+2,books,125,faster-whisper,530.52
+2,books,125,murmur,11.07
+2,books,15,murmur with guard,47.28
+2,books,15,murmur,68.58
+2,books,15,faster-whisper,620.94
+2,calls,287,faster-whisper,653.83
+2,calls,287,murmur,17.38
+2,calls,287,murmur with guard,17.43
+2,calls,212,faster-whisper,710.65
+2,calls,212,murmur with guard,22.87
+2,calls,212,murmur,21.79
+2,calls,200,murmur,19.73
+2,calls,200,faster-whisper,339.03
+2,calls,200,murmur with guard,31.42
+2,books,102,murmur,22.32
+2,books,102,murmur with guard,51.59
+2,books,102,faster-whisper,1058.09
+2,calls,224,murmur with guard,85.22
+2,calls,224,faster-whisper,599.16
+2,calls,224,murmur,69.37
+2,spoken,50,murmur with guard,117.23
+2,spoken,50,murmur,100.38
+2,spoken,50,faster-whisper,1853.45
+2,calls,312,faster-whisper,1894.32
+2,calls,312,murmur,24.35
+2,calls,312,murmur with guard,27.47
+2,books,140,faster-whisper,417.22
+2,books,140,murmur with guard,25.91
+2,books,140,murmur,30.93
+2,books,128,murmur,27.05
+2,books,128,faster-whisper,432.38
+2,books,128,murmur with guard,25.96
+2,books,41,murmur,29.66
+2,books,41,murmur with guard,32.43
+2,books,41,faster-whisper,418.05
+2,calls,203,murmur with guard,26.78
+2,calls,203,faster-whisper,330.56
+2,calls,203,murmur,23.26
+2,books,174,murmur with guard,16.04
+2,books,174,murmur,14.42
+2,books,174,faster-whisper,238.15
+2,books,51,faster-whisper,250.76
+2,books,51,murmur,21.53
+2,books,51,murmur with guard,22.71
+2,books,95,faster-whisper,273.40
+2,books,95,murmur with guard,17.78
+2,books,95,murmur,16.65
+2,books,142,murmur,35.00
+2,books,142,faster-whisper,361.47
+2,books,142,murmur with guard,36.13
+2,spoken,47,murmur,15.77
+2,spoken,47,murmur with guard,14.74
+2,spoken,47,faster-whisper,328.53
+2,spoken,31,murmur with guard,16.22
+2,spoken,31,faster-whisper,372.28
+2,spoken,31,murmur,18.32
+2,spoken,28,murmur with guard,19.59
+2,spoken,28,murmur,22.04
+2,spoken,28,faster-whisper,288.74
+2,books,136,faster-whisper,365.47
+2,books,136,murmur,25.02
+2,books,136,murmur with guard,25.65
+2,books,169,faster-whisper,305.30
+2,books,169,murmur with guard,22.25
+2,books,169,murmur,16.42
+2,calls,266,murmur,8.84
+2,calls,266,faster-whisper,248.12
+2,calls,266,murmur with guard,12.08
+2,calls,272,murmur,32.73
+2,calls,272,murmur with guard,35.40
+2,calls,272,faster-whisper,683.46
+2,books,117,murmur with guard,36.68
+2,books,117,faster-whisper,544.41
+2,books,117,murmur,48.48
+2,calls,253,murmur with guard,91.27
+2,calls,253,murmur,77.53
+2,calls,253,faster-whisper,512.43
+2,books,17,faster-whisper,366.43
+2,books,17,murmur,20.29
+2,books,17,murmur with guard,20.67
+2,books,84,faster-whisper,417.66
+2,books,84,murmur with guard,27.12
+2,books,84,murmur,32.78
+2,books,59,murmur,14.90
+2,books,59,faster-whisper,263.36
+2,books,59,murmur with guard,14.70
+2,books,37,murmur,12.87
+2,books,37,murmur with guard,14.99
+2,books,37,faster-whisper,217.93
+2,calls,277,murmur with guard,24.40
+2,calls,277,faster-whisper,294.13
+2,calls,277,murmur,19.82
+2,books,120,murmur with guard,17.84
+2,books,120,murmur,15.91
+2,books,120,faster-whisper,369.90
+2,calls,235,faster-whisper,319.65
+2,calls,235,murmur,31.99
+2,calls,235,murmur with guard,37.33
+2,books,144,faster-whisper,354.46
+2,books,144,murmur with guard,26.25
+2,books,144,murmur,28.63
+2,books,137,murmur,13.19
+2,books,137,faster-whisper,253.52
+2,books,137,murmur with guard,13.67
+2,books,160,murmur,13.50
+2,books,160,murmur with guard,15.51
+2,books,160,faster-whisper,671.18
+2,spoken,66,murmur with guard,15.25
+2,spoken,66,faster-whisper,365.06
+2,spoken,66,murmur,15.99
+2,calls,249,murmur with guard,25.54
+2,calls,249,murmur,24.17
+2,calls,249,faster-whisper,498.02
+2,books,80,faster-whisper,1669.42
+2,books,80,murmur,26.88
+2,books,80,murmur with guard,24.40
+2,calls,245,faster-whisper,2682.06
+2,calls,245,murmur with guard,37.35
+2,calls,245,murmur,32.98
+2,calls,285,murmur,31.20
+2,calls,285,faster-whisper,5327.94
+2,calls,285,murmur with guard,30.73
+2,books,7,murmur,15.69
+2,books,7,murmur with guard,288.06
+2,books,7,faster-whisper,3284.86
+2,books,50,murmur with guard,20.85
+2,books,50,faster-whisper,477.80
+2,books,50,murmur,29.31
+2,books,193,murmur with guard,40.10
+2,books,193,murmur,35.62
+2,books,193,faster-whisper,3834.58
+2,books,124,faster-whisper,796.90
+2,books,124,murmur,207.27
+2,books,124,murmur with guard,299.32
+2,books,31,faster-whisper,2610.29
+2,books,31,murmur with guard,243.85
+2,books,31,murmur,142.56
+2,spoken,4,murmur,191.51
+2,spoken,4,faster-whisper,1364.14
+2,spoken,4,murmur with guard,14.20
+2,calls,267,murmur,42.00
+2,calls,267,murmur with guard,43.40
+2,calls,267,faster-whisper,4375.02
+2,calls,299,murmur with guard,18.19
+2,calls,299,faster-whisper,5734.63
+2,calls,299,murmur,17.63
+2,calls,242,murmur with guard,32.00
+2,calls,242,murmur,35.50
+2,calls,242,faster-whisper,4662.87
+2,books,138,faster-whisper,4004.09
+2,books,138,murmur,404.69
+2,books,138,murmur with guard,206.47
+2,books,167,faster-whisper,5090.12
+2,books,167,murmur with guard,171.27
+2,books,167,murmur,261.22
+2,books,189,murmur,142.24
+2,books,189,faster-whisper,3009.50
+2,books,189,murmur with guard,21.31
+2,spoken,16,murmur,16.53
+2,spoken,16,murmur with guard,16.32
+2,spoken,16,faster-whisper,3852.03
+2,books,168,murmur with guard,251.08
+2,books,168,faster-whisper,699.49
+2,books,168,murmur,15.46
+2,books,48,murmur with guard,10.94
+2,books,48,murmur,9.95
+2,books,48,faster-whisper,215.26
+2,books,94,faster-whisper,277.74
+2,books,94,murmur,21.28
+2,books,94,murmur with guard,22.83
+2,calls,304,faster-whisper,235.67
+2,calls,304,murmur with guard,15.30
+2,calls,304,murmur,13.68
+2,books,115,murmur,20.23
+2,books,115,faster-whisper,314.06
+2,books,115,murmur with guard,20.46
+2,books,49,murmur,13.58
+2,books,49,murmur with guard,14.71
+2,books,49,faster-whisper,222.95
+2,calls,294,murmur with guard,52.78
+2,calls,294,faster-whisper,416.94
+2,calls,294,murmur,48.69
+2,calls,230,murmur with guard,22.54
+2,calls,230,murmur,21.29
+2,calls,230,faster-whisper,515.27
+2,calls,268,faster-whisper,432.26
+2,calls,268,murmur,23.42
+2,calls,268,murmur with guard,30.48
+2,calls,205,faster-whisper,428.67
+2,calls,205,murmur with guard,24.92
+2,calls,205,murmur,26.10
+2,books,57,murmur,20.82
+2,books,57,faster-whisper,268.42
+2,books,57,murmur with guard,17.99
+2,calls,233,murmur,15.42
+2,calls,233,murmur with guard,18.46
+2,calls,233,faster-whisper,257.49
+2,calls,308,murmur with guard,17.83
+2,calls,308,faster-whisper,273.29
+2,calls,308,murmur,17.42
+2,books,110,murmur with guard,13.94
+2,books,110,murmur,12.89
+2,books,110,faster-whisper,243.97
+2,books,78,faster-whisper,259.84
+2,books,78,murmur,20.12
+2,books,78,murmur with guard,20.87
+2,spoken,57,faster-whisper,266.18
+2,spoken,57,murmur with guard,17.58
+2,spoken,57,murmur,16.08
+2,books,141,murmur,35.64
+2,books,141,faster-whisper,371.08
+2,books,141,murmur with guard,33.86
+2,calls,220,murmur,22.15
+2,calls,220,murmur with guard,22.45
+2,calls,220,faster-whisper,382.27
+2,books,107,murmur with guard,21.36
+2,books,107,faster-whisper,286.35
+2,books,107,murmur,16.90
+2,spoken,1,murmur with guard,14.85
+2,spoken,1,murmur,13.29
+2,spoken,1,faster-whisper,271.26
+2,spoken,67,faster-whisper,349.66
+2,spoken,67,murmur,41.26
+2,spoken,67,murmur with guard,50.56
+2,calls,254,faster-whisper,875.40
+2,calls,254,murmur with guard,19.09
+2,calls,254,murmur,16.54
+2,calls,313,murmur,12.83
+2,calls,313,faster-whisper,276.89
+2,calls,313,murmur with guard,14.29
+2,spoken,43,murmur,19.10
+2,spoken,43,murmur with guard,22.20
+2,spoken,43,faster-whisper,297.28
+2,books,145,murmur with guard,33.48
+2,books,145,faster-whisper,479.48
+2,books,145,murmur,35.62
+2,books,147,murmur with guard,30.67
+2,books,147,murmur,30.97
+2,books,147,faster-whisper,7530.81
+2,books,114,faster-whisper,5567.37
+2,books,114,murmur,298.45
+2,books,114,murmur with guard,319.23
+2,spoken,25,faster-whisper,4510.98
+2,spoken,25,murmur with guard,288.84
+2,spoken,25,murmur,255.45
+2,spoken,30,murmur,204.83
+2,spoken,30,faster-whisper,4341.08
+2,spoken,30,murmur with guard,265.75
+2,spoken,49,murmur,187.65
+2,spoken,49,murmur with guard,255.32
+2,spoken,49,faster-whisper,3821.18
+2,calls,260,murmur with guard,283.77
+2,calls,260,faster-whisper,1020.15
+2,calls,260,murmur,12.06
+2,calls,206,murmur with guard,32.90
+2,calls,206,murmur,32.26
+2,calls,206,faster-whisper,342.60
+2,calls,271,faster-whisper,271.06
+2,calls,271,murmur,23.43
+2,calls,271,murmur with guard,24.04
+2,books,129,faster-whisper,237.22
+2,books,129,murmur with guard,16.80
+2,books,129,murmur,15.14
+2,books,153,murmur,19.73
+2,books,153,faster-whisper,253.13
+2,books,153,murmur with guard,21.43
+2,calls,288,murmur,29.82
+2,calls,288,murmur with guard,32.94
+2,calls,288,faster-whisper,315.45
+2,books,66,murmur with guard,14.07
+2,books,66,faster-whisper,246.56
+2,books,66,murmur,12.86
+2,books,20,murmur with guard,20.35
+2,books,20,murmur,19.71
+2,books,20,faster-whisper,480.67
+2,calls,225,faster-whisper,307.27
+2,calls,225,murmur,28.22
+2,calls,225,murmur with guard,29.80
+2,books,19,faster-whisper,257.89
+2,books,19,murmur with guard,23.45
+2,books,19,murmur,17.59
+2,books,40,murmur,20.14
+2,books,40,faster-whisper,280.21
+2,books,40,murmur with guard,22.30
+2,calls,280,murmur,15.95
+2,calls,280,murmur with guard,14.41
+2,calls,280,faster-whisper,234.74
+2,calls,204,murmur with guard,31.49
+2,calls,204,faster-whisper,290.46
+2,calls,204,murmur,28.52
+2,calls,238,murmur with guard,18.32
+2,calls,238,murmur,16.58
+2,calls,238,faster-whisper,265.00
+2,spoken,34,faster-whisper,258.07
+2,spoken,34,murmur,20.02
+2,spoken,34,murmur with guard,20.75
+2,calls,264,faster-whisper,327.23
+2,calls,264,murmur with guard,33.50
+2,calls,264,murmur,41.20
+2,books,14,murmur,13.33
+2,books,14,faster-whisper,249.06
+2,books,14,murmur with guard,12.26
+2,books,8,murmur,13.85
+2,books,8,murmur with guard,13.38
+2,books,8,faster-whisper,252.71
+2,books,139,murmur with guard,20.18
+2,books,139,faster-whisper,294.52
+2,books,139,murmur,17.46
+2,calls,300,murmur with guard,47.78
+2,calls,300,murmur,30.05
+2,calls,300,faster-whisper,592.13
+2,spoken,69,faster-whisper,755.83
+2,spoken,69,murmur,12.42
+2,spoken,69,murmur with guard,12.75
+2,books,67,faster-whisper,1557.12
+2,books,67,murmur with guard,24.90
+2,books,67,murmur,24.21
+2,books,36,murmur,30.76
+2,books,36,faster-whisper,380.78
+2,books,36,murmur with guard,26.99
+2,calls,297,murmur,11.01
+2,calls,297,murmur with guard,11.10
+2,calls,297,faster-whisper,205.41
+2,books,104,murmur with guard,20.13
+2,books,104,faster-whisper,244.02
+2,books,104,murmur,16.58
+2,books,5,murmur with guard,43.21
+2,books,5,murmur,34.12
+2,books,5,faster-whisper,342.28
+2,spoken,26,faster-whisper,244.12
+2,spoken,26,murmur,15.03
+2,spoken,26,murmur with guard,15.34
+2,calls,259,faster-whisper,257.87
+2,calls,259,murmur with guard,27.97
+2,calls,259,murmur,23.71
+2,spoken,45,murmur,19.53
+2,spoken,45,faster-whisper,316.10
+2,spoken,45,murmur with guard,17.70
+2,books,165,murmur,29.91
+2,books,165,murmur with guard,31.23
+2,books,165,faster-whisper,325.60
+2,books,155,murmur with guard,17.80
+2,books,155,faster-whisper,247.64
+2,books,155,murmur,16.95
+2,books,122,murmur with guard,15.34
+2,books,122,murmur,13.49
+2,books,122,faster-whisper,258.20
+2,books,148,faster-whisper,254.35
+2,books,148,murmur,12.99
+2,books,148,murmur with guard,14.67
+2,books,75,faster-whisper,295.07
+2,books,75,murmur with guard,18.32
+2,books,75,murmur,17.02
+2,spoken,27,murmur,16.98
+2,spoken,27,faster-whisper,267.20
+2,spoken,27,murmur with guard,16.92
+2,books,118,murmur,10.92
+2,books,118,murmur with guard,12.21
+2,books,118,faster-whisper,232.15
+2,calls,250,murmur with guard,25.03
+2,calls,250,faster-whisper,299.97
+2,calls,250,murmur,20.52
+2,spoken,17,murmur with guard,24.12
+2,spoken,17,murmur,18.89
+2,spoken,17,faster-whisper,511.63
+2,books,97,faster-whisper,468.17
+2,books,97,murmur,21.68
+2,books,97,murmur with guard,23.28
+2,books,182,faster-whisper,290.73
+2,books,182,murmur with guard,17.15
+2,books,182,murmur,14.90
+2,spoken,74,murmur,33.56
+2,spoken,74,faster-whisper,684.43
+2,spoken,74,murmur with guard,17.72
+2,spoken,53,murmur,18.05
+2,spoken,53,murmur with guard,19.02
+2,spoken,53,faster-whisper,276.18
+2,spoken,70,murmur with guard,19.17
+2,spoken,70,faster-whisper,281.99
+2,spoken,70,murmur,18.64
+2,spoken,23,murmur with guard,15.87
+2,spoken,23,murmur,13.83
+2,spoken,23,faster-whisper,280.68
+2,books,69,faster-whisper,323.59
+2,books,69,murmur,17.11
+2,books,69,murmur with guard,18.13
+2,spoken,33,faster-whisper,5044.05
+2,spoken,33,murmur with guard,402.59
+2,spoken,33,murmur,373.78
+2,spoken,39,murmur,366.78
+2,spoken,39,faster-whisper,5742.32
+2,spoken,39,murmur with guard,16.30
+2,books,190,murmur,24.88
+2,books,190,murmur with guard,23.53
+2,books,190,faster-whisper,749.54
+2,spoken,20,murmur with guard,20.22
+2,spoken,20,faster-whisper,251.42
+2,spoken,20,murmur,13.93
+2,books,164,murmur with guard,15.68
+2,books,164,murmur,14.13
+2,books,164,faster-whisper,249.31
+2,spoken,44,faster-whisper,252.61
+2,spoken,44,murmur,16.05
+2,spoken,44,murmur with guard,17.73
+2,books,60,faster-whisper,261.80
+2,books,60,murmur with guard,19.33
+2,books,60,murmur,15.05
+3,books,151,murmur,12.12
+3,books,151,faster-whisper,246.44
+3,books,151,murmur with guard,13.10
+3,calls,220,murmur,19.05
+3,calls,220,murmur with guard,21.33
+3,calls,220,faster-whisper,291.71
+3,books,19,murmur with guard,19.14
+3,books,19,faster-whisper,270.08
+3,books,19,murmur,17.95
+3,books,72,murmur with guard,18.60
+3,books,72,murmur,15.26
+3,books,72,faster-whisper,229.27
+3,books,61,faster-whisper,262.65
+3,books,61,murmur,14.88
+3,books,61,murmur with guard,16.01
+3,books,87,faster-whisper,294.29
+3,books,87,murmur with guard,32.08
+3,books,87,murmur,30.62
+3,books,150,murmur,16.70
+3,books,150,faster-whisper,271.25
+3,books,150,murmur with guard,17.05
+3,books,122,murmur,12.54
+3,books,122,murmur with guard,14.19
+3,books,122,faster-whisper,237.55
+3,books,149,murmur with guard,13.50
+3,books,149,faster-whisper,234.74
+3,books,149,murmur,11.41
+3,books,168,murmur with guard,17.61
+3,books,168,murmur,16.58
+3,books,168,faster-whisper,359.94
+3,books,17,faster-whisper,270.52
+3,books,17,murmur,18.84
+3,books,17,murmur with guard,20.68
+3,spoken,27,faster-whisper,259.61
+3,spoken,27,murmur with guard,17.18
+3,spoken,27,murmur,15.13
+3,calls,203,murmur,26.17
+3,calls,203,faster-whisper,334.16
+3,calls,203,murmur with guard,24.48
+3,spoken,23,murmur,14.18
+3,spoken,23,murmur with guard,14.11
+3,spoken,23,faster-whisper,363.87
+3,books,175,murmur with guard,39.64
+3,books,175,faster-whisper,393.18
+3,books,175,murmur,23.64
+3,books,30,murmur with guard,14.11
+3,books,30,murmur,13.68
+3,books,30,faster-whisper,207.90
+3,calls,250,faster-whisper,289.70
+3,calls,250,murmur,20.89
+3,calls,250,murmur with guard,21.91
+3,spoken,74,faster-whisper,279.53
+3,spoken,74,murmur with guard,19.61
+3,spoken,74,murmur,18.33
+3,spoken,22,murmur,14.75
+3,spoken,22,faster-whisper,243.08
+3,spoken,22,murmur with guard,16.31
+3,books,27,murmur,28.41
+3,books,27,murmur with guard,31.08
+3,books,27,faster-whisper,358.71
+3,books,63,murmur with guard,25.00
+3,books,63,faster-whisper,332.06
+3,books,63,murmur,22.45
+3,books,140,murmur with guard,25.98
+3,books,140,murmur,26.60
+3,books,140,faster-whisper,306.69
+3,calls,285,faster-whisper,440.08
+3,calls,285,murmur,28.21
+3,calls,285,murmur with guard,34.84
+3,books,57,faster-whisper,321.77
+3,books,57,murmur with guard,28.28
+3,books,57,murmur,23.07
+3,books,109,murmur,16.77
+3,books,109,faster-whisper,249.41
+3,books,109,murmur with guard,14.84
+3,books,2,murmur,10.10
+3,books,2,murmur with guard,12.18
+3,books,2,faster-whisper,224.92
+3,calls,279,murmur with guard,26.15
+3,calls,279,faster-whisper,365.25
+3,calls,279,murmur,20.84
+3,calls,215,murmur with guard,21.21
+3,calls,215,murmur,19.80
+3,calls,215,faster-whisper,495.20
+3,spoken,37,faster-whisper,604.34
+3,spoken,37,murmur,17.24
+3,spoken,37,murmur with guard,17.51
+3,books,116,faster-whisper,390.95
+3,books,116,murmur with guard,22.22
+3,books,116,murmur,19.49
+3,books,62,murmur,22.76
+3,books,62,faster-whisper,306.64
+3,books,62,murmur with guard,21.73
+3,spoken,42,murmur,12.73
+3,spoken,42,murmur with guard,13.65
+3,spoken,42,faster-whisper,253.71
+3,books,73,murmur with guard,34.36
+3,books,73,faster-whisper,4680.39
+3,books,73,murmur,649.18
+3,calls,298,murmur with guard,498.54
+3,calls,298,murmur,391.81
+3,calls,298,faster-whisper,4617.86
+3,books,24,faster-whisper,3772.48
+3,books,24,murmur,14.52
+3,books,24,murmur with guard,13.81
+3,calls,224,faster-whisper,295.13
+3,calls,224,murmur with guard,22.49
+3,calls,224,murmur,24.48
+3,books,0,murmur,19.88
+3,books,0,faster-whisper,320.61
+3,books,0,murmur with guard,21.55
+3,calls,262,murmur,11.16
+3,calls,262,murmur with guard,16.28
+3,calls,262,faster-whisper,231.98
+3,books,21,murmur with guard,44.42
+3,books,21,faster-whisper,5224.87
+3,books,21,murmur,526.42
+3,books,148,murmur with guard,266.45
+3,books,148,murmur,182.49
+3,books,148,faster-whisper,3721.62
+3,spoken,26,faster-whisper,1929.35
+3,spoken,26,murmur,14.70
+3,spoken,26,murmur with guard,254.67
+3,books,89,faster-whisper,2591.79
+3,books,89,murmur with guard,18.69
+3,books,89,murmur,17.87
+3,calls,221,murmur,26.52
+3,calls,221,faster-whisper,1992.26
+3,calls,221,murmur with guard,268.27
+3,calls,199,murmur,286.19
+3,calls,199,murmur with guard,224.44
+3,calls,199,faster-whisper,2121.18
+3,spoken,20,murmur with guard,15.96
+3,spoken,20,faster-whisper,1928.84
+3,spoken,20,murmur,222.39
+3,spoken,53,murmur with guard,260.40
+3,spoken,53,murmur,284.42
+3,spoken,53,faster-whisper,2106.38
+3,calls,296,faster-whisper,1901.13
+3,calls,296,murmur,13.73
+3,calls,296,murmur with guard,14.62
+3,books,115,faster-whisper,2756.45
+3,books,115,murmur with guard,18.58
+3,books,115,murmur,18.13
+3,calls,272,murmur,33.25
+3,calls,272,faster-whisper,4493.21
+3,calls,272,murmur with guard,31.28
+3,calls,244,murmur,12.20
+3,calls,244,murmur with guard,14.63
+3,calls,244,faster-whisper,1893.09
+3,calls,246,murmur with guard,24.66
+3,calls,246,faster-whisper,2781.99
+3,calls,246,murmur,20.98
+3,calls,213,murmur with guard,14.46
+3,calls,213,murmur,13.27
+3,calls,213,faster-whisper,206.41
+3,books,25,faster-whisper,221.06
+3,books,25,murmur,12.14
+3,books,25,murmur with guard,11.75
+3,books,34,faster-whisper,262.74
+3,books,34,murmur with guard,23.84
+3,books,34,murmur,19.85
+3,books,166,murmur,14.43
+3,books,166,faster-whisper,2263.77
+3,books,166,murmur with guard,256.73
+3,books,75,murmur,240.42
+3,books,75,murmur with guard,305.49
+3,books,75,faster-whisper,1841.40
+3,calls,256,murmur with guard,41.53
+3,calls,256,faster-whisper,322.99
+3,calls,256,murmur,37.69
+3,books,18,murmur with guard,28.24
+3,books,18,murmur,22.17
+3,books,18,faster-whisper,267.89
+3,spoken,54,faster-whisper,229.65
+3,spoken,54,murmur,15.26
+3,spoken,54,murmur with guard,14.45
+3,books,160,faster-whisper,1995.29
+3,books,160,murmur with guard,16.30
+3,books,160,murmur,106.84
+3,calls,212,murmur,322.47
+3,calls,212,faster-whisper,2658.20
+3,calls,212,murmur with guard,27.85
+3,books,50,murmur,29.62
+3,books,50,murmur with guard,26.57
+3,books,50,faster-whisper,2076.37
+3,calls,231,murmur with guard,31.67
+3,calls,231,faster-whisper,2964.85
+3,calls,231,murmur,24.02
+3,calls,204,murmur with guard,67.26
+3,calls,204,murmur,43.54
+3,calls,204,faster-whisper,421.11
+3,books,92,faster-whisper,282.28
+3,books,92,murmur,15.33
+3,books,92,murmur with guard,14.50
+3,books,9,faster-whisper,269.08
+3,books,9,murmur with guard,18.00
+3,books,9,murmur,8.45
+3,books,190,murmur,22.71
+3,books,190,faster-whisper,370.04
+3,books,190,murmur with guard,31.69
+3,books,97,murmur,25.91
+3,books,97,murmur with guard,32.77
+3,books,97,faster-whisper,412.61
+3,calls,243,murmur with guard,26.82
+3,calls,243,faster-whisper,386.09
+3,calls,243,murmur,23.62
+3,calls,254,murmur with guard,22.29
+3,calls,254,murmur,21.12
+3,calls,254,faster-whisper,345.99
+3,books,184,faster-whisper,463.64
+3,books,184,murmur,50.20
+3,books,184,murmur with guard,35.47
+3,calls,270,faster-whisper,435.05
+3,calls,270,murmur with guard,39.46
+3,calls,270,murmur,27.82
+3,calls,278,murmur,70.03
+3,calls,278,faster-whisper,398.72
+3,calls,278,murmur with guard,29.08
+3,books,64,murmur,23.41
+3,books,64,murmur with guard,17.26
+3,books,64,faster-whisper,350.22
+3,books,80,murmur with guard,27.66
+3,books,80,faster-whisper,299.23
+3,books,80,murmur,26.82
+3,books,65,murmur with guard,137.74
+3,books,65,murmur,44.15
+3,books,65,faster-whisper,411.07
+3,calls,293,faster-whisper,358.32
+3,calls,293,murmur,110.19
+3,calls,293,murmur with guard,32.83
+3,calls,253,faster-whisper,343.72
+3,calls,253,murmur with guard,40.40
+3,calls,253,murmur,45.80
+3,calls,313,murmur,17.48
+3,calls,313,faster-whisper,275.79
+3,calls,313,murmur with guard,13.60
+3,calls,306,murmur,45.93
+3,calls,306,murmur with guard,13.84
+3,calls,306,faster-whisper,241.20
+3,books,22,murmur with guard,65.39
+3,books,22,faster-whisper,343.09
+3,books,22,murmur,21.51
+3,calls,273,murmur with guard,58.28
+3,calls,273,murmur,23.89
+3,calls,273,faster-whisper,317.48
+3,books,124,faster-whisper,285.74
+3,books,124,murmur,207.52
+3,books,124,murmur with guard,26.47
+3,books,98,faster-whisper,299.69
+3,books,98,murmur with guard,54.97
+3,books,98,murmur,14.10
+3,books,129,murmur,68.19
+3,books,129,faster-whisper,275.98
+3,books,129,murmur with guard,17.74
+3,calls,284,murmur,152.62
+3,calls,284,murmur with guard,36.14
+3,calls,284,faster-whisper,341.22
+3,calls,195,murmur with guard,284.05
+3,calls,195,faster-whisper,271.07
+3,calls,195,murmur,16.65
+3,books,51,murmur with guard,31.22
+3,books,51,murmur,23.08
+3,books,51,faster-whisper,318.24
+3,books,43,faster-whisper,263.03
+3,books,43,murmur,53.21
+3,books,43,murmur with guard,19.71
+3,books,113,faster-whisper,271.36
+3,books,113,murmur with guard,16.79
+3,books,113,murmur,15.05
+3,calls,249,murmur,29.17
+3,calls,249,faster-whisper,296.70
+3,calls,249,murmur with guard,23.24
+3,calls,248,murmur,16.13
+3,calls,248,murmur with guard,17.34
+3,calls,248,faster-whisper,228.89
+3,books,118,murmur with guard,13.01
+3,books,118,faster-whisper,268.15
+3,books,118,murmur,11.15
+3,calls,308,murmur with guard,92.71
+3,calls,308,murmur,15.95
+3,calls,308,faster-whisper,366.06
+3,books,178,faster-whisper,294.40
+3,books,178,murmur,66.48
+3,books,178,murmur with guard,25.30
+3,spoken,43,faster-whisper,307.17
+3,spoken,43,murmur with guard,179.30
+3,spoken,43,murmur,21.43
+3,books,79,murmur,99.54
+3,books,79,faster-whisper,439.95
+3,books,79,murmur with guard,22.31
+3,calls,304,murmur,168.11
+3,calls,304,murmur with guard,20.28
+3,calls,304,faster-whisper,309.76
+3,books,130,murmur with guard,13.85
+3,books,130,faster-whisper,642.86
+3,books,130,murmur,27.01
+3,calls,232,murmur with guard,107.56
+3,calls,232,murmur,84.64
+3,calls,232,faster-whisper,1356.88
+3,calls,280,faster-whisper,268.42
+3,calls,280,murmur,37.94
+3,calls,280,murmur with guard,29.60
+3,books,56,faster-whisper,416.90
+3,books,56,murmur with guard,28.43
+3,books,56,murmur,25.24
+3,books,67,murmur,28.23
+3,books,67,faster-whisper,658.36
+3,books,67,murmur with guard,28.20
+3,books,137,murmur,23.40
+3,books,137,murmur with guard,78.99
+3,books,137,faster-whisper,382.73
+3,books,173,murmur with guard,48.80
+3,books,173,faster-whisper,494.05
+3,books,173,murmur,21.70
+3,spoken,52,murmur with guard,18.98
+3,spoken,52,murmur,14.45
+3,spoken,52,faster-whisper,291.61
+3,books,128,faster-whisper,485.02
+3,books,128,murmur,31.98
+3,books,128,murmur with guard,29.77
+3,calls,237,faster-whisper,263.15
+3,calls,237,murmur with guard,23.30
+3,calls,237,murmur,18.39
+3,books,147,murmur,34.45
+3,books,147,faster-whisper,304.40
+3,books,147,murmur with guard,29.78
+3,books,156,murmur,26.61
+3,books,156,murmur with guard,24.88
+3,books,156,faster-whisper,300.99
+3,books,66,murmur with guard,14.72
+3,books,66,faster-whisper,282.33
+3,books,66,murmur,13.19
+3,books,163,murmur with guard,23.49
+3,books,163,murmur,16.76
+3,books,163,faster-whisper,277.31
+3,spoken,44,faster-whisper,543.74
+3,spoken,44,murmur,63.35
+3,spoken,44,murmur with guard,64.64
+3,books,126,faster-whisper,373.94
+3,books,126,murmur with guard,51.43
+3,books,126,murmur,45.94
+3,calls,252,murmur,58.08
+3,calls,252,faster-whisper,300.22
+3,calls,252,murmur with guard,18.32
+3,spoken,59,murmur,14.83
+3,spoken,59,murmur with guard,15.53
+3,spoken,59,faster-whisper,268.73
+3,books,58,murmur with guard,41.89
+3,books,58,faster-whisper,395.90
+3,books,58,murmur,42.15
+3,spoken,61,murmur with guard,25.42
+3,spoken,61,murmur,28.56
+3,spoken,61,faster-whisper,349.51
+3,books,85,faster-whisper,349.53
+3,books,85,murmur,21.61
+3,books,85,murmur with guard,32.54
+3,calls,292,faster-whisper,809.18
+3,calls,292,murmur with guard,62.11
+3,calls,292,murmur,51.56
+3,books,15,murmur,39.99
+3,books,15,faster-whisper,459.07
+3,books,15,murmur with guard,48.77
+3,spoken,66,murmur,19.48
+3,spoken,66,murmur with guard,29.69
+3,spoken,66,faster-whisper,439.41
+3,calls,241,murmur with guard,54.61
+3,calls,241,faster-whisper,773.68
+3,calls,241,murmur,48.54
+3,books,8,murmur with guard,30.56
+3,books,8,murmur,32.53
+3,books,8,faster-whisper,328.57
+3,books,88,faster-whisper,436.87
+3,books,88,murmur,36.58
+3,books,88,murmur with guard,36.38
+3,books,1,faster-whisper,442.14
+3,books,1,murmur with guard,50.89
+3,books,1,murmur,38.33
+3,spoken,38,murmur,50.32
+3,spoken,38,faster-whisper,461.51
+3,spoken,38,murmur with guard,50.60
+3,books,127,murmur,24.29
+3,books,127,murmur with guard,30.46
+3,books,127,faster-whisper,354.40
+3,calls,305,murmur with guard,90.32
+3,calls,305,faster-whisper,847.20
+3,calls,305,murmur,66.73
+3,spoken,35,murmur with guard,41.43
+3,spoken,35,murmur,32.50
+3,spoken,35,faster-whisper,476.97
+3,calls,291,faster-whisper,654.17
+3,calls,291,murmur,76.43
+3,calls,291,murmur with guard,92.05
+3,books,38,faster-whisper,668.82
+3,books,38,murmur with guard,61.58
+3,books,38,murmur,59.60
+3,books,183,murmur,80.13
+3,books,183,faster-whisper,813.86
+3,books,183,murmur with guard,64.86
+3,calls,300,murmur,107.65
+3,calls,300,murmur with guard,93.56
+3,calls,300,faster-whisper,768.12
+3,books,108,murmur with guard,36.12
+3,books,108,faster-whisper,446.47
+3,books,108,murmur,26.78
+3,spoken,6,murmur with guard,33.40
+3,spoken,6,murmur,24.51
+3,spoken,6,faster-whisper,4403.51
+3,calls,207,faster-whisper,4197.37
+3,calls,207,murmur,284.65
+3,calls,207,murmur with guard,334.90
+3,books,162,faster-whisper,5258.57
+3,books,162,murmur with guard,401.41
+3,books,162,murmur,284.34
+3,books,71,murmur,157.22
+3,books,71,faster-whisper,1549.12
+3,books,71,murmur with guard,203.77
+3,books,59,murmur,197.01
+3,books,59,murmur with guard,242.82
+3,books,59,faster-whisper,2584.59
+3,books,176,murmur with guard,21.68
+3,books,176,faster-whisper,1588.01
+3,books,176,murmur,250.79
+3,books,121,murmur with guard,339.01
+3,books,121,murmur,291.08
+3,books,121,faster-whisper,4688.86
+3,books,32,faster-whisper,1501.11
+3,books,32,murmur,19.13
+3,books,32,murmur with guard,21.45
+3,books,123,faster-whisper,3019.92
+3,books,123,murmur with guard,227.06
+3,books,123,murmur,156.10
+3,books,90,murmur,271.06
+3,books,90,faster-whisper,1840.45
+3,books,90,murmur with guard,356.12
+3,books,145,murmur,525.21
+3,books,145,murmur with guard,576.81
+3,books,145,faster-whisper,2141.46
+3,books,23,murmur with guard,16.70
+3,books,23,faster-whisper,239.55
+3,books,23,murmur,15.38
+3,spoken,45,murmur with guard,28.13
+3,spoken,45,murmur,23.29
+3,spoken,45,faster-whisper,331.10
+3,calls,219,faster-whisper,400.14
+3,calls,219,murmur,76.81
+3,calls,219,murmur with guard,48.74
+3,books,187,faster-whisper,374.37
+3,books,187,murmur with guard,71.00
+3,books,187,murmur,38.03
+3,spoken,15,murmur,51.24
+3,spoken,15,faster-whisper,351.62
+3,spoken,15,murmur with guard,30.61
+3,calls,206,murmur,109.12
+3,calls,206,murmur with guard,53.53
+3,calls,206,faster-whisper,423.88
+3,spoken,48,murmur with guard,45.68
+3,spoken,48,faster-whisper,344.51
+3,spoken,48,murmur,32.29
+3,calls,307,murmur with guard,42.58
+3,calls,307,murmur,30.37
+3,calls,307,faster-whisper,284.28
+3,books,3,faster-whisper,295.73
+3,books,3,murmur,14.53
+3,books,3,murmur with guard,13.51
+3,books,48,faster-whisper,220.75
+3,books,48,murmur with guard,15.52
+3,books,48,murmur,14.80
+3,books,93,murmur,59.51
+3,books,93,faster-whisper,392.93
+3,books,93,murmur with guard,33.88
+3,books,55,murmur,32.95
+3,books,55,murmur with guard,24.06
+3,books,55,faster-whisper,319.87
+3,calls,202,murmur with guard,53.09
+3,calls,202,faster-whisper,458.71
+3,calls,202,murmur,26.56
+3,calls,263,murmur with guard,41.02
+3,calls,263,murmur,29.80
+3,calls,263,faster-whisper,355.64
+3,calls,251,faster-whisper,492.53
+3,calls,251,murmur,49.60
+3,calls,251,murmur with guard,37.55
+3,books,164,faster-whisper,282.86
+3,books,164,murmur with guard,18.14
+3,books,164,murmur,15.81
+3,calls,267,murmur,50.63
+3,calls,267,faster-whisper,541.45
+3,calls,267,murmur with guard,52.22
+3,books,193,murmur,23.41
+3,books,193,murmur with guard,18.93
+3,books,193,faster-whisper,284.52
+3,books,44,murmur with guard,24.17
+3,books,44,faster-whisper,299.13
+3,books,44,murmur,17.83
+3,calls,259,murmur with guard,23.54
+3,calls,259,murmur,17.82
+3,calls,259,faster-whisper,319.86
+3,spoken,67,faster-whisper,275.70
+3,spoken,67,murmur,15.74
+3,spoken,67,murmur with guard,14.12
+3,calls,255,faster-whisper,412.38
+3,calls,255,murmur with guard,39.42
+3,calls,255,murmur,28.95
+3,spoken,50,murmur,17.64
+3,spoken,50,faster-whisper,281.21
+3,spoken,50,murmur with guard,16.29
+3,spoken,1,murmur,16.40
+3,spoken,1,murmur with guard,13.76
+3,spoken,1,faster-whisper,260.82
+3,calls,247,murmur with guard,22.56
+3,calls,247,faster-whisper,267.10
+3,calls,247,murmur,16.01
+3,calls,200,murmur with guard,24.36
+3,calls,200,murmur,18.65
+3,calls,200,faster-whisper,269.24
+3,spoken,62,faster-whisper,267.14
+3,spoken,62,murmur,27.58
+3,spoken,62,murmur with guard,20.47
+3,books,28,faster-whisper,273.79
+3,books,28,murmur with guard,22.50
+3,books,28,murmur,17.03
+3,spoken,12,murmur,19.39
+3,spoken,12,faster-whisper,263.48
+3,spoken,12,murmur with guard,19.44
+3,books,94,murmur,29.88
+3,books,94,murmur with guard,22.86
+3,books,94,faster-whisper,327.62
+3,calls,303,murmur with guard,37.59
+3,calls,303,faster-whisper,430.47
+3,calls,303,murmur,26.08
+3,books,169,murmur with guard,17.05
+3,books,169,murmur,12.99
+3,books,169,faster-whisper,261.93
+3,spoken,18,faster-whisper,256.17
+3,spoken,18,murmur,21.37
+3,spoken,18,murmur with guard,18.19
+3,calls,240,faster-whisper,277.84
+3,calls,240,murmur with guard,92.20
+3,calls,240,murmur,21.58
+3,spoken,32,murmur,39.60
+3,spoken,32,faster-whisper,459.98
+3,spoken,32,murmur with guard,14.33
+3,spoken,63,murmur,19.13
+3,spoken,63,murmur with guard,17.13
+3,spoken,63,faster-whisper,295.62
+3,calls,233,murmur with guard,20.41
+3,calls,233,faster-whisper,277.98
+3,calls,233,murmur,16.92
+3,books,81,murmur with guard,56.41
+3,books,81,murmur,34.20
+3,books,81,faster-whisper,526.99
+3,books,54,faster-whisper,417.27
+3,books,54,murmur,26.98
+3,books,54,murmur with guard,23.17
+3,books,47,faster-whisper,320.72
+3,books,47,murmur with guard,32.03
+3,books,47,murmur,24.79
+3,books,114,murmur,35.78
+3,books,114,faster-whisper,352.72
+3,books,114,murmur with guard,26.20
+3,books,70,murmur,23.41
+3,books,70,murmur with guard,27.42
+3,books,70,faster-whisper,270.95
+3,spoken,24,murmur with guard,25.37
+3,spoken,24,faster-whisper,284.02
+3,spoken,24,murmur,18.80
+3,books,159,murmur with guard,42.86
+3,books,159,murmur,25.10
+3,books,159,faster-whisper,427.58
+3,calls,242,faster-whisper,513.30
+3,calls,242,murmur,77.11
+3,calls,242,murmur with guard,68.32
+3,books,53,faster-whisper,423.47
+3,books,53,murmur with guard,24.39
+3,books,53,murmur,19.07
+3,calls,196,murmur,29.36
+3,calls,196,faster-whisper,371.63
+3,calls,196,murmur with guard,21.72
+3,books,120,murmur,23.61
+3,books,120,murmur with guard,17.58
+3,books,120,faster-whisper,328.45
+3,spoken,71,murmur with guard,35.36
+3,spoken,71,faster-whisper,409.32
+3,spoken,71,murmur,19.07
+3,calls,287,murmur with guard,23.50
+3,calls,287,murmur,21.95
+3,calls,287,faster-whisper,510.03
+3,books,4,faster-whisper,869.07
+3,books,4,murmur,66.94
+3,books,4,murmur with guard,45.23
+3,books,110,faster-whisper,620.25
+3,books,110,murmur with guard,28.27
+3,books,110,murmur,26.45
+3,calls,230,murmur,45.80
+3,calls,230,faster-whisper,619.81
+3,calls,230,murmur with guard,60.26
+3,books,134,murmur,48.45
+3,books,134,murmur with guard,54.19
+3,books,134,faster-whisper,685.72
+3,books,189,murmur with guard,74.25
+3,books,189,faster-whisper,667.50
+3,books,189,murmur,56.83
+3,spoken,68,murmur with guard,68.67
+3,spoken,68,murmur,48.35
+3,spoken,68,faster-whisper,991.44
+3,books,16,faster-whisper,923.10
+3,books,16,murmur,72.71
+3,books,16,murmur with guard,72.01
+3,books,117,faster-whisper,1066.02
+3,books,117,murmur with guard,69.34
+3,books,117,murmur,67.85
+3,spoken,47,murmur,33.67
+3,spoken,47,faster-whisper,894.38
+3,spoken,47,murmur with guard,49.37
+3,calls,234,murmur,74.68
+3,calls,234,murmur with guard,76.78
+3,calls,234,faster-whisper,818.91
+3,books,172,murmur with guard,58.28
+3,books,172,faster-whisper,620.51
+3,books,172,murmur,19.10
+3,calls,269,murmur with guard,44.74
+3,calls,269,murmur,59.39
+3,calls,269,faster-whisper,674.41
+3,calls,274,faster-whisper,776.99
+3,calls,274,murmur,47.93
+3,calls,274,murmur with guard,97.89
+3,spoken,51,faster-whisper,616.01
+3,spoken,51,murmur with guard,33.66
+3,spoken,51,murmur,25.49
+3,books,119,murmur,38.52
+3,books,119,faster-whisper,484.38
+3,books,119,murmur with guard,51.48
+3,spoken,5,murmur,31.33
+3,spoken,5,murmur with guard,16.28
+3,spoken,5,faster-whisper,605.25
+3,calls,295,murmur with guard,62.04
+3,calls,295,faster-whisper,727.11
+3,calls,295,murmur,35.92
+3,spoken,70,murmur with guard,21.82
+3,spoken,70,murmur,18.69
+3,spoken,70,faster-whisper,274.77
+3,calls,281,faster-whisper,326.31
+3,calls,281,murmur,26.69
+3,calls,281,murmur with guard,22.70
+3,books,133,faster-whisper,248.32
+3,books,133,murmur with guard,16.71
+3,books,133,murmur,12.56
+3,spoken,55,murmur,19.30
+3,spoken,55,faster-whisper,250.47
+3,spoken,55,murmur with guard,15.68
+3,calls,310,murmur,13.71
+3,calls,310,murmur with guard,13.65
+3,calls,310,faster-whisper,217.35
+3,spoken,49,murmur with guard,16.03
+3,spoken,49,faster-whisper,262.62
+3,spoken,49,murmur,13.42
+3,calls,302,murmur with guard,24.25
+3,calls,302,murmur,17.27
+3,calls,302,faster-whisper,383.43
+3,calls,257,faster-whisper,290.43
+3,calls,257,murmur,18.54
+3,calls,257,murmur with guard,15.52
+3,spoken,46,faster-whisper,267.20
+3,spoken,46,murmur with guard,17.81
+3,spoken,46,murmur,14.30
+3,spoken,56,murmur,17.12
+3,spoken,56,faster-whisper,245.06
+3,spoken,56,murmur with guard,15.83
+3,books,179,murmur,27.72
+3,books,179,murmur with guard,22.20
+3,books,179,faster-whisper,290.08
+3,calls,205,murmur with guard,34.27
+3,calls,205,faster-whisper,377.57
+3,calls,205,murmur,22.77
+3,spoken,64,murmur with guard,20.37
+3,spoken,64,murmur,14.31
+3,spoken,64,faster-whisper,241.46
+3,spoken,57,faster-whisper,401.40
+3,spoken,57,murmur,16.14
+3,spoken,57,murmur with guard,17.59
+3,books,155,faster-whisper,234.68
+3,books,155,murmur with guard,18.78
+3,books,155,murmur,15.12
+3,books,95,murmur,17.86
+3,books,95,faster-whisper,270.70
+3,books,95,murmur with guard,16.64
+3,calls,245,murmur,43.69
+3,calls,245,murmur with guard,35.86
+3,calls,245,faster-whisper,477.93
+3,books,111,murmur with guard,44.62
+3,books,111,faster-whisper,342.19
+3,books,111,murmur,27.56
+3,books,146,murmur with guard,23.93
+3,books,146,murmur,16.23
+3,books,146,faster-whisper,269.44
+3,calls,209,faster-whisper,365.28
+3,calls,209,murmur,75.31
+3,calls,209,murmur with guard,59.88
+3,books,139,faster-whisper,412.85
+3,books,139,murmur with guard,27.65
+3,books,139,murmur,23.99
+3,books,141,murmur,51.72
+3,books,141,faster-whisper,468.74
+3,books,141,murmur with guard,42.52
+3,spoken,8,murmur,21.70
+3,spoken,8,murmur with guard,16.74
+3,spoken,8,faster-whisper,313.65
+3,books,112,murmur with guard,49.69
+3,books,112,faster-whisper,609.63
+3,books,112,murmur,45.55
+3,books,49,murmur with guard,19.84
+3,books,49,murmur,15.70
+3,books,49,faster-whisper,318.48
+3,calls,315,faster-whisper,382.05
+3,calls,315,murmur,24.68
+3,calls,315,murmur with guard,21.94
+3,spoken,10,faster-whisper,541.10
+3,spoken,10,murmur with guard,60.09
+3,spoken,10,murmur,49.73
+3,spoken,29,murmur,61.24
+3,spoken,29,faster-whisper,461.27
+3,spoken,29,murmur with guard,30.75
+3,spoken,73,murmur,26.45
+3,spoken,73,murmur with guard,25.97
+3,spoken,73,faster-whisper,513.48
+3,books,104,murmur with guard,33.32
+3,books,104,faster-whisper,420.16
+3,books,104,murmur,41.35
+3,books,41,murmur with guard,94.72
+3,books,41,murmur,61.48
+3,books,41,faster-whisper,904.21
+3,books,174,faster-whisper,427.65
+3,books,174,murmur,30.99
+3,books,174,murmur with guard,43.30
+3,spoken,58,faster-whisper,477.73
+3,spoken,58,murmur with guard,40.17
+3,spoken,58,murmur,23.36
+3,spoken,16,murmur,25.28
+3,spoken,16,faster-whisper,418.84
+3,spoken,16,murmur with guard,27.18
+3,books,45,murmur,24.09
+3,books,45,murmur with guard,30.12
+3,books,45,faster-whisper,397.40
+3,books,14,murmur with guard,28.46
+3,books,14,faster-whisper,334.86
+3,books,14,murmur,18.92
+3,spoken,31,murmur with guard,30.05
+3,spoken,31,murmur,26.08
+3,spoken,31,faster-whisper,5346.63
+3,calls,266,faster-whisper,3872.79
+3,calls,266,murmur,248.99
+3,calls,266,murmur with guard,250.27
+3,books,12,faster-whisper,2531.78
+3,books,12,murmur with guard,15.64
+3,books,12,murmur,11.78
+3,books,76,murmur,34.86
+3,books,76,faster-whisper,330.87
+3,books,76,murmur with guard,26.14
+3,books,181,murmur,13.23
+3,books,181,murmur with guard,11.70
+3,books,181,faster-whisper,222.35
+3,calls,268,murmur with guard,18.47
+3,calls,268,faster-whisper,240.34
+3,calls,268,murmur,15.65
+3,spoken,9,murmur with guard,18.80
+3,spoken,9,murmur,17.18
+3,spoken,9,faster-whisper,251.65
+3,books,180,faster-whisper,284.37
+3,books,180,murmur,27.52
+3,books,180,murmur with guard,24.42
+3,spoken,13,faster-whisper,264.19
+3,spoken,13,murmur with guard,21.24
+3,spoken,13,murmur,17.54
+3,books,154,murmur,39.44
+3,books,154,faster-whisper,369.93
+3,books,154,murmur with guard,29.71
+3,books,86,murmur,17.31
+3,books,86,murmur with guard,15.67
+3,books,86,faster-whisper,246.42
+3,books,144,murmur with guard,25.60
+3,books,144,faster-whisper,295.44
+3,books,144,murmur,20.99
+3,books,31,murmur with guard,16.73
+3,books,31,murmur,14.50
+3,books,31,faster-whisper,219.69
+3,calls,290,faster-whisper,235.47
+3,calls,290,murmur,14.51
+3,calls,290,murmur with guard,13.43
+3,calls,217,faster-whisper,287.96
+3,calls,217,murmur with guard,19.96
+3,calls,217,murmur,16.89
+3,books,77,murmur,32.72
+3,books,77,faster-whisper,573.94
+3,books,77,murmur with guard,33.55
+3,books,99,murmur,45.00
+3,books,99,murmur with guard,41.65
+3,books,99,faster-whisper,399.48
+3,calls,228,murmur with guard,19.03
+3,calls,228,faster-whisper,239.38
+3,calls,228,murmur,12.61
+3,calls,211,murmur with guard,38.66
+3,calls,211,murmur,29.44
+3,calls,211,faster-whisper,363.57
+3,calls,236,faster-whisper,251.54
+3,calls,236,murmur,22.04
+3,calls,236,murmur with guard,21.92
+3,spoken,19,faster-whisper,235.50
+3,spoken,19,murmur with guard,18.30
+3,spoken,19,murmur,14.21
+3,spoken,72,murmur,19.04
+3,spoken,72,faster-whisper,246.80
+3,spoken,72,murmur with guard,18.30
+3,spoken,11,murmur,18.20
+3,spoken,11,murmur with guard,17.76
+3,spoken,11,faster-whisper,239.05
+3,books,74,murmur with guard,19.01
+3,books,74,faster-whisper,250.37
+3,books,74,murmur,15.83
+3,books,165,murmur with guard,37.67
+3,books,165,murmur,27.50
+3,books,165,faster-whisper,373.24
+3,calls,271,faster-whisper,331.19
+3,calls,271,murmur,26.48
+3,calls,271,murmur with guard,27.69
+3,calls,288,faster-whisper,293.99
+3,calls,288,murmur with guard,47.19
+3,calls,288,murmur,29.40
+3,books,68,murmur,30.66
+3,books,68,faster-whisper,448.31
+3,books,68,murmur with guard,54.34
+3,books,157,murmur,51.04
+3,books,157,murmur with guard,50.02
+3,books,157,faster-whisper,706.88
+3,books,96,murmur with guard,51.60
+3,books,96,faster-whisper,1266.14
+3,books,96,murmur,20.64
+3,calls,226,murmur with guard,25.79
+3,calls,226,murmur,19.06
+3,calls,226,faster-whisper,428.85
+3,books,6,faster-whisper,219.33
+3,books,6,murmur,11.13
+3,books,6,murmur with guard,11.19
+3,books,60,faster-whisper,293.94
+3,books,60,murmur with guard,19.39
+3,books,60,murmur,13.99
+3,calls,201,murmur,8.54
+3,calls,201,faster-whisper,193.23
+3,calls,201,murmur with guard,8.47
+3,spoken,21,murmur,17.78
+3,spoken,21,murmur with guard,15.59
+3,spoken,21,faster-whisper,228.55
+3,calls,227,murmur with guard,22.81
+3,calls,227,faster-whisper,274.48
+3,calls,227,murmur,19.99
+3,spoken,40,murmur with guard,22.42
+3,spoken,40,murmur,15.81
+3,spoken,40,faster-whisper,274.02
+3,spoken,30,faster-whisper,275.52
+3,spoken,30,murmur,16.67
+3,spoken,30,murmur with guard,34.29
+3,books,91,faster-whisper,370.98
+3,books,91,murmur with guard,20.79
+3,books,91,murmur,12.06
+3,calls,198,murmur,67.98
+3,calls,198,faster-whisper,435.68
+3,calls,198,murmur with guard,83.13
+3,books,106,murmur,37.58
+3,books,106,murmur with guard,43.13
+3,books,106,faster-whisper,330.80
+3,books,52,murmur with guard,32.63
+3,books,52,faster-whisper,342.28
+3,books,52,murmur,24.95
+3,books,78,murmur with guard,22.67
+3,books,78,murmur,20.12
+3,books,78,faster-whisper,254.44
+3,calls,264,faster-whisper,363.77
+3,calls,264,murmur,39.75
+3,calls,264,murmur with guard,33.82
+3,books,125,faster-whisper,209.88
+3,books,125,murmur with guard,11.30
+3,books,125,murmur,8.80
+3,books,69,murmur,21.28
+3,books,69,faster-whisper,261.43
+3,books,69,murmur with guard,17.87
+3,books,101,murmur,27.00
+3,books,101,murmur with guard,25.62
+3,books,101,faster-whisper,326.29
+3,spoken,34,murmur with guard,21.36
+3,spoken,34,faster-whisper,261.61
+3,spoken,34,murmur,18.89
+3,calls,225,murmur with guard,36.66
+3,calls,225,murmur,28.06
+3,calls,225,faster-whisper,393.12
+3,spoken,36,faster-whisper,267.60
+3,spoken,36,murmur,19.86
+3,spoken,36,murmur with guard,17.55
+3,books,182,faster-whisper,328.29
+3,books,182,murmur with guard,17.68
+3,books,182,murmur,17.76
+3,calls,260,murmur,17.40
+3,calls,260,faster-whisper,355.17
+3,calls,260,murmur with guard,21.06
+3,books,5,murmur,60.04
+3,books,5,murmur with guard,44.74
+3,books,5,faster-whisper,368.52
+3,spoken,60,murmur with guard,26.99
+3,spoken,60,faster-whisper,271.91
+3,spoken,60,murmur,29.65
+3,books,11,murmur with guard,39.05
+3,books,11,murmur,38.30
+3,books,11,faster-whisper,734.43
+3,books,103,faster-whisper,796.00
+3,books,103,murmur,70.08
+3,books,103,murmur with guard,87.75
+3,spoken,69,faster-whisper,571.01
+3,spoken,69,murmur with guard,26.96
+3,spoken,69,murmur,16.00
+3,calls,314,murmur,20.26
+3,calls,314,faster-whisper,382.39
+3,calls,314,murmur with guard,17.22
+3,books,20,murmur,22.58
+3,books,20,murmur with guard,19.21
+3,books,20,faster-whisper,320.10
+3,books,107,murmur with guard,22.54
+3,books,107,faster-whisper,330.77
+3,books,107,murmur,17.90
+3,books,26,murmur with guard,32.51
+3,books,26,murmur,25.95
+3,books,26,faster-whisper,360.43
+3,books,36,faster-whisper,392.60
+3,books,36,murmur,30.65
+3,books,36,murmur with guard,29.04
+3,books,158,faster-whisper,213.02
+3,books,158,murmur with guard,10.94
+3,books,158,murmur,7.44
+3,calls,299,murmur,21.61
+3,calls,299,faster-whisper,340.10
+3,calls,299,murmur with guard,20.01
+3,spoken,14,murmur,19.64
+3,spoken,14,murmur with guard,19.00
+3,spoken,14,faster-whisper,312.72
+3,books,135,murmur with guard,14.60
+3,books,135,faster-whisper,248.76
+3,books,135,murmur,13.75
+3,calls,309,murmur with guard,41.32
+3,calls,309,murmur,42.12
+3,calls,309,faster-whisper,391.93
+3,books,153,faster-whisper,290.41
+3,books,153,murmur,20.66
+3,books,153,murmur with guard,22.11
+3,books,84,faster-whisper,349.71
+3,books,84,murmur with guard,30.87
+3,books,84,murmur,25.36
+3,calls,311,murmur,24.98
+3,calls,311,faster-whisper,330.52
+3,calls,311,murmur with guard,23.28
+3,calls,238,murmur,20.09
+3,calls,238,murmur with guard,18.44
+3,calls,238,faster-whisper,355.52
+3,spoken,3,murmur with guard,27.89
+3,spoken,3,faster-whisper,359.62
+3,spoken,3,murmur,21.65
+3,books,39,murmur with guard,26.00
+3,books,39,murmur,21.99
+3,books,39,faster-whisper,382.20
+3,books,142,faster-whisper,461.29
+3,books,142,murmur,47.67
+3,books,142,murmur with guard,45.58
+3,calls,312,faster-whisper,369.82
+3,calls,312,murmur with guard,29.68
+3,calls,312,murmur,24.44
+3,books,136,murmur,30.35
+3,books,136,faster-whisper,468.10
+3,books,136,murmur with guard,43.91
+3,books,33,murmur,42.73
+3,books,33,murmur with guard,34.15
+3,books,33,faster-whisper,386.10
+3,spoken,7,murmur with guard,20.31
+3,spoken,7,faster-whisper,267.37
+3,spoken,7,murmur,16.98
+3,calls,239,murmur with guard,28.73
+3,calls,239,murmur,24.41
+3,calls,239,faster-whisper,327.34
+3,calls,210,faster-whisper,263.06
+3,calls,210,murmur,25.88
+3,calls,210,murmur with guard,24.12
+3,calls,223,faster-whisper,270.62
+3,calls,223,murmur with guard,39.54
+3,calls,223,murmur,34.84
+3,calls,301,murmur,35.00
+3,calls,301,faster-whisper,350.90
+3,calls,301,murmur with guard,27.26
+3,spoken,17,murmur,21.24
+3,spoken,17,murmur with guard,19.12
+3,spoken,17,faster-whisper,279.53
+3,books,35,murmur with guard,32.23
+3,books,35,faster-whisper,333.12
+3,books,35,murmur,23.53
+3,books,105,murmur with guard,39.62
+3,books,105,murmur,34.55
+3,books,105,faster-whisper,390.31
+3,spoken,65,faster-whisper,317.82
+3,spoken,65,murmur,18.34
+3,spoken,65,murmur with guard,18.27
+3,calls,208,faster-whisper,382.75
+3,calls,208,murmur with guard,44.28
+3,calls,208,murmur,34.13
+3,calls,216,murmur,18.35
+3,calls,216,faster-whisper,338.84
+3,calls,216,murmur with guard,32.95
+3,books,10,murmur,30.11
+3,books,10,murmur with guard,52.68
+3,books,10,faster-whisper,632.34
+3,spoken,41,murmur with guard,22.60
+3,spoken,41,faster-whisper,1115.63
+3,spoken,41,murmur,141.39
+3,books,186,murmur with guard,180.57
+3,books,186,murmur,141.55
+3,books,186,faster-whisper,1704.78
+3,books,100,faster-whisper,780.73
+3,books,100,murmur,105.97
+3,books,100,murmur with guard,140.85
+3,calls,235,faster-whisper,752.90
+3,calls,235,murmur with guard,205.22
+3,calls,235,murmur,191.33
+3,calls,282,murmur,113.95
+3,calls,282,faster-whisper,343.11
+3,calls,282,murmur with guard,20.85
+3,calls,275,murmur,37.19
+3,calls,275,murmur with guard,35.73
+3,calls,275,faster-whisper,298.98
+3,books,102,murmur with guard,15.22
+3,books,102,faster-whisper,250.11
+3,books,102,murmur,11.85
+3,books,192,murmur with guard,28.57
+3,books,192,murmur,23.29
+3,books,192,faster-whisper,276.57
+3,books,132,faster-whisper,227.22
+3,books,132,murmur,17.85
+3,books,132,murmur with guard,16.22
+3,calls,283,faster-whisper,284.64
+3,calls,283,murmur with guard,21.24
+3,calls,283,murmur,16.26
+3,calls,276,murmur,38.05
+3,calls,276,faster-whisper,322.92
+3,calls,276,murmur with guard,35.13
+3,books,188,murmur,19.94
+3,books,188,murmur with guard,17.99
+3,books,188,faster-whisper,331.36
+3,books,167,murmur with guard,36.13
+3,books,167,faster-whisper,396.67
+3,books,167,murmur,26.84
+3,books,185,murmur with guard,23.42
+3,books,185,murmur,15.46
+3,books,185,faster-whisper,682.87
+3,calls,294,faster-whisper,787.00
+3,calls,294,murmur,66.86
+3,calls,294,murmur with guard,57.88
+3,calls,277,faster-whisper,352.60
+3,calls,277,murmur with guard,33.13
+3,calls,277,murmur,23.86
+3,spoken,2,murmur,22.22
+3,spoken,2,faster-whisper,276.10
+3,spoken,2,murmur with guard,19.49
+3,books,170,murmur,15.41
+3,books,170,murmur with guard,15.09
+3,books,170,faster-whisper,301.91
+3,spoken,28,murmur with guard,23.52
+3,spoken,28,faster-whisper,287.51
+3,spoken,28,murmur,19.66
+3,calls,222,murmur with guard,15.55
+3,calls,222,murmur,10.70
+3,calls,222,faster-whisper,255.72
+3,books,82,faster-whisper,216.96
+3,books,82,murmur,11.50
+3,books,82,murmur with guard,11.37
+3,spoken,4,faster-whisper,293.57
+3,spoken,4,murmur with guard,16.76
+3,spoken,4,murmur,12.80
+3,spoken,0,murmur,24.66
+3,spoken,0,faster-whisper,270.52
+3,spoken,0,murmur with guard,19.85
+3,books,83,murmur,28.69
+3,books,83,murmur with guard,28.36
+3,books,83,faster-whisper,248.10
+3,calls,258,murmur with guard,27.55
+3,calls,258,faster-whisper,359.94
+3,calls,258,murmur,20.39
+3,calls,214,murmur with guard,24.02
+3,calls,214,murmur,19.58
+3,calls,214,faster-whisper,298.16
+3,books,177,faster-whisper,274.90
+3,books,177,murmur,19.17
+3,books,177,murmur with guard,18.23
+3,books,40,faster-whisper,283.21
+3,books,40,murmur with guard,24.50
+3,books,40,murmur,19.61
+3,books,46,murmur,41.22
+3,books,46,faster-whisper,347.42
+3,books,46,murmur with guard,56.03
+3,calls,218,murmur,70.73
+3,calls,218,murmur with guard,80.61
+3,calls,218,faster-whisper,943.38
+3,calls,194,murmur with guard,30.87
+3,calls,194,faster-whisper,1272.56
+3,calls,194,murmur,173.84
+3,books,131,murmur with guard,242.66
+3,books,131,murmur,206.68
+3,books,131,faster-whisper,1073.78
+3,books,191,faster-whisper,696.91
+3,books,191,murmur,62.27
+3,books,191,murmur with guard,70.49
+3,books,138,faster-whisper,536.45
+3,books,138,murmur with guard,66.20
+3,books,138,murmur,38.20
+3,calls,197,murmur,83.37
+3,calls,197,faster-whisper,634.92
+3,calls,197,murmur with guard,56.24
+3,books,171,murmur,65.42
+3,books,171,murmur with guard,59.70
+3,books,171,faster-whisper,689.77
+3,calls,289,murmur with guard,96.61
+3,calls,289,faster-whisper,675.61
+3,calls,289,murmur,70.27
+3,calls,261,murmur with guard,35.46
+3,calls,261,murmur,25.87
+3,calls,261,faster-whisper,428.32
+3,spoken,39,faster-whisper,398.68
+3,spoken,39,murmur,29.39
+3,spoken,39,murmur with guard,39.25
+3,books,161,faster-whisper,325.17
+3,books,161,murmur with guard,29.95
+3,books,161,murmur,24.03
+3,books,29,murmur,33.60
+3,books,29,faster-whisper,398.44
+3,books,29,murmur with guard,19.89
+3,books,143,murmur,34.56
+3,books,143,murmur with guard,28.86
+3,books,143,faster-whisper,373.93
+3,books,7,murmur with guard,33.62
+3,books,7,faster-whisper,403.56
+3,books,7,murmur,26.78
+3,books,42,murmur with guard,54.75
+3,books,42,murmur,40.20
+3,books,42,faster-whisper,395.67
+3,calls,229,faster-whisper,646.38
+3,calls,229,murmur,67.50
+3,calls,229,murmur with guard,58.37
+3,books,152,faster-whisper,253.29
+3,books,152,murmur with guard,26.05
+3,books,152,murmur,21.12
+3,spoken,25,murmur,59.80
+3,spoken,25,faster-whisper,388.05
+3,spoken,25,murmur with guard,29.97
+3,calls,297,murmur,19.92
+3,calls,297,murmur with guard,17.69
+3,calls,297,faster-whisper,282.06
+3,spoken,33,murmur with guard,66.91
+3,spoken,33,faster-whisper,447.95
+3,spoken,33,murmur,19.93
+3,books,37,murmur with guard,26.17
+3,books,37,murmur,17.73
+3,books,37,faster-whisper,353.07
+3,books,13,faster-whisper,617.91
+3,books,13,murmur,80.79
+3,books,13,murmur with guard,26.31
+3,calls,265,faster-whisper,359.92
+3,calls,265,murmur with guard,12.80
+3,calls,265,murmur,9.53
+3,calls,286,murmur,117.06
+3,calls,286,faster-whisper,484.95
+3,calls,286,murmur with guard,45.62

@@ -8,7 +8,8 @@
 //!   Python file uses, directly or not. The file itself always counts.
 //!
 //! A pass is remembered by the content of everything it depends on: files, command and installed
-//! packages. A failure is never remembered. Checks run side by side, except those using cargo.
+//! packages. A failure is never remembered, and neither is a check that printed a line starting
+//! with "skipped:", which is counted apart. Checks run side by side, except those using cargo.
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Write};
@@ -363,7 +364,15 @@ mod family {
     }
 }
 
-fn run(root: &Path, command: &[String], limit: Duration) -> Result<(), String> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum End {
+    Passed,
+    Failed,
+    Skipped,
+}
+
+/// What it skipped, or why it failed.
+fn run(root: &Path, command: &[String], limit: Duration) -> Result<Vec<String>, String> {
     let program = match command[0].contains('/') {
         true => root.join(&command[0]),
         false => PathBuf::from(&command[0]),
@@ -406,15 +415,16 @@ fn run(root: &Path, command: &[String], limit: Duration) -> Result<(), String> {
             Err(e) => return Err(e.to_string()),
         }
     };
-    if status.is_some_and(|s| s.success()) {
-        return Ok(());
-    }
     // a program left behind may hold the pipes open, so don't wait for them forever
     let wait = Duration::from_secs(2);
     let mut text = out.recv_timeout(wait).unwrap_or_default();
     text.extend(err.recv_timeout(wait).unwrap_or_default());
     let text = String::from_utf8_lossy(&text).trim_end().to_string();
     let lines: Vec<&str> = text.lines().collect();
+    if status.is_some_and(|s| s.success()) {
+        let skipped = lines.iter().filter(|l| l.starts_with("skipped:"));
+        return Ok(skipped.map(|l| l.to_string()).collect());
+    }
     let tail = lines[lines.len().saturating_sub(40)..].join("\n");
     Err(match status {
         None => format!("stopped after {} s\n{tail}", limit.as_secs()),
@@ -490,10 +500,18 @@ fn go() -> Result<bool, String> {
                     let t = Instant::now();
                     let r = run(&root, &j.command, Duration::from_secs(limit));
                     let ms = t.elapsed().as_millis();
-                    if let Err(e) = &r {
-                        println!("FAILED {} ({ms} ms)\n{e}\n", j.name);
-                    }
-                    results.lock().unwrap().insert(j.name.clone(), (r.is_ok(), ms, j));
+                    let end = match &r {
+                        Err(e) => {
+                            println!("FAILED {} ({ms} ms)\n{e}\n", j.name);
+                            End::Failed
+                        }
+                        Ok(skipped) if skipped.is_empty() => End::Passed,
+                        Ok(skipped) => {
+                            println!("NOT ALL RUN {} ({ms} ms)\n{}\n", j.name, skipped.join("\n"));
+                            End::Skipped
+                        }
+                    };
+                    results.lock().unwrap().insert(j.name.clone(), (end, ms, j));
                 }
             });
         }
@@ -502,20 +520,22 @@ fn go() -> Result<bool, String> {
     let results = results.into_inner().unwrap();
     let mut after = Project::new(&root);
     let mut new = Vec::new();
-    for (ok, _, j) in results.values() {
+    for (end, _, j) in results.values() {
         for ((_, file), key) in j.files.iter().zip(&j.keys) {
-            if *ok && after.key(&rules[j.rule], file) == *key {
+            if *end == End::Passed && after.key(&rules[j.rule], file) == *key {
                 new.push(*key);
             }
         }
     }
     save(&store, &old, &new).map_err(|e| format!("{}: {e}", store.display()))?;
-    let bad = results.values().filter(|r| !r.0).count();
+    let count = |end| results.values().filter(|r| r.0 == end).count();
+    let (bad, skipped) = (count(End::Failed), count(End::Skipped));
+    let skips = if skipped > 0 { format!(", {skipped} NOT ALL RUN") } else { String::new() };
     let slowest = results.iter().max_by_key(|r| r.1.1);
     let slowest = slowest.map_or(String::new(), |(n, r)| format!(", slowest {n} {} ms", r.1));
     println!(
-        "{} passed, {bad} failed, {same} unchanged, {} ms{slowest}",
-        results.len() - bad,
+        "{} passed, {bad} failed{skips}, {same} unchanged, {} ms{slowest}",
+        count(End::Passed),
         start.elapsed().as_millis()
     );
     Ok(bad == 0)
