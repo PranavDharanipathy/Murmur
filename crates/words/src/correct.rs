@@ -59,7 +59,7 @@ impl Default for Settings {
         Settings {
             give: 12.0,
             give_loose: 12.0,
-            give_known: 4.0, // not tuned yet
+            give_known: 6.0, // from 6 to 8 the fewest wrong words on the tuning sets
             alike_name: 0.55,
             alike_other: 0.7,
             most: 7,

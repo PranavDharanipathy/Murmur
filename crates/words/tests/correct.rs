@@ -346,20 +346,20 @@ fn a_name_without_letters_is_ignored() {
 fn leaves_common_names_alone() {
     let mut names = names(&[("Milner", &[]), ("Aleksandar", &[]), ("Niamh", &["neev"])]);
     let text = "I saw Miller on the road.";
-    assert_eq!(fix(&names, text, 5.0).text, "I saw Milner on the road.");
+    assert_eq!(fix(&names, text, 8.0).text, "I saw Milner on the road.");
     let known = KnownNames::common();
     names.keep_known(move |name| known.has(name));
-    assert_eq!(fix(&names, text, 5.0).text, text);
+    assert_eq!(fix(&names, text, 8.0).text, text);
     // a clear score still wins
     assert_eq!(fix(&names, text, 1.0).text, "I saw Milner on the road.");
     // the sound can't tell these apart, so the list decides
     let text = "I saw Alexander on the road.";
-    assert_eq!(fix(&names, text, 5.0).text, "I saw Aleksandar on the road.");
+    assert_eq!(fix(&names, text, 8.0).text, "I saw Aleksandar on the road.");
     // a hard name that was heard as a common one can still be put right
     let text = "I saw Neve on the road.";
     assert_eq!(fix(&names, text, 1.0).text, "I saw Niamh on the road.");
     // and a word that is no common name is put right as before
-    assert_eq!(fix(&names, "I saw Milnor on the road.", 5.0).text, "I saw Milner on the road.");
+    assert_eq!(fix(&names, "I saw Milnor on the road.", 8.0).text, "I saw Milner on the road.");
 }
 
 #[test]
