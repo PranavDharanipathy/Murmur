@@ -1,6 +1,6 @@
 //! The model on the graphics card: its weights, and the order in which its kernels run.
 
-use crate::gpu::{Arg, Buffer, Gpu, Kernel, Module, Pinned, Result};
+use crate::gpu::{Arg, Buffer, Error, Gpu, Kernel, Module, Pinned, Result};
 use crate::weights::{Matrix, Weights, in_turns, round16, tiled, wide};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -10,7 +10,7 @@ pub const WINDOW: usize = 400; // samples in one
 pub const LONGEST: usize = 1600; // sound frames in the longest phrase
 pub const VOCABULARY: usize = 16384;
 pub const ROOM: usize = 160; // word pieces of one text, as in kernels.cu
-pub const TEXTS: usize = 32; // texts kept side by side
+pub const TEXTS: usize = 64; // texts kept side by side
 pub const TILES: usize = 40; // most tiles of 16 word pieces in one step
 pub const STEPS: usize = 4; // at most in one go
 
@@ -42,7 +42,7 @@ macro_rules! kernels {
 }
 kernels!(fetch features feature_stats conv_first conv_apart conv_mix conv_flat multiply row_norm
     encoder_attention conv_time sound_keys embed text_attention
-    sound_attention next_pick chances chance);
+    sound_attention next_pick guess_pick chances chance);
 
 /// Tiles that a block of a product makes, down and across, and how many warps share them.
 pub type Shape = [usize; 3];
@@ -291,6 +291,9 @@ pub struct Model {
     /// Shared memory: rows to read, and the piece after each of them, step by step.
     pub asked: Pinned<Rows>,
     pub picked: Pinned<u32>,
+    /// The likeliest piece of every encoder frame, or NOTHING.
+    pub guessed: Pinned<u32>,
+    guess: Option<Guess>,
     pub wanted_ids: Buffer,
     pub chances: Buffer,
     best: Buffer,
@@ -311,6 +314,23 @@ pub struct Model {
     answers: Buffer,
     text_up: Buffer,
 }
+
+/// A small layer, trained apart from the model, that guesses the whole text from the finished
+/// encoder in one look. The guess is only a draft: the model checks every piece of it.
+struct Guess {
+    up: Buffer,
+    up_bias: Buffer,
+    down: Buffer,
+    down_bias: Buffer,
+    norm: Buffer,
+    blank: Buffer,
+}
+
+/// The file with it, beside the model's own. Without it texts are drafted in parts.
+pub const GUESS_FILE: &str = "guess.safetensors";
+const GUESS_UP: usize = 1536;
+/// In `guessed`: no new piece in this frame.
+pub const NOTHING: u32 = u32::MAX;
 
 /// Cosines, then sines, for every position.
 fn turns(positions: usize, head: usize) -> Vec<f32> {
@@ -465,6 +485,25 @@ impl Loader<'_> {
         })
     }
 
+    fn guess(&mut self) -> Result<Guess> {
+        let up = self.get("up", 2 * GUESS_UP, EAR)?;
+        let (gate, value) = up.data.split_at(GUESS_UP * EAR);
+        let up_bias = self.get("up_bias", 2 * GUESS_UP, 1)?;
+        let (gate_bias, value_bias) = up_bias.data.split_at(GUESS_UP);
+        let bias: Vec<f32> =
+            in_turns(gate_bias, value_bias, 1).iter().map(|b| wide(b[0])).collect();
+        let (norm, blank) = (self.w.floats("norm", PEN)?, self.w.floats("blank", PEN)?);
+        let blank: Vec<f32> = blank.iter().zip(&norm).map(|(b, n)| b * n).collect();
+        Ok(Guess {
+            up: self.tiles(in_turns(gate, value, EAR))?,
+            up_bias: self.gpu.upload(&bias)?,
+            down: self.matrix("down", PEN, GUESS_UP)?,
+            down_bias: self.floats("down_bias", PEN)?,
+            norm: self.gpu.upload(&norm)?,
+            blank: self.gpu.upload(&blank)?,
+        })
+    }
+
     /// One matrix for all decoder layers' keys (or values) of the sound.
     fn heard(&mut self, which: &str) -> Result<Buffer> {
         let mut all = vec![];
@@ -477,7 +516,12 @@ impl Loader<'_> {
 }
 
 impl Model {
-    pub fn load(gpu: Gpu, module: Module, weights: Weights) -> Result<Model> {
+    pub fn load(
+        gpu: Gpu,
+        module: Module,
+        weights: Weights,
+        guess: Option<Weights>,
+    ) -> Result<Model> {
         let k = Kernels::find(&module)?;
         let mut shaped = vec![];
         for (label, kernel, shapes) in SHAPED.into_iter().chain(PEN_SHAPED) {
@@ -505,6 +549,8 @@ impl Model {
         let pen_norm = l.floats("transf_decoder._decoder.final_norm.weight", PEN)?;
         let table =
             l.matrix("transf_decoder._decoder.embedding.token_embedding.weight", VOCABULARY, PEN)?;
+        let guess = guess.map(|w| Loader { w, gpu: &gpu }.guess()).transpose();
+        let guess = guess.map_err(|e| Error(format!("{GUESS_FILE}: {e}")))?;
         let g = &gpu;
         let circle: Vec<[f32; 2]> = (0..512)
             .map(|i| {
@@ -548,6 +594,8 @@ impl Model {
             rows: g.alloc(TILES * size_of::<Rows>())?,
             asked: g.pinned(TILES)?,
             picked: g.pinned(TILES * 16 * STEPS)?,
+            guessed: g.pinned(SOUND_TILES * 16)?,
+            guess,
             wanted_ids: g.alloc(TILES * 16 * 4)?,
             chances: g.alloc(TILES * 16 * 4)?,
             best: g.alloc(TILES * 16 * 8)?,
@@ -686,7 +734,27 @@ impl Model {
         let (keys, norm) = (&self.sound_keys, &self.sound_key_norm);
         let args = args![&self.z, keys, norm, &self.keys_heard, mt, all, across, EPS];
         self.gpu.launch(self.k.sound_keys, mt * all / 8, 64, args)?;
-        self.multiply(&self.sound_values, &self.z, None, &self.values_heard, [all, mt, across])
+        self.multiply(&self.sound_values, &self.z, None, &self.values_heard, [all, mt, across])?;
+        self.guess.as_ref().map_or(Ok(()), |l| self.guess_text(l, mt))
+    }
+
+    /// From the encoder's last states in `y` and the decoder's view of them in `z`, which nothing
+    /// else needs any more, to a piece for every frame.
+    fn guess_text(&self, l: &Guess, mt: usize) -> Result<()> {
+        let (across, up) = (PEN / 16, GUESS_UP / 16);
+        let args = args![&self.y, &l.up, 0u64, &l.up_bias, &self.wide, mt, 2 * up, EAR / 16, 0f32];
+        self.product("feed_up", mt, 2 * up, args)?;
+        let args = args![&self.wide, &l.down, &l.down_bias, &self.z, 1f32, mt, across, up];
+        self.product("feed_down", mt, across, args)?;
+        let args = args![&self.z, &self.table, &l.norm, &self.best, &self.rows, mt, EPS];
+        self.product("next_piece", mt, VOCABULARY / 16, args)?;
+        let args = args![&self.z, &l.blank, &self.best, self.guessed.address(), across, EPS];
+        self.gpu.launch(self.k.guess_pick, mt, 32, args)
+    }
+
+    /// Whether there is a layer that guesses texts.
+    pub fn guesses(&self) -> bool {
+        self.guess.is_some()
     }
 
     pub fn hear(&self, mt: usize) -> Result<()> {

@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{open, speech};
+use common::{open, skipped, speech};
 use nano::engine::MOST;
 
 /// One test, because loading the model takes seconds and the card should have one user.
@@ -12,12 +12,27 @@ fn engine() {
     let Some(mut e) = open() else { return };
     let speech = speech();
 
-    // Drafts and early hearing never change the text
+    // Drafts of any kind and early hearing never change the text
+    let guesses = e.guesses;
+    if !guesses {
+        skipped("no guess layer beside the model, so only drafts in parts are tested");
+    }
     let mut words = 0;
+    let mut steps = [0; 3];
     for seconds in [0.5, 1.28, 1.29, 2.0, 3.0, 5.12, 7.0, 10.0, 12.8, 15.99, 16.0] {
         let sound = &speech[32000..][..(seconds * 16000.0) as usize];
         let plain = e.plain(sound).unwrap();
-        assert_eq!(e.clip(sound).unwrap(), plain, "{seconds} s in parts");
+        for (k, (guess, misled)) in [(false, false), (true, false), (true, true)].iter().enumerate()
+        {
+            (e.guesses, e.misled) = (*guess && guesses, *misled);
+            assert_eq!(
+                e.clip(sound).unwrap(),
+                plain,
+                "{seconds} s, guess {guess}, misled {misled}"
+            );
+            steps[k] += if seconds >= 5.0 { e.steps } else { 0 };
+        }
+        (e.guesses, e.misled) = (guesses, false);
         for part in [sound.len() / 3, sound.len() * 2 / 3] {
             e.ahead(&sound[..part]).unwrap();
         }
@@ -27,6 +42,10 @@ fn engine() {
         words += plain.len();
     }
     assert!(words > 100, "only {words} pieces for {} s of speech", 75);
+    // The checks put any guess right, so a layer that guesses nonsense only shows in the steps
+    println!("steps in parts, with guesses, with spoilt ones: {steps:?}, {words} pieces");
+    assert!(!guesses || steps[1] * 4 < steps[0] * 3, "the guesses are no help: {steps:?}");
+    assert!(!guesses || steps[2] < words / 2, "spoilt guesses are not mended: {steps:?}");
 
     // A draft of something else is no harm
     e.ahead(&speech[400_000..500_000]).unwrap();
@@ -67,7 +86,10 @@ fn engine() {
             let sound: Vec<f32> = (0..samples).map(kind).collect();
             let plain = e.plain(&sound).unwrap();
             assert!(plain.len() <= MOST);
-            assert_eq!(e.clip(&sound).unwrap(), plain, "kind {k}, {samples} samples");
+            for guess in [false, guesses] {
+                e.guesses = guess;
+                assert_eq!(e.clip(&sound).unwrap(), plain, "kind {k}, {samples} samples");
+            }
             assert!(samples >= 320 || plain.is_empty());
         }
     }
@@ -79,7 +101,10 @@ fn engine() {
         let sound = &speech[..seconds * 16000];
         let plain = e.plain(sound).unwrap();
         assert_eq!(plain.len(), MOST);
-        assert_eq!(e.clip(sound).unwrap(), plain, "{seconds} s without end");
+        for guess in [false, guesses] {
+            e.guesses = guess;
+            assert_eq!(e.clip(sound).unwrap(), plain, "{seconds} s without end");
+        }
     }
     e.end = end;
 

@@ -218,13 +218,23 @@ fn play_with(plan: Plan, rules: Rules, talk: Talk, each: impl Fn(usize, &Plan)) 
     Played { shown, trouble, counts: path.counts, plan }
 }
 
+/// Without captions, as on battery.
+fn sparse() -> Rules {
+    Rules { captions: false, ..Rules::murmur() }
+}
+
 fn play(plan: Plan, talk: Talk) -> Played {
-    play_with(plan, Rules::murmur(), talk, |_, _| {})
+    play_with(plan, sparse(), talk, |_, _| {})
+}
+
+/// With captions and without: the final texts must not depend on them.
+fn both() -> [Rules; 2] {
+    [Rules::murmur(), sparse()]
 }
 
 /// Without showing a draft before the text that is written after the last sound.
 fn patient() -> Rules {
-    Rules { instant: 0, ..Rules::murmur() }
+    Rules { instant: 0, ..sparse() }
 }
 
 fn costs(seconds: f64) -> Plan {
@@ -313,22 +323,20 @@ fn quick_early_work_waits_for_the_pause() {
 
 #[test]
 fn talking_on_throws_the_early_work_away() {
-    let p = play(costs(0.01), say(3).quiet(7).say(3, 3).quiet(PAUSE));
-    assert_eq!(p.calls("settle").len(), 2);
-    assert_eq!(p.texts(Show::Final), [all(0..6)]);
+    for rules in both() {
+        let talk = say(3).quiet(7).say(3, 3).quiet(PAUSE);
+        let p = play_with(costs(0.01), rules, talk, |_, _| {});
+        assert_eq!(p.calls("settle").len(), 2);
+        assert_eq!(p.texts(Show::Final), [all(0..6)]);
+    }
 }
 
 #[test]
 fn an_answer_from_before_the_person_talked_on_is_not_shown() {
     // the final text takes so long that the person talks again before it is there
-    let p = play_with(
-        costs(0.01),
-        Rules::murmur(),
-        say(3).quiet(8).say(3, 3).quiet(PAUSE),
-        |i, plan| {
-            plan.cost.set(if (48..52).contains(&i) { 0.3 } else { 0.01 });
-        },
-    );
+    let p = play_with(costs(0.01), sparse(), say(3).quiet(8).say(3, 3).quiet(PAUSE), |i, plan| {
+        plan.cost.set(if (48..52).contains(&i) { 0.3 } else { 0.01 });
+    });
     assert_eq!(p.texts(Show::Final), [all(0..6)]);
     assert!(p.shown.iter().filter(|s| s.last > 2.0).all(|s| s.text == all(0..6)));
 }
@@ -339,14 +347,15 @@ fn the_draft_stays_when_the_final_text_loops_or_fails() {
         "settle" => "and so and so and so and so on".to_string(),
         _ => "the draft".to_string(),
     };
-    let p = play(Plan { text: Box::new(looping), ..Plan::default() }, say(4).quiet(PAUSE));
-    assert_eq!(p.texts(Show::Final), ["the draft"]);
-    let p = play(
-        Plan { fails: Box::new(|_, c| c == "settle"), ..Plan::default() },
-        say(4).quiet(PAUSE),
-    );
-    assert_eq!(p.texts(Show::Final), [all(0..4)]);
-    assert_eq!(p.trouble, 4);
+    for rules in both() {
+        let plan = Plan { text: Box::new(looping), ..Plan::default() };
+        let p = play_with(plan, rules.clone(), say(4).quiet(PAUSE), |_, _| {});
+        assert_eq!(p.texts(Show::Final), ["the draft"]);
+        let plan = Plan { fails: Box::new(|_, c| c == "settle"), ..Plan::default() };
+        let p = play_with(plan, rules, say(4).quiet(PAUSE), |_, _| {});
+        assert_eq!(p.texts(Show::Final), [all(0..4)]);
+        assert_eq!(p.trouble, 4);
+    }
 }
 
 #[test]
@@ -378,17 +387,19 @@ fn long_phrases_come_out_whole() {
 
 #[test]
 fn a_long_phrase_survives_failing_calls() {
-    for every in [2, 3, 5] {
-        let plan = Plan { fails: Box::new(move |n, _| n % every == 0), ..Plan::default() };
-        let p = play(plan, say(80).quiet(PAUSE));
-        assert_eq!(p.texts(Show::Final), [all(0..80)], "every {every}. call fails");
+    for rules in both() {
+        for every in [2, 3, 5] {
+            let plan = Plan { fails: Box::new(move |n, _| n % every == 0), ..Plan::default() };
+            let p = play_with(plan, rules.clone(), say(80).quiet(PAUSE), |_, _| {});
+            assert_eq!(p.texts(Show::Final), [all(0..80)], "every {every}. call fails");
+        }
+        // the part that was cut off can never be written: the draft of it stays
+        let plan = Plan { fails: Box::new(|_, c| c == "settle"), ..Plan::default() };
+        let p = play_with(plan, rules, say(50).quiet(PAUSE), |_, _| {});
+        let text = p.texts(Show::Final)[0].to_string();
+        let missing = (0..50).filter(|&i| !text.split(' ').any(|w| w == name(i))).count();
+        assert!(missing <= 1, "{text}");
     }
-    // the part that was cut off can never be written: the draft of it stays
-    let plan = Plan { fails: Box::new(|_, c| c == "settle"), ..Plan::default() };
-    let p = play(plan, say(50).quiet(PAUSE));
-    let text = p.texts(Show::Final)[0].to_string();
-    let missing = (0..50).filter(|&i| !text.split(' ').any(|w| w == name(i))).count();
-    assert!(missing <= 1, "{text}");
 }
 
 // From test_live.py: tiny work
@@ -417,11 +428,11 @@ fn the_card_stays_awake_through_a_pause_of_minutes() {
     let p = play(sleepy(), talk.clone());
     assert!(one(&p) <= 52, "{:?}", p.kinds());
     // without tiny work, a short word waits for the card
-    let rules = Rules { awake: None, ..Rules::murmur() };
+    let rules = Rules { awake: None, ..sparse() };
     let cold = play_with(sleepy(), rules, talk.clone(), |_, _| {});
     assert!(cold.calls("awake").is_empty());
     // to save power the card may rest after a minute: then the first sound wakes it
-    let rest = Rules { awake: Some(AwakeRules { rest: 60.0, every: 0.2 }), ..Rules::murmur() };
+    let rest = Rules { awake: Some(AwakeRules { rest: 60.0, every: 0.2 }), ..sparse() };
     let p = play_with(sleepy(), rest, talk, |_, _| {});
     assert!(one(&p) <= 52, "{:?}", p.kinds());
     let log = p.calls("awake");
@@ -435,7 +446,7 @@ fn the_card_stays_awake_through_a_pause_of_minutes() {
 fn a_rustle_before_the_word_wakes_the_card() {
     // The card needs three calls in a row before it is quick again
     let talk = Talk::default().quiet(31 * 100).values(&[0.3; 8]).say(0, 1).quiet(PAUSE);
-    let rest = Rules { awake: Some(AwakeRules { rest: 30.0, every: 0.2 }), ..Rules::murmur() };
+    let rest = Rules { awake: Some(AwakeRules { rest: 30.0, every: 0.2 }), ..sparse() };
     let p = play_with(sleepy(), rest, talk, |_, _| {});
     let began = 100.0 * 31.0 * BLOCK_S;
     assert!(p.calls("awake").iter().any(|&t| t > began && t < began + 2.0 * BLOCK_S));
@@ -520,26 +531,41 @@ fn two_phrases_close_together() {
     assert_eq!(p.texts(Show::Final), [all(0..3), all(3..6)]);
     assert!(p.kinds().iter().all(|k| k.0 == Show::Final || k.1 <= 52));
     // Even when the first one is slow to finish, the texts come in order
-    let p = play_with(
-        costs(0.01),
-        Rules::murmur(),
-        say(3).quiet(11).say(3, 3).quiet(PAUSE),
-        |i, plan| {
-            plan.cost.set(if (49..55).contains(&i) { 0.8 } else { 0.01 });
-        },
-    );
+    let p = play_with(costs(0.01), sparse(), say(3).quiet(11).say(3, 3).quiet(PAUSE), |i, plan| {
+        plan.cost.set(if (49..55).contains(&i) { 0.8 } else { 0.01 });
+    });
     assert_eq!(p.texts(Show::Final), [all(0..3), all(3..6)]);
 }
 
 #[test]
 fn noise_without_words_shows_nothing() {
-    let p =
-        play(Plan { text: Box::new(|_, _| "  ".into()), ..Plan::default() }, say(4).quiet(PAUSE));
-    assert!(p.shown.is_empty());
-    // A text that turns out to be nothing is taken back
-    let text = |_: &[f32], c: &str| if c == "settle" { String::new() } else { "hm".into() };
-    let p = play(Plan { text: Box::new(text), ..Plan::default() }, say(4).quiet(PAUSE));
-    assert_eq!(p.texts(Show::Final), [""]);
+    for rules in both() {
+        let blank = Plan { text: Box::new(|_, _| "  ".into()), ..Plan::default() };
+        let p = play_with(blank, rules.clone(), say(4).quiet(PAUSE), |_, _| {});
+        assert!(p.shown.is_empty());
+        // A text that turns out to be nothing is taken back
+        let text = |_: &[f32], c: &str| if c == "settle" { String::new() } else { "hm".into() };
+        let plan = Plan { text: Box::new(text), ..Plan::default() };
+        let p = play_with(plan, rules, say(4).quiet(PAUSE), |_, _| {});
+        assert_eq!(p.texts(Show::Final), [""]);
+    }
+}
+
+#[test]
+fn a_caption_that_was_nothing_does_not_stay() {
+    // The first drafts of a cough have a word, the later ones and all other texts have none
+    let cough = |sound: &[f32], call: &str| {
+        if call == "ahead" && sound.len() < 20 * BLOCK { "hm".to_string() } else { String::new() }
+    };
+    let plan = || Plan { text: Box::new(cough), ..Plan::default() };
+    let p = play_with(plan(), Rules::murmur(), say(4).quiet(PAUSE), |_, _| {});
+    let captions = p.texts(Show::Caption);
+    assert!(captions[0] == "hm" && captions.last() == Some(&""), "{captions:?}");
+    assert_eq!(p.shown.last().map(|s| (s.kind, s.text.as_str())), Some((Show::Final, "")));
+    // The person stops the program while the word stands there
+    let p = play_with(plan(), Rules::murmur(), say(1), |_, _| {});
+    assert_eq!(p.texts(Show::Caption).last(), Some(&"hm"));
+    assert_eq!(p.shown.last().map(|s| (s.kind, s.text.as_str())), Some((Show::Final, "")));
 }
 
 #[test]
@@ -555,10 +581,12 @@ fn a_failing_first_call_is_tried_again() {
 #[test]
 fn an_engine_that_hangs_for_a_while_loses_nothing() {
     // One call takes 40 s while the person goes on talking without a pause
-    let p = play_with(costs(0.01), Rules::murmur(), say(150).quiet(PAUSE), |i, plan| {
-        plan.cost.set(if (100..110).contains(&i) { 40.0 } else { 0.01 });
-    });
-    assert_eq!(p.texts(Show::Final), [all(0..150)]);
+    for rules in both() {
+        let p = play_with(costs(0.01), rules, say(150).quiet(PAUSE), |i, plan| {
+            plan.cost.set(if (100..110).contains(&i) { 40.0 } else { 0.01 });
+        });
+        assert_eq!(p.texts(Show::Final), [all(0..150)]);
+    }
 }
 
 #[test]
@@ -569,12 +597,7 @@ fn a_text_in_a_hurry_is_checked_after_it_is_shown() {
     };
     let plan =
         Plan { cost: Cell::new(0.03), unchecked: true, text: Box::new(text), ..Plan::default() };
-    let p = play_with(
-        plan,
-        Rules { deadline: 0.06, ..Rules::murmur() },
-        say(4).quiet(PAUSE),
-        |_, _| {},
-    );
+    let p = play_with(plan, Rules { deadline: 0.06, ..sparse() }, say(4).quiet(PAUSE), |_, _| {});
     let kinds: Vec<Show> = p.kinds().iter().map(|k| k.0).collect();
     assert_eq!(kinds, [Show::First, Show::Fixed, Show::Final]);
     assert_eq!(p.texts(Show::Final), [all(0..4)]);
@@ -582,9 +605,12 @@ fn a_text_in_a_hurry_is_checked_after_it_is_shown() {
 
 #[test]
 fn stopping_in_the_middle_of_a_phrase_writes_it() {
-    assert_eq!(play(costs(0.01), say(4)).texts(Show::Final), [all(0..4)]);
-    assert_eq!(play(costs(0.01), say(4).quiet(3)).texts(Show::Final), [all(0..4)]);
-    assert!(play(costs(0.01), Talk::default()).shown.is_empty());
+    for rules in both() {
+        let play = |talk| play_with(costs(0.01), rules.clone(), talk, |_, _| {});
+        assert_eq!(play(say(4)).texts(Show::Final), [all(0..4)]);
+        assert_eq!(play(say(4).quiet(3)).texts(Show::Final), [all(0..4)]);
+        assert!(play(Talk::default()).shown.is_empty());
+    }
 }
 
 // Other engines, each with its own rule. From test_early.py: values in the middle continue a
@@ -656,16 +682,62 @@ fn check_texts(p: &Played, count: usize) {
     }
 }
 
+/// The most time from the last sound before a pause to a text that heard it all.
+fn slowest_caption(p: &Played) -> u64 {
+    let ends = p.shown.iter().filter(|s| s.kind == Show::First);
+    let time = |end: &Shown| {
+        let whole = |s: &&Shown| s.phrase == end.phrase && s.to == end.to;
+        let first = p.shown.iter().find(whole).unwrap();
+        (1e3 * (first.at - end.last)).round() as u64
+    };
+    ends.map(time).max().unwrap()
+}
+
+#[test]
+fn a_caption_has_the_whole_text_before_the_pause_is_noticed() {
+    for cost in [0.008, 0.012, 0.015] {
+        for blocks in 1..60 {
+            let talk = Talk::default().quiet(3).values(&vec![0.9; blocks]).quiet(PAUSE);
+            let yes = Plan {
+                cost: Cell::new(cost),
+                text: Box::new(|_, _| "yes".into()),
+                ..Plan::default()
+            };
+            let p = play_with(yes, Rules::murmur(), talk, |_, _| {});
+            let slowest = slowest_caption(&p);
+            assert!(slowest as f64 <= 2e3 * cost, "{blocks} blocks, {cost}: {slowest} ms");
+        }
+    }
+    let p = play_with(costs(0.01), Rules::murmur(), say(6).quiet(PAUSE), |_, _| {});
+    assert_eq!(slowest_caption(&p), 10);
+    // the words come one after the other, and nothing is written while nobody talks
+    let captions = p.texts(Show::Caption);
+    assert!(captions.iter().any(|t| *t == all(0..3)) && captions.last() == Some(&&*all(0..6)));
+    assert!(p.calls("ahead").iter().all(|&t| t < (5.0 + 6.0 * 13.0 + 1.0) * BLOCK_S));
+}
+
+#[test]
+fn captions_do_not_make_the_first_text_late() {
+    for cost in [0.03, 0.05, 0.08, 0.15] {
+        let p = play_with(costs(cost), Rules::murmur(), say(4).quiet(PAUSE), |_, _| {});
+        let first = p.shown.iter().find(|s| matches!(s.kind, Show::First | Show::Late)).unwrap();
+        assert!(first.at - first.last <= 0.0705, "{cost}: {:?}", first.kind);
+        assert_eq!(p.texts(Show::Final), [all(0..4)]);
+    }
+}
+
 #[test]
 fn a_draft_from_before_a_cut_is_not_shown_twice() {
     // The person stops just after the cut at 15 s, while the engine is slow
     let mut late = 0;
     for slow in 10..40 {
-        let p = play_with(costs(0.01), Rules::murmur(), say(36).quiet(PAUSE), |i, plan| {
-            plan.cost.set(if i > 455 { 0.01 * f64::from(slow) } else { 0.01 });
-        });
-        check_texts(&p, 36);
-        late += p.texts(Show::Late).len();
+        for rules in both() {
+            let p = play_with(costs(0.01), rules, say(36).quiet(PAUSE), |i, plan| {
+                plan.cost.set(if i > 455 { 0.01 * f64::from(slow) } else { 0.01 });
+            });
+            check_texts(&p, 36);
+            late += p.texts(Show::Late).len();
+        }
     }
     assert!(late > 10, "{late}");
 }
@@ -678,16 +750,20 @@ fn whatever_is_said_no_word_is_lost_doubled_or_taken_back() {
         let some = |first| move || (first..=60).step_by(6).map(whatever_is_said).collect();
         let threads: Vec<_> = (1..=6).map(|first| s.spawn(some(first))).collect();
         let all = threads.into_iter().map(|t| t.join().unwrap());
-        worst.extend(all.flat_map(|part: Vec<Option<u64>>| part));
+        worst.extend(all.flat_map(|part: Vec<Option<[u64; 2]>>| part));
     });
     assert_eq!(worst.len(), 60);
     let hangs = worst.iter().filter(|w| w.is_none()).count();
-    let worst = worst.into_iter().flatten().max().unwrap();
+    let most = |k: usize| worst.iter().flatten().map(|w| w[k]).max().unwrap();
+    let (worst, late) = (most(0), most(1));
     assert!(hangs == 20 && worst <= 62, "{worst} ms");
+    // a call may be in the way, and then its own: 13 ms at most each
+    assert!(late <= 26, "{late} ms");
 }
 
-/// The slowest first text in milliseconds. None for an engine that sometimes takes very long.
-fn whatever_is_said(seed: u64) -> Option<u64> {
+/// The slowest first text without captions and the slowest caption, in milliseconds. None for an
+/// engine that sometimes takes very long.
+fn whatever_is_said(seed: u64) -> Option<[u64; 2]> {
     let mut next = chance(seed);
     let (mut talk, mut word) = (Talk::default().quiet(3), 0);
     while word < 150 {
@@ -712,10 +788,16 @@ fn whatever_is_said(seed: u64) -> Option<u64> {
             }
         })
         .collect();
-    let p = play_with(Plan::default(), Rules::murmur(), talk.quiet(PAUSE), |i, plan| {
-        plan.cost.set(costs[i]);
-    });
-    check_texts(&p, word);
-    let first = p.kinds().into_iter().filter(|k| matches!(k.0, Show::First | Show::Late));
-    (!slow).then(|| first.map(|k| k.1).max().unwrap())
+    let play = |rules, talk| {
+        let p = play_with(Plan::default(), rules, talk, |i, plan| plan.cost.set(costs[i]));
+        check_texts(&p, word);
+        p
+    };
+    let talk = talk.quiet(PAUSE);
+    let with = play(Rules::murmur(), talk.clone());
+    let without = play(sparse(), talk);
+    assert!(without.texts(Show::Caption).is_empty());
+    let kinds = without.kinds().into_iter();
+    let first = kinds.filter(|k| matches!(k.0, Show::First | Show::Late)).map(|k| k.1);
+    (!slow).then(|| [first.max().unwrap(), slowest_caption(&with)])
 }

@@ -56,6 +56,8 @@ both:
   --deadline MS      shows an unfinished text after this time
   --first-after N    quiet blocks of 32 ms before the first text (1)
   --pad N            lets the first text hear N more blocks like the last quiet one (0)
+  --captions 0       writes and shows the text only now and then while you talk, to save power
+                     (1, but 0 on battery)
   --instant N        shows a draft at once if at most N blocks of sound follow it (2), and then
                      checks it; 0: never
   --normal           does not raise this program, and an engine in another one, above others
@@ -69,8 +71,16 @@ struct Args {
 }
 
 const FLAGS: [&str; 4] = ["--texts", "--no-card", "--normal", "--keep-common"];
-const BOTH: [&str; 7] =
-    ["--names", "--awake", "--rest", "--deadline", "--first-after", "--pad", "--instant"];
+const BOTH: [&str; 8] = [
+    "--names",
+    "--awake",
+    "--rest",
+    "--deadline",
+    "--first-after",
+    "--pad",
+    "--instant",
+    "--captions",
+];
 const REPLAY: [&str; 8] =
     ["--model", "--name", "--rule", "--count", "--runs", "--run", "--silence", "--out"];
 
@@ -115,6 +125,7 @@ impl Args {
         rules.first = self.count("--first-after", rules.first)?.clamp(1, rules.pause);
         rules.pad = self.count("--pad", rules.pad)?.min(rules.keep);
         rules.instant = self.count("--instant", rules.instant)?;
+        rules.captions = self.count("--captions", rules.captions as usize)? > 0;
         if let Some(every) = self.number("--awake")? {
             let usual = rules.awake.unwrap_or_default();
             rules.awake = (every > 0.0).then_some(AwakeRules { every, ..usual });
@@ -326,6 +337,7 @@ fn dictate(args: &Args) -> Result<(), String> {
         let mut rules = Rules::murmur();
         if system::on_battery() {
             rules.awake = rules.awake.map(|a| AwakeRules { rest: 120.0, ..a });
+            rules.captions = false;
         }
         let rules = args.rules(rules)?;
         hear(&runner, rules, &mut detector, &keys.stop)?;

@@ -124,16 +124,19 @@ impl Murmur {
     fn record(&mut self) -> nano::gpu::Result<()> {
         let e = &mut self.engine;
         let hum: Vec<f32> = (0..16 * 16000).map(|i| (i as f32 * 0.07).sin() * 0.05).collect();
-        let (end, split) = (e.end, e.split_s);
+        let (end, split, guesses) = (e.end, e.split_s, e.guesses);
         for tiles in 1..=e.tiles().1 {
             let sound = &hum[..(tiles * 128 * 160).min(hum.len())];
             // texts without end, once written plainly and once in parts
             e.end = u32::MAX;
+            e.guesses = false; // both ways to do without a guess
             for split in [f32::INFINITY, split] {
                 e.split_s = split;
                 e.clip(sound)?;
             }
             (e.end, e.split_s) = (end, split);
+            e.guesses = guesses;
+            e.clip(sound)?;
             e.hear(sound)?;
             for rows in (16..WIDEST + 16).step_by(16) {
                 e.rows(rows)?;

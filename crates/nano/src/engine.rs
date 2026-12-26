@@ -1,18 +1,18 @@
 //! One phrase of sound in, word pieces out.
 
-use crate::draft::{Pieces, quiet_cuts};
+use crate::draft::{Lesson, Pieces, quiet_cuts};
 use crate::gpu::{Buffer, Error, Gpu, Pinned, Recording, Result, fail};
 use crate::model::{
-    Counts, HOP, LONGEST, Model, ROOM, Row, Rows, SOUND_TILES, STEPS, TEXTS, TILES, VOCABULARY,
-    WINDOW,
+    Counts, GUESS_FILE, HOP, LONGEST, Model, NOTHING, ROOM, Row, Rows, SOUND_TILES, STEPS, TEXTS,
+    TILES, VOCABULARY, WINDOW,
 };
+use crate::raised::Raised;
 use crate::voice::Detector;
 use crate::weights::Weights;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
 
 const EMPHASIS: f32 = 0.97;
 const DITHER: f32 = 1e-5;
@@ -25,19 +25,79 @@ pub const MOST: usize = ROOM - PROMPT.len();
 /// Below these the guard drops a text: the detector's highest value, and how much better the text
 /// fits the sound than no text does. The second pair is for texts without a short answer in them.
 const SURE: [(f32, f32); 2] = [(0.1, 2.0), (0.25, 3.0)];
+/// Longer sounds with a voice in them are not scored if they also have as many word pieces a second
+/// as slow speech; most speech has about 4. Made-up texts are short nearly always, and the score
+/// takes time where there is least to spare.
+const SCORED_S: f32 = 8.0;
+const DENSE: f32 = 1.5;
 
 /// Parts written side by side. Their texts are followed by those for other ways to go on.
-const PARTS: usize = 22;
+/// The short ones make the draft. The more there are, the sooner it is complete: each has only a
+/// word or two to write before the next one goes on.
+const PARTS: usize = SHORT + LONG;
+const SHORT: usize = 36;
+/// Parts that hear more, and so other mistakes. They only offer ways to go on.
+const LONG: usize = 12;
+/// Encoder frames that they hear, and that are at least between their starts.
+const LONG_HEARS: usize = 40;
+const LONG_APART: usize = 9;
 /// Most ways to go on in one step, from the joined draft and from the parts themselves.
 const WAYS: usize = 4;
 const OTHERS: usize = 5;
-/// Most word pieces checked in one step, on the likeliest way and on the others.
-const CHECK: usize = 48;
-const BRANCH: usize = 12;
+/// Most word pieces checked in one step on the likeliest way: once the draft is complete, and
+/// while it is still written. A step over 16, 32, 48, 64, 80 and 96 pieces takes 0.66, 0.70, 0.75,
+/// 0.87, 1.09 and 1.22 ms, so few are better than many.
+const CHECK: usize = 32;
+/// Most when places are free that cost nothing.
+const CHECK_MOST: usize = 48;
+const CHECK_EARLY: usize = 10;
+/// While it is still written, but all of the last check was right.
+const CHECK_ON: usize = 16;
+/// The same on other ways from the draft and from the parts.
+const BRANCH: usize = 3;
+const OTHER: usize = 4;
+/// So few pieces over the last full 16 are left out, if a step has at least so many without them.
+const SPILL: usize = 6;
+const NARROW: usize = 64;
 /// Most word pieces in one step: what text 0 lacks from the step before, all ways, all parts.
-pub const WIDEST: usize = 2 * CHECK + (WAYS - 1 + OTHERS) * BRANCH + PARTS;
+pub const WIDEST: usize = 2 * CHECK_MOST + (WAYS - 1) * BRANCH + OTHERS * OTHER + PARTS;
+/// Word pieces a second that a guessed draft must have. With fewer, though the model has begun to
+/// write, the guess has missed the talk, and the draft is written in parts.
+const SPARSE: f32 = 0.8;
+/// With a guessed draft: parts that begin where it goes wrong, once so many checks in a row found
+/// fewer than FEW right pieces.
+const HELPERS: usize = 6;
+const WEAK: usize = 2;
+const FEW: usize = 3;
 /// Most word pieces of a part. Parts of 3 s have about 15.
 const PART: usize = 60;
+/// Most word pieces of a short part: the next ones go on from there.
+const SHORT_PART: usize = 9;
+/// Short parts so far behind the check are not written any more.
+const BEHIND: usize = 1;
+
+/// Fits the pieces of all ways, beside `fixed` other rows, to the 16 that the card takes at once.
+/// A few too many are left out, from the last way on, which is the least likely one. Free places go
+/// to the first way, which may have up to `longest` pieces.
+fn fit_tiles(lens: &mut [usize], fixed: usize, longest: usize) {
+    let all = fixed + lens.iter().sum::<usize>();
+    let mut over = all % 16;
+    if (1..=SPILL).contains(&over) && all - over >= NARROW {
+        for len in lens.iter_mut().skip(1).rev() {
+            let less = over.min(*len);
+            *len -= less;
+            over -= less;
+        }
+        if let Some(first) = lens.first_mut().filter(|first| **first >= 16) {
+            *first -= over;
+        }
+    }
+    if longest > 0 {
+        let all = fixed + lens.iter().sum::<usize>();
+        let free = all.next_multiple_of(16) - all;
+        lens[0] += free.min(longest.saturating_sub(lens[0]));
+    }
+}
 
 /// The same faint noise for every phrase: PyTorch's normal numbers for seed 0, so that both
 /// engines hear the same.
@@ -98,7 +158,7 @@ impl Files {
 pub struct Engine {
     pub m: Model,
     pieces: Pieces,
-    voice: Arc<Mutex<Detector>>,
+    voice: Detector,
     noise: Vec<f32>,
     samples: Pinned<f32>,
     counts: Pinned<Counts>,
@@ -116,6 +176,10 @@ pub struct Engine {
     /// Encoder frames that a part hears on both sides of its cuts.
     pub before: usize,
     pub after: usize,
+    /// Tests set it, to spoil the second half of every guess.
+    pub misled: bool,
+    /// Draft with the guess layer, if there is one, and not in parts.
+    pub guesses: bool,
     /// Decoder steps of the last phrase.
     pub steps: usize,
 }
@@ -124,6 +188,8 @@ pub struct Engine {
 struct Text {
     row: Row,
     out: Vec<u32>,
+    /// Most word pieces.
+    most: usize,
     done: bool,
 }
 
@@ -139,8 +205,19 @@ pub struct Writing {
     near: usize,
     /// If the draft is still being written.
     parts: Vec<Text>,
-    /// What the parts have written, also once they are done.
-    wrote: Vec<Vec<u32>>,
+    /// The part that each piece of the draft came from, and whether all of these are done.
+    from: Vec<usize>,
+    drafted: bool,
+    /// So many of the parts make the draft.
+    joined: usize,
+    /// Corrections from the checks so far, for the next draft.
+    lessons: Vec<Lesson>,
+    /// The encoder frame of every piece of a guessed draft, as it was at first.
+    frames: Vec<usize>,
+    /// Checks in a row that found few right pieces.
+    weak: usize,
+    /// Everything checked last was right.
+    flows: bool,
     done: bool,
 }
 
@@ -166,7 +243,7 @@ impl Text {
         }
         self.out.push(new);
         let end = pieces.repeats_at(&self.out);
-        self.done = end < self.out.len() || end >= PART;
+        self.done = end < self.out.len() || end >= self.most;
         self.out.truncate(end);
     }
 }
@@ -186,25 +263,29 @@ impl Engine {
         let module = gpu.compile(source, &files.cache, files.compiler.as_deref())?;
         let weights = Weights::open(&files.model.join("model.safetensors"))?;
         let pieces = Pieces::load(&files.model.join("tokenizer.json"), VOCABULARY)?;
-        let m = Model::load(gpu, module, weights)?;
+        let file = files.model.join(GUESS_FILE);
+        let guess = file.exists().then(|| Weights::open(&file)).transpose()?;
+        let m = Model::load(gpu, module, weights, guess)?;
         let g = &m.gpu;
         let size = LONGEST * HOP + WINDOW;
         Ok(Engine {
             pieces,
-            voice: Arc::new(Mutex::new(Detector::open().map_err(Error)?)),
+            voice: Detector::open().map_err(Error)?,
             noise: noise(size),
             samples: g.pinned(size)?,
             counts: g.pinned(1)?,
             ahead: vec![],
             end: END,
             split_s: 1.5,
-            part_s: 0.4,
+            part_s: 0.2,
             before: 2,
-            after: 14,
+            after: 10,
             recorded: RefCell::default(),
             heard: 0,
             tiles: 0,
             steps: 0,
+            misled: false,
+            guesses: m.guesses(),
             m,
         })
     }
@@ -319,30 +400,35 @@ impl Engine {
         Ok(out)
     }
 
-    /// The first piece of text 0 and of every part, side by side.
-    fn open_texts(&mut self, parts: &[(usize, usize)]) -> Result<Vec<Text>> {
-        let whole = [(0, self.heard)];
-        let mut rows = vec![];
-        for (text, &(from, to)) in whole.iter().chain(parts).enumerate() {
-            let (text, from, to) = (text as i32, from as i32, to as i32);
-            let row = |(at, &id)| Row { id, text, at: at as i32, from, to, trunk: 0 };
-            rows.extend(PROMPT.iter().enumerate().map(row));
-        }
-        let first: Vec<u32> =
-            self.step(&rows, 1)?.chunks(PROMPT.len()).filter_map(|c| c.get(5)).copied().collect();
-        let text = |(row, &first): (&[Row], &u32)| Text {
-            row: row[5],
+    /// The first piece of text 0 and of every part, side by side. The parts share the start of
+    /// text 0 but for its last piece. The first `short` of them are short.
+    fn open_texts(&mut self, parts: &[(usize, usize)], short: usize) -> Result<Vec<Text>> {
+        const LAST: usize = PROMPT.len() - 1;
+        let mut rows: Vec<Row> = (0..LAST).map(|at| self.main_row(at, PROMPT[at])).collect();
+        let whole = self.main_row(LAST, PROMPT[LAST]);
+        rows.push(whole);
+        rows.extend(parts.iter().enumerate().map(|(i, &(from, to))| Row {
+            text: i as i32 + 1,
+            from: from as i32,
+            to: to as i32,
+            trunk: LAST as i32,
+            ..whole
+        }));
+        let first = self.step(&rows, 1)?[LAST..rows.len()].to_vec();
+        let text = |(i, (&row, first)): (usize, (&Row, u32))| Text {
+            row,
             done: first == self.end,
             out: if first == self.end { vec![] } else { vec![first] },
+            most: if (1..=short).contains(&i) { SHORT_PART } else { PART },
         };
-        Ok(rows.chunks(PROMPT.len()).zip(&first).map(text).collect())
+        Ok(rows[LAST..].iter().zip(first).enumerate().map(text).collect())
     }
 
-    /// Finishes text 0 without any draft.
-    fn go_on(&mut self, mut out: Vec<u32>) -> Result<Vec<u32>> {
+    /// Finishes text 0 without any draft, with so many steps in one go.
+    fn go_on(&mut self, mut out: Vec<u32>, most: usize) -> Result<Vec<u32>> {
         while out.len() < MOST {
             let at = PROMPT.len() + out.len() - 1;
-            let steps = STEPS.min(MOST - out.len());
+            let steps = most.min(MOST - out.len());
             let row = self.main_row(at, out[out.len() - 1]);
             let new: Vec<u32> = self.step(&[row], steps)?.iter().step_by(16).copied().collect();
             let end = new.iter().position(|&x| x == self.end);
@@ -354,10 +440,19 @@ impl Engine {
         Ok(out)
     }
 
+    /// The text that the guess layer reads from the phrase just heard, and the frame of each
+    /// piece. Its work must be over.
+    fn guess(&self) -> (Vec<u32>, Vec<usize>) {
+        let frames = &self.m.guessed[..self.heard];
+        let new = |i: usize| i == 0 || frames[i - 1] != frames[i];
+        let all = (0..frames.len()).filter(|&i| frames[i] != NOTHING && new(i));
+        all.map(|i| (frames[i], i)).unzip()
+    }
+
     /// The encoder frames that each part hears, from and to. No parts: a short phrase.
     fn parts(&self, audio: &[f32]) -> Vec<(usize, usize)> {
         let seconds = audio.len() as f32 / 16000.0;
-        let count = ((seconds / self.part_s).round() as usize).min(PARTS);
+        let count = ((seconds / self.part_s).round() as usize).min(SHORT);
         if seconds < self.split_s || count < 2 {
             return vec![];
         }
@@ -371,52 +466,97 @@ impl Engine {
             .collect()
     }
 
+    /// Longer and fewer parts over the whole phrase.
+    fn long_parts(&self) -> impl Iterator<Item = (usize, usize)> {
+        let heard = self.heard;
+        let apart = heard.div_ceil(LONG).max(LONG_APART);
+        (0..heard).step_by(apart).map(move |at| {
+            let from = at.min(heard.saturating_sub(LONG_HEARS));
+            (from, (from + LONG_HEARS).min(heard))
+        })
+    }
+
     /// The model's own text of a phrase. A short phrase is written plainly, a long one in parts
     /// that are then checked.
     pub fn clip(&mut self, audio: &[f32]) -> Result<Vec<u32>> {
+        self.clip_while(audio, |_| ())
+    }
+
+    /// `other` runs while the card hears the phrase, when this thread has nothing else to do. No
+    /// other thread: on a busy computer that one may have to wait long for a core.
+    fn clip_while(&mut self, audio: &[f32], other: impl FnOnce(&mut Self)) -> Result<Vec<u32>> {
         self.steps = 0;
         self.ahead.clear();
         if !self.hear(audio)? {
             return Ok(vec![]);
         }
-        let parts = self.parts(audio);
-        let mut texts = self.open_texts(&parts)?;
-        let Text { out, done, .. } = texts.remove(0);
-        if done || texts.is_empty() {
-            return if done { Ok(out) } else { self.go_on(out) };
+        other(self);
+        if !self.guesses {
+            return self.in_parts(audio);
         }
-        let near = out.len();
-        let mut w = Writing { out, near, kept: PROMPT.len(), parts: texts, ..Writing::default() };
+        let Text { out, done, .. } = self.open_texts(&[], 0)?.remove(0);
+        if done {
+            return Ok(out);
+        }
+        let (mut draft, frames) = self.guess();
+        if self.misled {
+            let half = draft.len() / 2;
+            draft[half..].iter_mut().for_each(|id| *id ^= 1);
+        }
+        if (draft.len() as f32) < SPARSE * audio.len() as f32 / 16000.0 {
+            return self.in_parts(audio);
+        }
+        let near = self.pieces.again(&draft, 0, &out);
+        let near = if near == 0 { usize::from(draft.first() == out.first()) } else { near };
+        let mut w = Writing { out, draft, near, frames, kept: PROMPT.len(), ..Writing::default() };
         self.finish(&mut w)
     }
 
-    /// `clip`, but no text for a sound in which nobody seems to talk. The voice is looked for
-    /// while the card writes, so that it takes no time of its own.
+    /// The text of the phrase just heard, from a draft that is written in parts.
+    fn in_parts(&mut self, audio: &[f32]) -> Result<Vec<u32>> {
+        let mut parts = self.parts(audio);
+        let joined = parts.len();
+        if joined > 0 {
+            parts.extend(self.long_parts());
+        }
+        let mut texts = self.open_texts(&parts, joined)?;
+        let Text { out, done, .. } = texts.remove(0);
+        if done || texts.is_empty() {
+            return if done { Ok(out) } else { self.go_on(out, STEPS) };
+        }
+        let near = out.len();
+        let mut w =
+            Writing { joined, out, near, kept: PROMPT.len(), parts: texts, ..Writing::default() };
+        self.finish(&mut w)
+    }
+
+    /// `clip`, but no text for a sound in which nobody seems to talk.
     pub fn spoken(&mut self, audio: &[f32]) -> Result<Vec<u32>> {
-        let voice = self.voice.clone();
-        let (text, value) = std::thread::scope(|s| {
-            let value = s.spawn(move || voice.lock().unwrap().highest(audio, SURE[1].0));
-            (self.clip(audio), value.join())
-        });
-        let (text, Ok(value)) = (text?, value) else { return fail("the voice check failed") };
-        Ok(if self.doubtful(value, &text)? { vec![] } else { text })
+        let _raised = Raised::new();
+        let mut value = 0.0;
+        let text = self.clip_while(audio, |e| value = e.voice.highest(audio, SURE[1].0))?;
+        Ok(if self.doubtful(audio, value, &text)? { vec![] } else { text })
     }
 
     /// Whether the model wrote words for a sound without any. Only for the final text of the
     /// phrase heard last.
     pub fn made_up(&mut self, audio: &[f32], text: &[u32]) -> Result<bool> {
-        let value = self.voice.lock().unwrap().highest(audio, SURE[1].0);
-        self.doubtful(value, text)
+        let value = self.voice.highest(audio, SURE[1].0);
+        self.doubtful(audio, value, text)
     }
 
     /// The detector hears no voice, or the text fits hardly better than none.
-    fn doubtful(&mut self, value: f32, text: &[u32]) -> Result<bool> {
+    fn doubtful(&mut self, audio: &[f32], value: f32, text: &[u32]) -> Result<bool> {
         if text.is_empty() {
             return Ok(false);
         }
         let (voice, fits) = SURE[!self.pieces.replies(text) as usize];
         if value < voice {
             return Ok(true);
+        }
+        let seconds = audio.len() as f32 / 16000.0;
+        if seconds > SCORED_S && text.len() as f32 >= DENSE * seconds {
+            return Ok(false);
         }
         let fit = self.fit(&[text, &PROMPT[..1]])?;
         Ok(fit[0] - fit[1] < fits)
@@ -437,6 +577,7 @@ impl Engine {
     /// After the last sound: hears the whole phrase and checks the text of `ahead` in one step.
     /// `Writing::text` may already be shown; `finish` then makes sure of it.
     pub fn first(&mut self, audio: &[f32]) -> Result<Writing> {
+        let _raised = Raised::new();
         let draft = std::mem::take(&mut self.ahead);
         if draft.is_empty() {
             let out = self.clip(audio)?;
@@ -453,29 +594,58 @@ impl Engine {
 
     /// The model's own text, once every piece is checked. Only for the phrase heard last.
     pub fn finish(&mut self, w: &mut Writing) -> Result<Vec<u32>> {
+        let _raised = Raised::new();
         while !w.done {
             self.check(w)?;
         }
         Ok(w.out.clone())
     }
 
+    /// A guessed draft that goes wrong gets a few parts that hear what comes next. They only offer
+    /// other ways to go on, and are written beside the checks.
+    fn help(&self, w: &mut Writing) {
+        let first = (w.near * w.frames.len() / w.draft.len().max(1)).min(w.frames.len() - 1);
+        let begin = w.frames[first].saturating_sub(2 * self.before);
+        let last = PROMPT.len() - 1;
+        let part = |i: usize| {
+            let from = begin + i * LONG_APART;
+            let to = (from + LONG_HEARS).min(self.heard);
+            let row = Row {
+                text: i as i32 + 1,
+                from: from as i32,
+                to: to as i32,
+                trunk: last as i32,
+                ..self.main_row(last, PROMPT[last])
+            };
+            (from + 2 < to).then_some(Text { row, out: vec![], most: PART, done: false })
+        };
+        w.parts = (0..HELPERS).filter_map(part).collect();
+        w.weak = 0;
+    }
+
     /// One step: checks the draft from where it is known to be right, and writes the parts on.
     fn check(&mut self, w: &mut Writing) -> Result<()> {
         let writing = w.parts.iter().any(|p| !p.done);
-        if !w.parts.is_empty() {
-            let texts: Vec<&[u32]> = w.parts.iter().map(|p| &p.out[..]).collect();
-            w.draft = self.pieces.join(&texts);
-            w.wrote = texts.iter().map(|t| t.to_vec()).collect();
-            if !writing {
-                w.parts.clear();
-            }
+        let drafting = w.parts[..w.joined].iter().any(|p| !p.done);
+        if !w.drafted && w.joined > 0 {
+            let texts: Vec<&[u32]> = w.parts[..w.joined].iter().map(|p| &p.out[..]).collect();
+            (w.draft, w.from) = self.pieces.join_from(&texts);
+            self.pieces.remember(&mut w.draft, &w.lessons);
+            w.drafted = !drafting; // from now on corrections stay
         }
+        let wrote: Vec<&[u32]> = w.parts.iter().map(|p| &p.out[..]).collect();
         let next = PROMPT.len() + w.out.len(); // the place of the next piece
         let places = self.pieces.meet(&w.draft, w.near, &w.out);
         let begun: Vec<&[u32]> = places.iter().map(|&p| &w.draft[p..]).collect();
-        let others = self.pieces.parts_after(&w.wrote, &w.out, &begun, OTHERS);
+        let others: Vec<Vec<u32>> = self
+            .pieces
+            .parts_after(&wrote, &w.out, &begun, OTHERS)
+            .into_iter()
+            .map(|way| way[..way.len().min(OTHER)].to_vec())
+            .collect();
         if places.is_empty() && others.is_empty() && !writing && w.kept + 1 == next {
-            w.out = self.go_on(std::mem::take(&mut w.out))?;
+            // the end is often next, and steps past it would be for nothing
+            w.out = self.go_on(std::mem::take(&mut w.out), 1)?;
             w.done = true;
             return Ok(());
         }
@@ -486,10 +656,21 @@ impl Engine {
         };
         let mut rows: Vec<Row> = (w.kept..next).map(known).collect();
         let last = rows.len() - 1;
+        let most = |i| match i {
+            0 if drafting && w.flows => CHECK_ON,
+            0 if drafting => CHECK_EARLY,
+            0 => CHECK,
+            _ => BRANCH,
+        };
+        let room = |from: usize| (w.draft.len() - from).min(ROOM - next);
+        let mut lens: Vec<usize> =
+            places.iter().enumerate().map(|(i, &from)| room(from).min(most(i))).collect();
+        lens.extend(others.iter().map(|way| way.len().min(ROOM - next)));
+        let fixed = rows.len() + w.parts.iter().filter(|p| !p.done).count();
+        let longest = places.first().map_or(0, |&from| room(from).min(CHECK_MOST));
+        fit_tiles(&mut lens, fixed, longest);
         let mut ways = vec![];
-        for (i, &from) in places.iter().enumerate() {
-            let most = if i == 0 { CHECK } else { BRANCH };
-            let len = (w.draft.len() - from).min(most).min(ROOM - next);
+        for (i, (&from, &len)) in places.iter().zip(&lens).enumerate() {
             ways.push((from, len, rows.len()));
             let (text, trunk) = if i == 0 { (0, 0) } else { ((PARTS + i) as i32, next as i32) };
             rows.extend(w.draft[from..][..len].iter().enumerate().map(|(k, &id)| Row {
@@ -499,8 +680,7 @@ impl Engine {
             }));
         }
         let mut tried = vec![];
-        for (i, way) in others.iter().enumerate() {
-            let len = way.len().min(BRANCH).min(ROOM - next);
+        for (i, (way, &len)) in others.iter().zip(&lens[places.len()..]).enumerate() {
             tried.push((&way[..len], rows.len()));
             let (text, trunk) = ((PARTS + WAYS + i) as i32, next as i32);
             rows.extend(way[..len].iter().enumerate().map(|(k, &id)| Row {
@@ -512,12 +692,27 @@ impl Engine {
         let first_part = rows.len();
         for p in w.parts.iter_mut().filter(|p| !p.done) {
             p.row.at = (PROMPT.len() + p.out.len() - 1) as i32;
-            p.row.id = p.out[p.out.len() - 1];
+            p.row.id = *p.out.last().unwrap_or(&PROMPT[PROMPT.len() - 1]);
             rows.push(p.row);
         }
         let answers = self.step(&rows, 1)?.to_vec();
         for (p, &new) in w.parts.iter_mut().filter(|p| !p.done).zip(&answers[first_part..]) {
             p.write(new, &self.pieces, self.end);
+        }
+        // Pieces taken from a branch have now been read by text 0 as well. A branch adds the same
+        // numbers in another order, so where two pieces are as good as equal it may choose the other
+        let place = |i: usize| (w.kept + i + 1).checked_sub(PROMPT.len()); // none: in the prompt
+        let other = |&i: &usize| place(i).is_some_and(|at| answers[i] != w.out[at]);
+        if let Some(i) = (0..last).find(other) {
+            w.out.truncate(place(i).unwrap_or(0));
+            w.done = answers[i] == self.end;
+            if !w.done {
+                w.out.push(answers[i]);
+            }
+            w.kept += i + 1;
+            w.near = self.pieces.again(&w.draft, w.near, &w.out);
+            w.flows = false;
+            return Ok(());
         }
         // The way on with the most right pieces, and what the model writes after them
         let (mut good, mut way) = (0, None);
@@ -541,11 +736,18 @@ impl Engine {
         }
         if let Some(end) = best[..=good].iter().position(|&x| x == self.end) {
             w.out.extend(&best[..end]);
-            w.done = true;
+            w.done = end == 0 || !by_part && matches!(way, Some((0, _)));
+            if !w.done {
+                // text 0 has the last word: it reads these pieces in the next step
+                w.kept = next;
+                w.near = self.pieces.again(&w.draft, w.near, &w.out);
+                w.flows = false;
+            }
             return Ok(());
         }
         w.out.extend(&best[..=good]);
         w.kept = next;
+        w.flows = false;
         if by_part {
             w.near = self.pieces.again(&w.draft, w.near, &w.out);
         } else if let Some((i, from)) = way {
@@ -553,9 +755,26 @@ impl Engine {
                 w.kept += good;
             }
             w.near = from + good;
-            if !writing {
-                self.pieces.repair(&mut w.draft, from, &best, good, self.end);
+            w.flows = i == 0 && good == ways[0].1;
+            let lessons = self.pieces.repair(&mut w.draft, from, &best, good, self.end);
+            if drafting {
+                w.lessons.extend(lessons);
             }
+        }
+        if !w.frames.is_empty() {
+            w.weak = if good < FEW { w.weak + 1 } else { 0 };
+            if w.weak >= WEAK && w.parts.iter().all(|p| p.done) {
+                self.help(w);
+            }
+        }
+        // What the check has passed needs no draft any more
+        let passed = w.from.get(w.near).map_or(0, |i| i.saturating_sub(BEHIND));
+        if passed > 0 {
+            let (start, short) = (w.parts[passed].row.from, w.joined);
+            let over = |(i, p): &(usize, &mut Text)| {
+                if *i < short { *i < passed } else { p.row.to <= start }
+            };
+            w.parts.iter_mut().enumerate().filter(over).for_each(|(_, p)| p.done = true);
         }
         w.done = w.out.len() >= MOST;
         w.out.truncate(MOST);
@@ -612,5 +831,28 @@ impl Engine {
 
     pub fn tiles(&self) -> (usize, usize) {
         (self.tiles, SOUND_TILES)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_fit_the_tiles() {
+        let fit = |mut lens: Vec<usize>, fixed, longest| {
+            fit_tiles(&mut lens, fixed, longest);
+            lens
+        };
+        // 4 over 80: the least likely ways lose their last pieces
+        assert_eq!(fit(vec![26, 3, 3, 2], 50, 48), [26, 3, 1, 0]);
+        // too many over, or a narrow step: nothing is left out, free places are used
+        assert_eq!(fit(vec![26, 3, 3], 58, 48), [32, 3, 3]);
+        assert_eq!(fit(vec![10, 3], 6, 40), [23, 3]);
+        assert_eq!(fit(vec![10, 3], 6, 12), [12, 3]);
+        // the first way gives only when it is long
+        assert_eq!(fit(vec![20], 64, 20), [16]);
+        assert_eq!(fit(vec![2], 64, 2), [2]);
+        assert_eq!(fit(vec![], 66, 0), Vec::<usize>::new());
     }
 }

@@ -130,3 +130,10 @@
 {"event": "study", "idea": "Let draft parts repeat themselves before they stop", "verdict": "failed", "reason": "Real loops got longer: 15.2 to 17.7 rounds on tuning calls.", "time": "2026-12-25T19:11:09+00:00"}
 {"event": "study", "idea": "Several rounds in one go on the card", "verdict": "failed", "reason": "Four take four times as long as one.", "time": "2026-12-25T19:11:09+00:00"}
 {"event": "study", "idea": "22 parts of 0.4 s, and every part's own words as ways to go on", "verdict": "kept", "reason": "Phrases over 18 rounds: 45 to 9 of 331 calls. Same text for 1088 of 1089 phrases.", "time": "2026-12-25T19:11:09+00:00"}
+{"event": "study", "idea": "A small trained layer that guesses the whole text from the encoder, checked by the model", "verdict": "kept", "reason": "Least gain on one phrase 11.0 to 14.8 times, same texts.", "time": "2026-12-26T03:44:00+00:00"}
+{"event": "study", "idea": "Showing the text after every 32 ms of sound while somebody talks", "verdict": "kept", "reason": "First text at least 69 times as soon as faster-whisper's on 32 phrases.", "time": "2026-12-26T03:44:00+00:00"}
+{"event": "study", "idea": "The voice check on the engine's own thread, which is raised for the phrase", "verdict": "kept", "reason": "Worst delay on a fully busy processor 73 to 5.8 ms.", "time": "2026-12-26T03:44:00+00:00"}
+{"event": "study", "idea": "The model's own head for word times as a draft", "verdict": "failed", "reason": "Only 12% of the words were right.", "time": "2026-12-26T03:44:00+00:00"}
+{"event": "study", "idea": "The norms folded into the weights", "verdict": "failed", "reason": "0.3 to 0.8 ms quicker, but one text of 577 changed.", "time": "2026-12-26T03:44:00+00:00"}
+{"event": "study", "idea": "Beam search over whole texts", "verdict": "failed", "reason": "8.52 to 8.24% word errors on 26 calls, 3.54 to 3.35% on 26 books.", "time": "2026-12-26T03:44:00+00:00"}
+{"event": "study", "idea": "The model's clean mode", "verdict": "failed", "reason": "Word errors on tuning calls 9.06 to 13.50%.", "time": "2026-12-26T03:44:00+00:00"}

@@ -411,6 +411,34 @@ Benchmark, 3 rounds in turns, middle run of each phrase. The last column divides
 
 Not tested: coughs, running on battery, real voices for the hard names.
 
+## 20. A guess of the whole text, and captions, December 25
+
+Goal: every phrase at least 12 times as fast as faster-whisper, and every first text 16 times as soon. Met below, with a trained file that is not in this repository.
+
+**The guess layer.** The slowest phrases needed 14 to 24 rounds, because their draft was written word by word. Now a small layer (3.9 million numbers, 7.5 MB) reads the finished encoder once and guesses all pieces of the text. The model still checks every piece, so a guess can cost or save time but not change a word. If a guess goes wrong twice in a row, a few parts begin to write from that place; if it is nearly empty, the draft is written in parts as before. The file `guess.safetensors` lies beside the model. **Without it Murmur works as before the layer:** 5 of 1089 phrases and 21 of 3267 single runs were under 12 times, the least 11.0 and 5.0, on a busier laptop.
+
+It was trained for 15 minutes on this laptop on 108 hours: 104 calls of [Earnings-22](https://github.com/revdotcom/speech-datasets/tree/main/earnings22) by Rev (CC BY-SA 4.0) and 39 hours of [LibriSpeech](https://www.openslr.org/12) train-other-500 (CC BY 4.0), with the engine's own texts as the answers. None of it is in the benchmark: the six calls tested here were left out, and so were six more for later tests and four to choose settings with. On calls it had not heard, 6.5% of its pieces were wrong, on books 8.6%. The model's own head for word times got 12% of the words right and was of no use as a draft.
+
+**Other changes for speed.** Rounds are fitted to the 16 rows that the card takes at once. The voice check no longer runs on a thread of its own: on a fully busy processor that thread was sometimes left waiting for up to 73 ms; the worst delay is now 5.8 ms. The engine raises its thread while it works on a phrase. **faster-whisper's program was given at least the same priority** in this benchmark and in the live test.
+
+Benchmark, 3 rounds in turns, faster-whisper / Murmur. "One phrase" is the least gain with the middle run of each phrase, "one run" the least of all single runs:
+
+| | Processor busy | Typical, times | Slowest 5%, times | Least, one phrase | Least, one run |
+|---|---|---|---|---|---|
+| Calls, 331 | 40% | 223.9 / 8.8 ms, 25.4 | 299.8 / 13.1 ms, 22.9 | 16.0 | 15.8 |
+| Books, 368 | 21% | 209.0 / 8.2 ms, 25.6 | 262.0 / 11.5 ms, 22.8 | 14.8 | 14.4 |
+| New speakers, 390 | 23% | 211.6 / 8.1 ms, 26.2 | 261.4 / 11.2 ms, 23.3 | 15.5 | 14.4 |
+
+**First text.** While somebody talks, the text so far is now written and shown after every 32 ms of sound, so the whole text mostly stands there before the pause is noticed. A text counts only if it heard the last sound. faster-whisper is timed as before, from the last sound through the pause, so this is a gain of showing text early as much as of a faster engine. 32 phrases, 8 s of silence before each recording, ms, typical / slowest 5% / slowest: faster-whisper 619.3 / 734.5 / 737.7, Murmur 6.5 / 7.8 / 8.7. The least gain on one phrase was 69. In 6 of 32 the first text was put right a moment later. The card used 18 W on average; on battery captions are off.
+
+**Accuracy did not change:** word errors 10.62% on calls, 3.13% on books, 2.11% on new speakers (faster-whisper 13.89, 4.36 and 2.52%), hard names 47 of 48. On 724 sounds of the guard's test (328 of them without words), 312 short answers and 316 clips of section 16 the texts are the same as before. Names nobody said, calls: 3, faster-whisper 1.
+
+**A correction.** The tuning clips called "new calls" since section 16 are other parts of the same six calls as the benchmark's, with the same people. Settings of the drafts were tuned on them. This cannot change a text, but the gains on calls may be a little better than on other calls.
+
+Tried and dropped: beam search (8.52 to 8.24% word errors on 26 calls, too little for its time), the model's "clean" mode (9.06 to 13.50%), the norms folded into the weights (0.3 to 0.8 ms quicker, but one text of 577 changed), and checking 48 or more pieces at once.
+
+Results: `lab/results/guess-benchmark.csv` and `guess-live.csv`, times only.
+
 ## Live app
 
 `cargo run --release -p live -- dictate ../models/nano` writes what the microphone hears. The microphone is off until you press Enter, and nothing is saved or sent.

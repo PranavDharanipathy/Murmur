@@ -52,9 +52,53 @@ pub fn read_names(text: &str) -> (Vec<String>, Vec<(String, Vec<String>)>) {
     (names, said)
 }
 
+/// A name put in for what was heard at this place, in bytes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Put {
+    pub at: usize,
+    pub heard: String,
+    pub name: String,
+}
+
+/// Puts names from an earlier text of the same phrase into a newer one, where the same words
+/// still stand at about the same place.
+pub fn put_again(text: &str, names: &[Put]) -> String {
+    const NEAR: usize = 20;
+    let mut out = text.to_string();
+    for put in names.iter().rev().filter(|p| !p.heard.is_empty()) {
+        let whole = |&at: &usize| {
+            let (before, after) = (&out[..at], &out[at + put.heard.len()..]);
+            !before.ends_with(char::is_alphanumeric) && !after.starts_with(char::is_alphanumeric)
+        };
+        let places = out.match_indices(&put.heard).map(|m| m.0).filter(whole);
+        let best = places.min_by_key(|at| at.abs_diff(put.at));
+        if let Some(at) = best.filter(|at| at.abs_diff(put.at) <= NEAR) {
+            out.replace_range(at..at + put.heard.len(), &put.name);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_stay_in_a_text_that_goes_on() {
+        let put = |at, heard: &str, name: &str| Put { at, heard: heard.into(), name: name.into() };
+        let names = [put(5, "sure von", "Siobhan"), put(18, "new", "Niamh")];
+        assert_eq!(put_again("Ask sure von, and new", &names), "Ask Siobhan, and Niamh");
+        assert_eq!(
+            put_again("Ask sure von and new to come", &names),
+            "Ask Siobhan and Niamh to come"
+        );
+        // not inside another word, not far away, and not if it was heard in another way
+        assert_eq!(put_again("Ask me about newer", &names), "Ask me about newer");
+        let far = "Ask me and all the others to bring something new";
+        assert_eq!(put_again(far, &names), far);
+        assert_eq!(put_again("\u{e9}\u{e9}\u{e9} new", &names), "\u{e9}\u{e9}\u{e9} Niamh");
+        assert_eq!(put_again("", &names), "");
+    }
 
     #[test]
     fn stuck_texts() {

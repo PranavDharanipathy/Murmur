@@ -24,6 +24,14 @@ pub struct Screen {
 impl Screen {
     /// What to print for a text, in a console of this width.
     pub fn text(&mut self, new: &Shown, width: usize) -> String {
+        // A caption that did not change needs no drawing, only the newer time
+        if new.kind == Show::Caption
+            && let Some(line) = self.open.iter_mut().find(|l| l.phrase == new.phrase)
+            && line.text == new.text
+        {
+            (line.to, line.milliseconds) = (new.to, 1e3 * (new.at - new.last));
+            return String::new();
+        }
         let mut out = self.erase();
         let milliseconds = 1e3 * (new.at - new.last);
         match self.open.iter_mut().find(|l| l.phrase == new.phrase) {
@@ -153,6 +161,24 @@ mod tests {
         // a phrase that turns out to be nothing leaves nothing
         let text = show(shown(2, Show::Final, "", 20, 1.32));
         assert!(text.ends_with("||"), "{text}");
+    }
+
+    #[test]
+    fn a_caption_is_drawn_only_when_it_changes() {
+        let (mut screen, mut console) = (Screen::default(), Console::new(20));
+        console.print(&screen.text(&shown(1, Show::Caption, "one", 5, 1.01), 20));
+        assert_eq!(console.text(), "one");
+        assert_eq!(screen.text(&shown(1, Show::Caption, "one", 9, 1.02), 20), "");
+        console.print(&screen.text(&shown(1, Show::Caption, "one two", 12, 1.03), 20));
+        assert_eq!(console.text(), "one two");
+        // it was nothing after all
+        console.print(&screen.text(&shown(1, Show::Caption, "", 14, 1.04), 20));
+        assert_eq!(console.text(), "");
+        // the note has the time of the caption that heard the end, though it was not drawn
+        console.print(&screen.text(&shown(1, Show::Caption, "one", 16, 1.05), 20));
+        assert_eq!(screen.text(&shown(1, Show::Caption, "one", 18, 1.007), 20), "");
+        console.print(&screen.text(&shown(1, Show::Final, "one", 18, 1.32), 20));
+        assert!(console.text().starts_with("one|7 ms after"), "{}", console.text());
     }
 
     #[test]

@@ -1,13 +1,14 @@
 //! The Rust engine with its tokenizer and the names a person expects.
 
 use crate::path::RATE;
+use crate::texts::{Put, put_again};
 use crate::work::Engine;
 use nano::engine::{Engine as Nano, Files, MOST, PROMPT, WIDEST, Writing};
 use nano::model::{TEXTS, TILES};
 use nano::tokenizer::Tokenizer;
 use std::path::Path;
 use std::rc::Rc;
-use words::correct::{Names, Room, score_in_steps};
+use words::correct::{Change, Names, Room, score_in_steps};
 use words::known::KnownNames;
 
 type IsUsual = Box<dyn Fn(&str) -> bool>;
@@ -18,6 +19,9 @@ pub struct Murmur {
     names: Option<Names<IsUsual>>,
     /// The first text that is shown but not yet checked.
     writing: Option<Writing>,
+    /// Names put into the newest text of this phrase. Captions are written too often to compare
+    /// names each time.
+    put: Vec<Put>,
 }
 
 /// What the engine compares in one step.
@@ -44,7 +48,7 @@ impl Murmur {
             names
         });
         let engine = Nano::open(&Files::of(model)).map_err(|e| e.0)?;
-        let mut murmur = Murmur { engine, tokenizer, names, writing: None };
+        let mut murmur = Murmur { engine, tokenizer, names, writing: None, put: vec![] };
         murmur.warm().map_err(|e| e.0)?;
         Ok(murmur)
     }
@@ -54,16 +58,19 @@ impl Murmur {
     fn warm(&mut self) -> nano::gpu::Result<()> {
         let e = &mut self.engine;
         let hum: Vec<f32> = (0..16 * RATE).map(|i| (i as f32 * 0.07).sin() * 0.05).collect();
-        let (end, split) = (e.end, e.split_s);
+        let (end, split, guesses) = (e.end, e.split_s, e.guesses);
         for tiles in 1..=e.tiles().1 {
             let sound = &hum[..(tiles * 128 * 160).min(hum.len())];
             // texts without end, once written plainly and once in parts
             e.end = u32::MAX;
+            e.guesses = false; // both ways to do without a guess
             for plainly in [f32::INFINITY, split] {
                 e.split_s = plainly;
                 e.clip(sound)?;
             }
             (e.end, e.split_s) = (end, split);
+            e.guesses = guesses;
+            e.clip(sound)?;
             e.hear(sound)?;
             for rows in (16..WIDEST + 16).step_by(16) {
                 e.rows(rows)?;
@@ -84,14 +91,21 @@ impl Murmur {
         let encode = |text: &str| tokenizer.encode(text);
         let fixed =
             names.fix(&text, |texts| score_in_steps(texts, STEP, encode, |t| engine.fit(t)));
-        fixed.map_or(text, |f| f.text) // without the score the text stays as it was
+        let Ok(fixed) = fixed else { return text }; // without the score it stays as it was
+        let put = |c: &Change| Put { at: c.at.start, heard: c.heard.clone(), name: c.name.clone() };
+        self.put = fixed.changes.iter().map(put).collect();
+        fixed.text
     }
 }
 
 impl Engine for Murmur {
+    fn begin(&mut self) {
+        self.put.clear();
+    }
+
     fn ahead(&mut self, sound: &[f32]) -> Result<String, String> {
         let ids = self.engine.ahead(sound).map_err(|e| e.0)?;
-        Ok(self.text(&ids))
+        Ok(put_again(&self.text(&ids), &self.put))
     }
 
     fn first(&mut self, sound: &[f32], hurry: bool) -> Result<(String, bool), String> {
@@ -104,7 +118,7 @@ impl Engine for Murmur {
         if writing.done() {
             return Ok((self.named(&writing.text()), true));
         }
-        let text = self.text(&writing.text());
+        let text = put_again(&self.text(&writing.text()), &self.put);
         self.writing = Some(writing);
         Ok((text, false))
     }

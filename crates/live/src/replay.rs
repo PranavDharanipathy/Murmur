@@ -165,9 +165,15 @@ pub struct Row {
     pub wrong: Option<[usize; 2]>,
 }
 
+/// A text from before the final one. An empty one only takes back another.
+fn is_early(s: &&Shown) -> bool {
+    matches!(s.kind, Show::Caption | Show::First | Show::Late) && !s.text.is_empty()
+}
+
 /// Finds the texts for each phrase. The first text is the one shown after the phrase's last
 /// sound: texts from pauses inside the phrase do not count, and an unfinished text shown by the
-/// deadline does. Without any, the final text is the first one.
+/// deadline does. A caption counts if it heard the last sound too. Without any, the final text is
+/// the first one.
 pub fn rows(set: &Set, plan: &Plan, shown: &[Shown], began: f64) -> Vec<Row> {
     let mut out = vec![];
     for (k, r) in set.recordings.iter().enumerate() {
@@ -178,11 +184,10 @@ pub fn rows(set: &Set, plan: &Plan, shown: &[Shown], began: f64) -> Vec<Row> {
             let (first, last) = (base + first, base + last);
             let ended = began + last as f64 / RATE as f64;
             let heard = |s: &&Shown| s.from < last && s.to > first && s.to >= last;
-            let early = |s: &&Shown| matches!(s.kind, Show::First | Show::Late);
             let texts = shown.iter().filter(heard).filter(|s| s.to <= next.max(last + BLOCK));
-            let newest = texts.clone().filter(early).map(|s| s.to).max();
+            let newest = texts.clone().filter(is_early).map(|s| s.to).max();
             let settled = shown.iter().filter(heard).find(|s| s.kind == Show::Final).cloned();
-            let early = texts.clone().filter(early).find(|s| Some(s.to) == newest).cloned();
+            let early = texts.clone().filter(is_early).find(|s| Some(s.to) == newest).cloned();
             let text = early.or_else(|| settled.clone());
             let ms = |s: &Option<Shown>| s.as_ref().map(|s| 1e3 * (s.at - ended));
             let (first_ms, final_ms) = (ms(&text), ms(&settled));
@@ -206,8 +211,8 @@ pub fn rows(set: &Set, plan: &Plan, shown: &[Shown], began: f64) -> Vec<Row> {
     out
 }
 
-/// Word errors of these recordings together: of the last text shown before each final one, and of
-/// the final ones. Counted as in score_live.py.
+/// Word errors of these recordings together: of the first text that heard all of each phrase, which
+/// is the one that `rows` times, and of the final ones. Counted as in score_live.py.
 pub fn errors(set: &Set, plan: &Plan, shown: &[Shown], which: Range<usize>) -> [WordErrors; 2] {
     let mut pairs = [vec![], vec![]];
     for k in which {
@@ -217,9 +222,11 @@ pub fn errors(set: &Set, plan: &Plan, shown: &[Shown], which: Range<usize>) -> [
         let here = |s: &&Shown| (from..to).contains(&(s.to - 1));
         let (mut firsts, mut finals) = (vec![], vec![]);
         for end in shown.iter().filter(here).filter(|s| s.kind == Show::Final) {
-            let early =
-                |s: &&Shown| s.phrase == end.phrase && matches!(s.kind, Show::First | Show::Late);
-            firsts.push(shown.iter().rev().find(early).unwrap_or(end).text.as_str());
+            let here = |s: &&Shown| s.phrase == end.phrase && s.to >= end.to;
+            let early = || shown.iter().filter(here).filter(is_early);
+            let newest = early().map(|s| s.to).max();
+            let first = early().find(|s| Some(s.to) == newest);
+            firsts.push(first.unwrap_or(end).text.as_str());
             finals.push(end.text.as_str());
         }
         let said = normalize(&r.text);
@@ -257,6 +264,7 @@ pub fn line(set: &Set, row: &Row, labels: &Labels, cards: &[(f64, Card)]) -> Val
     put("final_ms", json!(row.final_ms.map(round)));
     let kind = row.first.as_ref().map(|s| match s.kind {
         Show::Late => "late",
+        Show::Caption => "caption",
         Show::Final => "final",
         _ => "first",
     });
@@ -377,6 +385,31 @@ mod tests {
         assert!(row.get("first").is_none() && row.get("final").is_none());
         labels.texts = true;
         assert_eq!(line(&set, &rows[1], &labels, &[])["final"], "plum fig");
+    }
+
+    #[test]
+    fn the_errors_are_those_of_the_text_that_was_timed() {
+        let set = set();
+        let plan = Plan::new(&set, 0.0);
+        let shown = [
+            text(Show::Caption, 1, "apple", 500, 9000, 0.6),
+            text(Show::Caption, 1, "apple bear", 500, 16000, 1.01),
+            text(Show::Caption, 1, "", 500, 16000, 1.02), // takes it back
+            text(Show::First, 1, "apple pear", 500, 16000, 1.05),
+            text(Show::Final, 1, "apple pear", 500, 16000, 1.32),
+        ];
+        let rows = rows(&set, &plan, &shown, 0.0);
+        assert_eq!(rows[0].first.as_ref().unwrap().text, "apple bear");
+        let [first, last] = errors(&set, &plan, &shown, 0..1);
+        assert_eq!((first.substitutions, last.substitutions), (1, 0));
+        // a text that did not hear the end is not timed, so its errors do not count either
+        let shown = [shown[0].clone(), shown[4].clone()];
+        assert_eq!(
+            super::rows(&set, &plan, &shown, 0.0)[0].first.as_ref().unwrap().text,
+            "apple pear"
+        );
+        let [first, last] = errors(&set, &plan, &shown, 0..1);
+        assert_eq!(first.deletions, last.deletions);
     }
 
     #[test]

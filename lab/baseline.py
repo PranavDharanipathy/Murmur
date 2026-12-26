@@ -4,6 +4,7 @@ Started by the benchmark (crates/bench), which speaks to all engines in the same
 of JSON per message on stdin, followed by the samples of a phrase as raw floats, and one line of
 JSON per answer on stdout. The messages are described in crates/bench/src/engines.rs.
 """
+import ctypes
 import json
 import os
 import subprocess
@@ -119,7 +120,23 @@ def answer(engine, message, sound):
     return dict(text=text, ms=ms, retries=engine.retries)
 
 
+def raised():
+    """The Rust Murmur raises its thread for each phrase, to the same standing among all threads
+    that a program above normal has. The engines here get that for all threads, all the time.
+    """
+    if os.name == "nt":
+        kernel = ctypes.windll.kernel32
+        kernel.GetCurrentProcess.restype = ctypes.c_void_p
+        if not kernel.SetPriorityClass(
+            ctypes.c_void_p(kernel.GetCurrentProcess()), 0x8000
+        ):
+            raise OSError(
+                "this engine could not be raised, so the comparison is not fair"
+            )
+
+
 def main():
+    raised()
     out = os.fdopen(os.dup(sys.stdout.fileno()), "wb")  # libraries may print to stdout
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     engine = None

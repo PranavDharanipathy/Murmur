@@ -4,6 +4,7 @@ pub mod draft;
 pub mod engine;
 pub mod gpu;
 pub mod model;
+pub mod raised;
 pub mod tokenizer;
 pub mod voice;
 pub mod weights;

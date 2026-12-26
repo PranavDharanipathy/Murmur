@@ -23,13 +23,14 @@ REPOSITORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."
 
 
 def above_normal():
-    """What `live` asks of Windows for itself: more priority, no slower cores."""
+    """What `live` asks of Windows for itself, no slower cores, and a priority that is not below
+    that of its engine, whose thread is raised once more for each phrase."""
     kernel = ctypes.windll.kernel32
     kernel.GetCurrentProcess.restype = ctypes.c_void_p
     me = ctypes.c_void_p(kernel.GetCurrentProcess())
     never = (ctypes.c_uint32 * 3)(1, 1 | 4, 0)
     kernel.SetProcessInformation(me, 4, never, ctypes.sizeof(never))
-    if not kernel.SetPriorityClass(me, 0x8000):
+    if not kernel.SetPriorityClass(me, 0x80):
         print("the other engine could not be raised", file=sys.stderr)
 
 

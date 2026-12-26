@@ -645,7 +645,7 @@ struct Row {
     int id, text, at, from, to, trunk;
 };
 #define ROOM 10  // tiles of places in a text
-#define TEXTS 32
+#define TEXTS 64
 struct Rows { // 16 of them; for all together the texts, their last places, and the sound tiles
     int texts, from, to, none;
     int text[TEXTS], last[TEXTS];
@@ -914,6 +914,34 @@ KERNEL next_pick(u64 *best, u32 *ids, u32 *out, const Rows *rows, int shift, int
     best[i] = 0;
     out[shift * mt * 16 + i] = id;
     if (r.text >= 0 && to < ROOM * 16) ids[r.text * ROOM * 16 + to] = id;
+}
+
+// The guess layer's last step: the likeliest piece of every encoder frame, which is already in
+// `best`, or NOTHING if the row for "no new piece here" (`blank`, with the norm's weight in it)
+// scores higher. One warp per 16 frames.
+KERNEL guess_pick(const uint4 *x, const float *blank, u64 *best, u32 *out, int kt, float eps) {
+    const u32 NOTHING = ~0u;
+    int m = blockIdx.x, t = threadIdx.x, g = t >> 2, q = t & 3;
+    float dot[2] = {0, 0}, size[2] = {0, 0};
+    for (int k = 0; k < kt; k++) {
+        uint4 v = x[(m * kt + k) * 32 + t];
+        const float *w = blank + k * 16 + 2 * q;
+        u32 left[2] = {v.x, v.y}, right[2] = {v.z, v.w};
+        for (int h = 0; h < 2; h++) {
+            dot[h] += low(left[h]) * w[0] + high(left[h]) * w[1] + low(right[h]) * w[8] +
+                      high(right[h]) * w[9];
+            size[h] += square(left[h]) + square(right[h]);
+        }
+    }
+    for (int h = 0; h < 2; h++) {
+        float nothing = row_sum(dot[h]) / sqrtf(row_sum(size[h]) / (kt * 16) + eps);
+        if (q) continue;
+        int i = m * 16 + g + 8 * h;
+        u32 r = (u32)(best[i] >> 32); // see `rank`
+        float value = bits(r & 0x80000000 ? r ^ 0x80000000 : ~r);
+        out[i] = nothing > value ? NOTHING : ~(u32)best[i];
+        best[i] = 0;
+    }
 }
 
 // Log probability of the piece after each row: first the largest value and the sum of 64

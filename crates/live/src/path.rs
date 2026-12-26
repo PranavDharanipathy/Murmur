@@ -1,8 +1,10 @@
 //! When to listen, when to write, when to show. No threads, no clock and no engine here: sound,
 //! answers and the time come in, jobs and events go out, so everything can be tested exactly.
 //!
-//! While someone talks, the phrase so far is written about every 0.2 s, and once more as the
-//! voice fades. At the first quiet block (32 ms) the phrase is written again and shown. If the
+//! While someone talks, the phrase so far is written and shown after every block of sound
+//! (32 ms), so the whole text stands there as soon as the last block is written, before anyone
+//! can know that it was the last. To save power it can also be written about every 0.2 s only.
+//! At the first quiet block the phrase is written again, and shown if it is different. If the
 //! engine is late, the newest draft is shown by the deadline and put right later. The final text
 //! hears 6 quiet blocks and is ready before the pause (0.3 s) is certain; it is dropped if the
 //! person talks on. A phrase without a pause is cut at its quietest place before the engine's
@@ -32,7 +34,9 @@ pub fn quiet_after(speech: f32, quiet: usize) -> usize {
 pub struct Rules {
     /// Write while the person talks, and show a first text before the pause is certain.
     pub early: bool,
-    /// Seconds between two drafts, and before the first one.
+    /// Show every draft while the person talks, and write one after every block of sound.
+    pub captions: bool,
+    /// Seconds between two drafts, and before the first one, without captions.
     pub every: f64,
     pub start: f64,
     /// The largest share of the time that drafts may take.
@@ -65,6 +69,7 @@ impl Rules {
     pub fn murmur() -> Rules {
         Rules {
             early: true,
+            captions: true,
             every: 0.2,
             start: 0.0,
             share: 0.25,
@@ -86,12 +91,28 @@ impl Rules {
     pub fn python() -> Rules {
         let start = 0.35 - LEAD as f64 * BLOCK_S;
         let murmur = Rules::murmur();
-        Rules { start, accept: 2, instant: 0, deadline: 0.095, settle: 10, awake: None, ..murmur }
+        Rules {
+            start,
+            captions: false,
+            accept: 2,
+            instant: 0,
+            deadline: 0.095,
+            settle: 10,
+            awake: None,
+            ..murmur
+        }
     }
 
     /// An engine that needs the whole pause, such as faster-whisper. It hears all of it.
     pub fn pause() -> Rules {
-        Rules { early: false, settle: 10, keep: 10, awake: None, ..Rules::murmur() }
+        Rules {
+            early: false,
+            captions: false,
+            settle: 10,
+            keep: 10,
+            awake: None,
+            ..Rules::murmur()
+        }
     }
 }
 
@@ -137,6 +158,8 @@ pub struct Answer {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Show {
+    /// The text so far, while the person talks.
+    Caption,
     First,
     /// Shown by the deadline; the end of the phrase may be missing.
     Late,
@@ -203,8 +226,10 @@ struct Phrase {
     faded: Option<usize>,
     accept: bool,
     due: f64,
-    /// Samples given to the newest draft, and heard by the one that is written.
+    /// Samples given to the newest draft, when the last of them arrived, and samples heard by the
+    /// one that is written.
     asked: usize,
+    asked_at: f64,
     heard: usize,
     draft: String,
     first: Step,
@@ -214,6 +239,8 @@ struct Phrase {
     shown: Option<String>,
     /// Characters of the text on the screen, also of one from before the person talked on.
     seen: usize,
+    /// Some text of this phrase was on the screen, so it needs a final one, even an empty one.
+    drawn: bool,
     /// The shown text may still be put right before the final one.
     open: bool,
     over: bool,
@@ -275,7 +302,7 @@ impl Phrase {
     }
 
     fn event(&mut self, kind: Show, text: String, at: f64, rested: f64) -> Event {
-        self.seen = text.chars().count();
+        (self.seen, self.drawn) = (text.chars().count(), true);
         let (phrase, last, from, to) = (self.id, self.last, self.from, self.to);
         Event::Text(Shown { kind, phrase, text, at, last, from, to, rested })
     }
@@ -411,6 +438,7 @@ impl Path {
             accept: false,
             due: at + self.rules.start,
             asked: 0,
+            asked_at: at,
             heard: 0,
             draft: String::new(),
             first: Step::No,
@@ -419,6 +447,7 @@ impl Path {
             tries: 0,
             shown: None,
             seen: 0,
+            drawn: false,
             open: false,
             over: false,
         });
@@ -508,7 +537,7 @@ impl Path {
             && p.sound.len() > p.asked
             && (p.fading || now >= p.due)
         {
-            p.asked = p.sound.len();
+            (p.asked, p.asked_at) = (p.sound.len(), p.last);
             p.faded = if p.fading { Some(p.asked) } else { p.faded };
             p.fading = false;
             self.counts.drafts += 1;
@@ -545,7 +574,11 @@ impl Path {
             Kind::Awake => {}
             Kind::Ahead => {
                 let gap = (spent * (1.0 / rules.share - 1.0)).min(0.4);
-                p.due = (a.began + rules.every).max(a.ended + gap);
+                p.due = if rules.captions {
+                    a.ended
+                } else {
+                    (a.began + rules.every).max(a.ended + gap)
+                };
                 let good = text.filter(|t| !stuck(t));
                 if let (Some(cut), Some(text)) = (&mut p.cut, &good) {
                     // asked before the cut, so it heard the part that was cut off as well
@@ -555,6 +588,9 @@ impl Path {
                     (p.draft, p.heard) = (text, a.heard);
                 } else if p.accept && p.faded == Some(a.heard) {
                     (p.first, p.accept) = (Step::Wanted, false);
+                }
+                if rules.captions && p.quiet == 0 && p.cut.is_none() && p.heard == a.heard {
+                    shown = p.caption(a.ended, rested);
                 }
                 if p.first == Step::Wanted {
                     shown = p.show_instantly(rules.instant, a.ended); // it ended just before
@@ -628,7 +664,7 @@ impl Path {
     fn finish(&mut self, now: f64) {
         while let Some(p) = self.phrases.front_mut().filter(|p| p.over) {
             let Some(text) = p.settled.take() else { return };
-            if !text.is_empty() || p.shown.is_some() || !p.parts.is_empty() {
+            if !text.is_empty() || p.drawn || !p.parts.is_empty() {
                 let event = p.event(Show::Final, text, now, self.rested);
                 self.events.push_back(event);
             }
@@ -654,6 +690,18 @@ impl Path {
 }
 
 impl Phrase {
+    /// The newest draft, for the sound that it heard. An empty one takes back what was shown.
+    fn caption(&mut self, at: f64, rested: f64) -> Option<Event> {
+        let text = self.with(&self.draft);
+        if text.is_empty() && self.seen == 0 {
+            return None;
+        }
+        (self.seen, self.drawn) = (text.chars().count(), true);
+        let to = self.to - (self.sound.len() - self.heard).min(self.to - self.from);
+        let (kind, phrase, last, from) = (Show::Caption, self.id, self.asked_at, self.from);
+        Some(Event::Text(Shown { kind, phrase, text, at, last, from, to, rested }))
+    }
+
     /// Shows the newest draft if at most this many blocks of sound came after it.
     fn show_instantly(&mut self, most: usize, at: f64) -> Option<Event> {
         let near = self.heard > 0 && self.sound.len() - self.heard <= most * BLOCK;

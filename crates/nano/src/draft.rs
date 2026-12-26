@@ -27,6 +27,10 @@ const REPLIES: [&str; 13] = [
 /// Nobody says more words in a second for long.
 const FASTEST: f32 = 6.0;
 
+/// What a check taught about a draft: the two pieces before, the one in the draft, and what the
+/// model wants in its place.
+pub type Lesson = ([u32; 2], u32, Vec<u32>);
+
 const LETTERS: u8 = 1;
 const WORD: u8 = 2; // letters or digits
 const STOP: u8 = 4; // ends a sentence
@@ -125,21 +129,29 @@ impl Pieces {
     /// The parts as one text, with small letters where a sentence goes on. Neighbours hear a
     /// little of the same sound, so what both wrote is kept once.
     pub fn join(&self, parts: &[&[u32]]) -> Vec<u32> {
-        let mut out: Vec<u32> = vec![];
-        for part in parts {
+        self.join_from(parts).0
+    }
+
+    /// The same, and the part that each piece came from.
+    pub fn join_from(&self, parts: &[&[u32]]) -> (Vec<u32>, Vec<usize>) {
+        let (mut out, mut from): (Vec<u32>, Vec<usize>) = (vec![], vec![]);
+        for (i, part) in parts.iter().enumerate() {
             let Some(&first) = part.first() else { continue };
             let (keep, skip) = self.overlap(&out, part);
             out.truncate(keep);
+            from.truncate(keep);
             if skip > 0 {
                 out.extend(&part[skip..]);
+                from.resize(out.len(), i);
                 continue;
             }
             let goes_on = out.last().is_some_and(|&l| !self.is(l, STOP));
             let lower = goes_on && !self.is(first, ALWAYS_BIG);
             out.push(if lower { self.small[first as usize] } else { first });
             out.extend(&part[1..]);
+            from.resize(out.len(), i);
         }
-        out
+        (out, from)
     }
 
     /// How much to keep of `a` and to skip of `b`, where the end of one is the start of the other.
@@ -192,7 +204,7 @@ impl Pieces {
     /// start like one of `begun` are left out.
     pub fn parts_after<'a>(
         &self,
-        parts: &'a [Vec<u32>],
+        parts: &[&'a [u32]],
         out: &[u32],
         begun: &[&[u32]],
         most: usize,
@@ -239,8 +251,17 @@ impl Pieces {
     /// Corrects the draft after a check. `best[i]` is what the model would write in place of
     /// `trial[i]`, and `trial` stands in the draft at `at`. Where the two disagree after they
     /// agreed for a while, the model is most likely right, though it read a wrong piece before.
-    pub fn repair(&self, guess: &mut Vec<u32>, at: usize, best: &[u32], good: usize, end: u32) {
+    /// Returns what was changed.
+    pub fn repair(
+        &self,
+        guess: &mut Vec<u32>,
+        at: usize,
+        best: &[u32],
+        good: usize,
+        end: u32,
+    ) -> Vec<Lesson> {
         let trial = guess[at..].to_vec();
+        let mut lessons = vec![];
         let mut out = vec![];
         for (i, &ours) in trial.iter().enumerate() {
             let Some(&theirs) = best.get(i).filter(|&&b| b != end) else {
@@ -250,7 +271,10 @@ impl Pieces {
             let sure = i > good + 2 && (1..=2).all(|k| trial[i - k] == best[i - k]);
             if ours == theirs || !sure {
                 out.push(ours);
-            } else if trial.get(i + 1) == Some(&theirs) {
+                continue;
+            }
+            let from = out.len();
+            if trial.get(i + 1) == Some(&theirs) {
                 // left out
             } else {
                 out.push(theirs);
@@ -258,9 +282,21 @@ impl Pieces {
                     out.push(ours); // a comma goes before the word, not in its place
                 }
             }
+            lessons.push(([trial[i - 2], trial[i - 1]], ours, out[from..].to_vec()));
         }
         guess.truncate(at);
         guess.extend(out);
+        lessons
+    }
+
+    /// Makes the same corrections in a draft that was joined again from longer parts.
+    pub fn remember(&self, guess: &mut Vec<u32>, lessons: &[Lesson]) {
+        for (before, ours, theirs) in lessons {
+            let same = |w: &[u32]| w[..2] == before[..] && w[2] == *ours;
+            if let Some(at) = guess.windows(3).position(same) {
+                guess.splice(at + 2..at + 3, theirs.iter().copied());
+            }
+        }
     }
 }
 
@@ -309,6 +345,8 @@ mod tests {
         let p = pieces();
         assert_eq!(p.join(&[&[2, 4], &[], &[2, 5, 6], &[2]]), [2, 4, 3, 5, 6, 2]);
         assert_eq!(p.join(&[&[4], &[8, 5]]), [4, 8, 5]);
+        let (_, from) = p.join_from(&[&[2, 4, 5, 10], &[], &[5, 10, 3, 6], &[4]]);
+        assert_eq!(from, [0, 0, 0, 0, 2, 2, 3]);
         assert!(p.join(&[]).is_empty());
     }
 
@@ -335,7 +373,7 @@ mod tests {
     #[test]
     fn parts_offer_what_the_draft_has_lost() {
         let p = pieces();
-        let parts = [vec![3, 4, 5, 6], vec![8, 5, 10, 3], vec![5, 7, 3]];
+        let parts: [&[u32]; 3] = [&[3, 4, 5, 6], &[8, 5, 10, 3], &[5, 7, 3]];
         // after "cat sat": the first part agrees longest, then the last one with "sat"
         assert_eq!(p.parts_after(&parts, &[2, 4, 5], &[], 5), [&[6][..], &[7, 3], &[10, 3]]);
         assert_eq!(p.parts_after(&parts, &[2, 4, 5], &[&[6, 8]], 1), [&[7, 3]]);
@@ -363,6 +401,22 @@ mod tests {
         assert_eq!(repaired(&[8, 4, 5, 3, 3, 4, 6], 0), [5, 3, 4, 5, 3, 4, 6]);
         assert_eq!(repaired(&[8, 8, 8, 8, 8, 8, 8], 0), [5, 3, 4, 5, 10, 3, 4, 6]);
         assert_eq!(repaired(&[8, 4, 5, 99], 0), [5, 3, 4, 5, 10, 3, 4, 6]);
+    }
+
+    #[test]
+    fn corrections_are_made_again_in_a_newer_draft() {
+        let p = pieces();
+        let mut guess = vec![5, 3, 4, 5, 10, 3, 4, 6];
+        let lessons = p.repair(&mut guess, 1, &[8, 4, 5, 10, 2, 4, 6], 0, 99);
+        assert_eq!(lessons, [([5, 10], 3, vec![2])]);
+        let mut newer = vec![4, 5, 10, 3, 4, 6, 8];
+        p.remember(&mut newer, &lessons);
+        assert_eq!(newer, [4, 5, 10, 2, 4, 6, 8]);
+        p.remember(&mut newer, &lessons); // nothing left to correct
+        assert_eq!(newer, [4, 5, 10, 2, 4, 6, 8]);
+        let mut short = vec![5, 10];
+        p.remember(&mut short, &lessons);
+        assert_eq!(short, [5, 10]);
     }
 
     #[test]
