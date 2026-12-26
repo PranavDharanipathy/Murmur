@@ -1,8 +1,9 @@
 //! What cargo and rustc know: the toolchain, the crates with their tests, the programs that were
 //! built, and which files went into them.
 
+use crate::process::command;
 use crate::sha::{Id, Sha, hex};
-use crate::tree::Folder;
+use crate::tree::{Folder, stamp};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
@@ -17,29 +18,8 @@ pub struct Toolchain {
     pub id: Id,
 }
 
-/// Variables that change how or what cargo builds.
-fn settings() -> Vec<String> {
-    let harmless = |n: &str| {
-        let own = ["CARGO", "CARGO_HOME", "CARGO_TARGET_DIR", "CARGO_BUILD_JOBS"];
-        // set by cargo for the programs it starts, such as the tests of this one
-        let given =
-            ["CARGO_PKG_", "CARGO_MANIFEST_", "CARGO_BIN_", "CARGO_CRATE_", "CARGO_PRIMARY_"];
-        own.contains(&n) || given.iter().any(|g| n.starts_with(g))
-    };
-    let about = |n: &str| {
-        ["CARGO", "RUSTC", "RUSTFLAGS", "RUSTDOC"].iter().any(|p| n.starts_with(p)) && !harmless(n)
-    };
-    let mut all: Vec<String> = env::vars_os()
-        .map(|(n, v)| (n.to_string_lossy().to_uppercase(), v))
-        .filter(|(n, _)| about(n))
-        .map(|(n, v)| format!("{n}={}", v.to_string_lossy()))
-        .collect();
-    all.sort();
-    all
-}
-
 fn output(program: &Path, args: &[&str], root: &Path) -> Result<String, String> {
-    let out = Command::new(program).args(args).current_dir(root).output();
+    let out = command(program).args(args).current_dir(root).output();
     let out = out.map_err(|e| format!("{}: {e}", program.display()))?;
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).into_owned());
@@ -60,21 +40,17 @@ impl Toolchain {
         for name in ["RUSTUP_TOOLCHAIN", "PATH"] {
             choice.piece(env::var_os(name).unwrap_or_default().as_encoded_bytes());
         }
-        // By content: a clean copy inside the project finds the project's settings too
-        let mut configs = BTreeSet::from([read(cargo.join("config.toml"))]);
+        // Those of the user, and the project's own; `plan::above` refuses any between them
+        let own = [".cargo/config.toml", ".cargo/config"].map(|n| root.join(n));
+        let user = ["config.toml", "config"].map(|n| cargo.join(n));
+        let configs: Vec<Vec<u8>> = own.into_iter().chain(user).map(read).collect();
         for dir in root.ancestors() {
             // where it is counts, because rustup's own settings can name folders
             choice.piece(dir.as_os_str().as_encoded_bytes());
             choice.piece(read(dir.join("rust-toolchain")));
             choice.piece(read(dir.join("rust-toolchain.toml")));
-            for name in [".cargo/config.toml", ".cargo/config"] {
-                configs.insert(read(dir.join(name)));
-            }
         }
-        let stamp = |bin: &Path| {
-            let about = fs::metadata(bin.join("rustc.exe")).ok()?;
-            Some(format!("{} {:?}", about.len(), about.modified().ok()?))
-        };
+        let stamp = |bin: &Path| Some(format!("{:?}", stamp(&bin.join("rustc.exe"))?));
         let note = memory.join(format!("rust-{}", hex(&choice.end())));
         let known = fs::read_to_string(&note).ok().and_then(|t| {
             let [bin, time, version] = t.splitn(3, '\n').collect::<Vec<_>>()[..] else {
@@ -99,8 +75,7 @@ impl Toolchain {
         };
         let mut id = Sha::new();
         id.piece(version);
-        configs.iter().filter(|c| !c.is_empty()).for_each(|c| id.piece(c));
-        settings().iter().for_each(|s| id.piece(s));
+        configs.iter().for_each(|c| id.piece(c));
         Ok(Toolchain { bin, id: id.end() })
     }
 
@@ -110,12 +85,11 @@ impl Toolchain {
 
     /// One of its programs, which finds the others without rustup's help.
     pub fn command(&self, program: &str, jobs: usize) -> Command {
-        let mut c = Command::new(self.bin.join(format!("{program}.exe")));
+        let mut c = command(self.bin.join(format!("{program}.exe")));
         let old = env::var_os("PATH").unwrap_or_default();
         let all = [self.bin.clone()].into_iter().chain(env::split_paths(&old));
         c.env("PATH", env::join_paths(all).unwrap_or(old));
         c.env("CARGO_BUILD_JOBS", jobs.to_string());
-        c.env_remove("CARGO_TARGET_DIR"); // one folder for all builds
         c
     }
 }
@@ -164,6 +138,14 @@ fn list(v: &Value) -> impl Iterator<Item = &Value> {
 fn read_metadata(root: &Path, all: &Value) -> Result<Vec<Crate>, String> {
     let members: BTreeSet<String> = list(&all["workspace_members"]).map(text).collect();
     let mine = || list(&all["packages"]).filter(|p| members.contains(&text(&p["id"])));
+    if inside(root, &text(&all["workspace_root"])).as_deref() != Some("") {
+        return Err("the project is part of a workspace in a folder above it".into());
+    }
+    // The files of such a crate would be in no key
+    let foreign = |p: &&Value| p["source"].is_null() && !members.contains(&text(&p["id"]));
+    if let Some(p) = list(&all["packages"]).find(foreign) {
+        return Err(format!("{} is used by its path, but is not in the workspace", p["name"]));
+    }
     let names: BTreeMap<String, String> =
         mine().map(|p| (text(&p["id"]), text(&p["name"]))).collect();
     let mut crates = vec![];
@@ -236,6 +218,7 @@ pub fn crates(folder: &Folder, rust: &Toolchain) -> Result<Vec<Crate>, String> {
     let keep = json!({
         "whole": true,
         "workspace_members": all["workspace_members"],
+        "workspace_root": all["workspace_root"],
         "packages": list(&all["packages"]).filter(|p| p["source"].is_null()).collect::<Vec<_>>(),
         "resolve": {"nodes": all["resolve"]["nodes"]},
     });
@@ -294,11 +277,9 @@ impl Built {
     pub fn uses(&self, root: &Path) -> Result<Vec<String>, String> {
         let note = self.files.iter().chain(&self.program).find_map(|f| {
             let name = f.file_stem()?.to_string_lossy().into_owned();
-            let name = if self.kind == "lib" && !self.test {
-                name.strip_prefix("lib").unwrap_or(&name)
-            } else {
-                &name
-            };
+            // libraries, and all that is only looked at and not built
+            let is_library = f.extension().is_some_and(|e| e == "rlib" || e == "rmeta");
+            let name = name.strip_prefix("lib").filter(|_| is_library).unwrap_or(&name);
             // a program is copied out of deps/, and its note stays there
             let places = [format!("{name}.d"), format!("deps/{}.d", name.replace('-', "_"))];
             places.iter().find_map(|p| fs::read_to_string(f.with_file_name(p)).ok())
@@ -308,7 +289,12 @@ impl Built {
         if files.is_empty() {
             return Err(format!("rustc names no files for {}", self.name));
         }
-        if let Some(v) = variables.iter().find(|v| !v.starts_with("CARGO_")) {
+        // Cargo's come from the manifests. Clippy's are its arguments, which are in the key, and a
+        // folder that nobody can set, because checks see only known variables
+        let known = |v: &String| {
+            v.starts_with("CARGO_") || ["CLIPPY_ARGS", "CLIPPY_CONF_DIR"].contains(&v.as_str())
+        };
+        if let Some(v) = variables.iter().find(|v| !known(v)) {
             return Err(format!("{} is built with the variable {v}, which no key has", self.name));
         }
         let used: Result<Vec<String>, String> = files.into_iter().collect();
@@ -346,7 +332,7 @@ mod tests {
     #[test]
     fn unknown_kinds_of_targets_are_refused() {
         let all = |kind: &str| {
-            json!({"workspace_members": ["i"], "resolve": {"nodes": [{"id": "i", "deps": []}]},
+            json!({"workspace_members": ["i"], "workspace_root": "/p", "resolve": {"nodes": [{"id": "i", "deps": []}]},
                 "packages": [{"id": "i", "name": "x", "edition": "2024",
                     "manifest_path": "/p/x/Cargo.toml",
                     "targets": [{"kind": [kind], "name": "x", "src_path": "/p/x/a.rs"}]}]})
@@ -354,5 +340,9 @@ mod tests {
         assert_eq!(read_metadata(Path::new("/p"), &all("lib")).unwrap()[0].dir, "x/");
         assert!(read_metadata(Path::new("/p"), &all("custom-build")).is_err());
         assert!(read_metadata(Path::new("/q"), &all("lib")).is_err());
+        let mut foreign = all("lib");
+        let other = json!({"id": "j", "name": "y", "source": null});
+        foreign["packages"].as_array_mut().unwrap().push(other);
+        assert!(read_metadata(Path::new("/p"), &foreign).unwrap_err().contains("by its path"));
     }
 }

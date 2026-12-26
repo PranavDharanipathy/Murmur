@@ -59,6 +59,7 @@ fn rust(more: &[(&str, &str)]) -> Dir {
         ("Cargo.lock", LOCK),
         (".gitattributes", "* text=auto eol=lf\n"),
         ("checks.txt", ""),
+        ("rustfmt.toml", ""),
         ("crates/a/Cargo.toml", A),
         ("crates/b/Cargo.toml", B),
         ("crates/a/src/lib.rs", LIB_A),
@@ -73,38 +74,45 @@ fn a_test(body: &str) -> String {
     format!("#[test]\nfn t() {{\n    {body}\n}}\n")
 }
 
-/// What would run, apart from the formats.
+/// What would run, apart from the formats and the doc tests.
 #[track_caller]
 fn stale(d: &Dir, want: &[&str]) {
     let text = d.expect("prove --list test lint", 0, "to run");
-    let lines: Vec<&str> = text.lines().filter(|l| !l.ends_with("(rustfmt)")).collect();
+    let lines: Vec<&str> =
+        text.lines().filter(|l| !l.ends_with("(rustfmt)") && *l != "rust doc tests").collect();
     assert_eq!(lines[..lines.len() - 1], *want);
 }
 
 #[test]
 fn a_change_reaches_the_crates_that_use_it() {
     let d = rust(&[]);
-    // the formats of three files, the lint, and three test programs
-    d.expect("prove", 0, "7 passed, 0 failed, 0 unchanged");
-    d.expect("prove", 0, "0 passed, 0 failed, 7 unchanged");
+    // the formats of three files, two lints, the doc tests, and three test programs
+    d.expect("prove", 0, "9 passed, 0 failed, 0 unchanged");
+    d.expect("prove", 0, "0 passed, 0 failed, 9 unchanged");
     d.write("crates/b/src/lib.rs", &LIB_B.replace("uses_a", "still_uses_a"));
-    stale(&d, &["rust lint", "test b/lib"]);
+    stale(&d, &["rust lint", "rust lint with all features", "test b/lib"]);
     d.write("crates/b/src/lib.rs", LIB_B);
     d.write("crates/a/tests/reads.rs", &format!("{READS}\n// more\n"));
-    stale(&d, &["rust lint", "test a/reads"]);
+    stale(&d, &["rust lint", "rust lint with all features", "test a/reads"]);
     d.write("crates/a/tests/reads.rs", READS);
     d.write("Cargo.toml", &format!("{WORKSPACE}\n[profile.dev]\nopt-level = 1\n"));
-    stale(&d, &["rust lint", "test a/lib", "test a/reads", "test b/lib"]);
+    stale(
+        &d,
+        &["rust lint", "rust lint with all features", "test a/lib", "test a/reads", "test b/lib"],
+    );
     // git may write a manifest with other line ends, which mean nothing to cargo
     d.write("Cargo.toml", &WORKSPACE.replace('\n', "\r\n"));
     stale(&d, &[]);
     d.write("crates/b/src/lib.rs", &LIB_B.replace('\n', "\r\n"));
-    stale(&d, &["rust lint", "test b/lib"]);
+    stale(&d, &["rust lint", "rust lint with all features", "test b/lib"]);
     d.write("crates/b/src/lib.rs", LIB_B);
 
     // a wrong change of `a` is seen by the test of `b`
     d.write("crates/a/src/lib.rs", &LIB_A.replace("    1\n", "    3\n"));
-    stale(&d, &["rust lint", "test a/lib", "test a/reads", "test b/lib"]);
+    stale(
+        &d,
+        &["rust lint", "rust lint with all features", "test a/lib", "test a/reads", "test b/lib"],
+    );
     let text = d.expect(PROVE, 1, "1 failed");
     assert!(text.contains("FAILED test b/lib") && text.contains("left: 3"), "{text}");
     assert!(!text.contains("PROOF"), "{text}");
@@ -144,7 +152,10 @@ fn an_included_file_must_be_in_the_key() {
     d.write("checks.txt", "@files a | data/one.txt");
     d.expect("prove a/lib", 0, "1 passed");
     d.write("data/one.txt", "3");
-    stale(&d, &["rust lint", "test a/lib", "test a/reads", "test b/lib"]);
+    stale(
+        &d,
+        &["rust lint", "rust lint with all features", "test a/lib", "test a/reads", "test b/lib"],
+    );
     d.write("checks.txt", "@files c | data/one.txt");
     d.expect("prove a/lib", 2, "there is no crate c");
 }
@@ -163,9 +174,9 @@ fn a_file_that_a_key_lacks_is_found_from_scratch() {
 
     d.write("checks.txt", "@test a/reads | | data/*.txt");
     d.git("add .");
-    d.expect("scratch", 0, "7 passed, 0 failed");
+    d.expect("scratch", 0, "9 passed, 0 failed");
     // what was proved in the clean copy holds here
-    d.expect("ready", 0, "READY: 7 checks with 2 tests hold");
+    d.expect("ready", 0, "READY: 9 checks with 2 tests hold");
     d.write("data/one.txt", "2");
     let text = d.expect(PROVE, 1, "0 passed, 1 failed, 2 unchanged");
     assert!(text.contains("FAILED test a/reads") && !text.contains("PROOF"), "{text}");
@@ -179,9 +190,9 @@ fn a_file_that_a_key_lacks_is_found_from_scratch() {
 fn ready_runs_one_proof_again() {
     let d = rust(&[("checks.txt", "@test a/reads | | data/*.txt")]);
     d.stage();
-    d.expect("ready", 0, "READY: 7 checks with 2 tests hold");
+    d.expect("ready", 0, "READY: 9 checks with 2 tests hold");
     let text = d.expect("ready", 0, "; ran test ");
-    assert!(text.contains("0 passed, 0 failed, 7 unchanged"), "{text}");
+    assert!(text.contains("0 passed, 0 failed, 9 unchanged"), "{text}");
 }
 
 /// What a test needs comes through its variable, and other variables do not reach it.
@@ -239,4 +250,154 @@ fn a_failed_build_leaves_the_rest() {
     let text = d.expect("prove a/lib b/lib b/broken", 1, "2 passed, 1 failed, 0 unchanged");
     assert!(text.contains("FAILED to build the tests"), "{text}");
     d.expect("prove a/lib b/lib", 0, "0 passed, 0 failed, 2 unchanged");
+}
+
+/// Cargo goes by times. A broken file with an old time would leave the old program in place, and
+/// the key, which goes by content, would call it the new one.
+#[test]
+fn a_file_put_back_with_an_old_time_is_built() {
+    let example = "fn main() {\n    println!(\"{}\", a::one());\n}\n";
+    let doc = "/// ```\n/// assert_eq!(a::one(), 1);\n/// ```\n";
+    let good = format!("{doc}{LIB_A}");
+    let d = rust(&[("crates/a/src/lib.rs", &good), ("crates/b/examples/e.rs", example)]);
+    let kinds = ["b/lib", "rust lint", "examples", "doc"];
+    d.expect("prove", 0, "0 failed");
+
+    // `one` is gone: nothing can be built from this
+    let broken = good.replace("pub fn one", "pub fn other");
+    d.put_back("crates/a/src/lib.rs", &broken);
+    for kind in kinds {
+        d.expect(&format!("prove {kind}"), 1, "FAILED");
+    }
+    // and back, also with an old time
+    d.put_back("crates/a/src/lib.rs", &good);
+    d.expect("prove --all", 0, "0 failed");
+
+    // The content of the last run, but with a time from before a build of another one: the
+    // examples were built from the good file, then others only from the broken one
+    d.write("crates/a/src/lib.rs", &broken);
+    d.expect("prove b/lib", 1, "FAILED");
+    d.put_back("crates/a/src/lib.rs", &broken);
+    for kind in kinds {
+        d.expect(&format!("prove {kind}"), 1, "FAILED");
+    }
+
+    // A run that was ended by force leaves no note, and then no old program is trusted
+    d.write("crates/a/src/lib.rs", &good);
+    d.expect("prove --all", 0, "0 failed");
+    std::fs::remove_file(d.0.join("target/checks/built.txt")).unwrap();
+    d.put_back("crates/a/src/lib.rs", &broken);
+    d.expect("prove b/lib", 1, "FAILED");
+}
+
+/// The same in the clean copy, where git writes the files.
+#[test]
+fn staged_code_that_fails_is_not_ready() {
+    let d = rust(&[("checks.txt", "@test a/reads | | data/*.txt")]);
+    d.stage();
+    d.expect("ready", 0, "READY");
+    let broken = LIB_A.replace("    1\n", "    3\n");
+    d.put_back("crates/a/src/lib.rs", &broken);
+    d.git("add .");
+    d.expect("ready", 1, "NOT READY: 1 not proved: test b/lib");
+    d.write("crates/a/src/lib.rs", LIB_A); // only here it is right
+    let text = d.expect("ready", 1, "NOT READY: 1 not proved: test b/lib");
+    assert!(text.contains("in a clean copy"), "{text}");
+}
+
+/// Two programs of one crate were one check, and the second passed for the first.
+#[test]
+fn every_program_of_a_crate_has_its_own_proof() {
+    let main = |wanted: u32| {
+        format!("fn main() {{}}\n\n#[test]\nfn t() {{\n    assert_eq!(a::one(), {wanted});\n}}\n")
+    };
+    let d = rust(&[("crates/b/src/bin/x.rs", &main(1)), ("crates/b/src/bin/y.rs", &main(2))]);
+    d.expect("prove b/bin", 1, "FAILED test b/bin/y");
+    d.expect("prove b/bin", 1, "0 passed, 1 failed, 1 unchanged");
+    d.write("crates/b/src/bin/y.rs", &main(1));
+    d.expect("prove b/bin", 0, "1 passed, 0 failed, 1 unchanged");
+}
+
+/// Settings above the project would decide what its lint and format say.
+#[test]
+fn settings_from_above_are_refused() {
+    let d = rust(&[]);
+    let above = Dir::new(&[("clippy.toml", "")]);
+    std::fs::create_dir_all(above.0.join("in")).unwrap();
+    let project = Dir(above.0.join("in/project"));
+    std::fs::rename(&d.0, &project.0).unwrap();
+    project.expect("lint", 2, "clippy.toml is outside the project, but counts for it");
+    project.write("clippy.toml", ""); // its own counts, and the other does not
+    project.expect("--list lint", 0, "to run");
+    above.write(".cargo/config.toml", "");
+    project.expect("--list lint", 2, "is outside the project");
+}
+
+/// An unstaged setting in the folder must not decide about what is staged.
+#[test]
+fn unstaged_settings_do_not_count() {
+    // seven arguments are allowed, and with the setting only two
+    let many = "pub fn three(a: u8, b: u8, c: u8) -> u8 {\n    a & b & c\n}\n";
+    let d = rust(&[("crates/a/src/lib.rs", &format!("{LIB_A}\n{many}"))]);
+    d.stage();
+    d.write("clippy.toml", "too-many-arguments-threshold = 2\n");
+    d.expect("lint", 1, "too many arguments");
+    d.expect("ready --list", 0, "(clippy.toml)");
+    let text = d.expect("ready", 0, "READY: 9 checks");
+    assert!(!text.contains("too many arguments"), "{text}");
+}
+
+/// Code that is there only without a feature, and only with it.
+#[test]
+fn both_lints_are_run() {
+    let manifest = format!("{A}\n[features]\nextra = []\n");
+    let code = |with: &str| {
+        format!(
+            "{LIB_A}\n#[cfg({with})]\npub fn bad() -> bool {{\n    let x = true;\n    return x;\n}}\n"
+        )
+    };
+    let d = rust(&[("crates/a/Cargo.toml", &manifest)]);
+    d.expect("lint", 0, "2 passed");
+    d.write("crates/a/src/lib.rs", &code("not(feature = \"extra\")"));
+    d.expect("lint", 1, "FAILED rust lint (");
+    d.write("crates/a/src/lib.rs", &code("feature = \"extra\""));
+    d.expect("lint", 1, "FAILED rust lint with all features");
+}
+
+/// The lint, the examples and the doc tests say what they used, too.
+#[test]
+fn files_of_all_builds_are_compared() {
+    let include = "\npub const X: &str = include_str!(\"../../../data/one.txt\");\n";
+    let example = "fn main() {\n    println!(include_str!(\"../../../data/one.txt\"));\n}\n";
+    let missing = "is built from data/one.txt, which its key does not have";
+    let d = rust(&[("crates/a/examples/e.rs", example)]);
+    d.expect("prove examples", 1, missing);
+    d.expect("prove lint", 1, missing);
+    d.expect("prove doc", 0, "1 passed");
+    d.write("crates/a/src/lib.rs", &format!("{LIB_A}{include}"));
+    d.expect("prove doc", 1, missing);
+}
+
+#[test]
+fn a_crate_outside_the_workspace_is_refused() {
+    let away = "[package]\nname = \"c\"\nversion = \"0.1.0\"\nedition = \"2024\"\n";
+    let d = rust(&[("away/c/Cargo.toml", away), ("away/c/src/lib.rs", "")]);
+    d.write("Cargo.toml", &format!("{WORKSPACE}exclude = [\"away\"]\n"));
+    d.write("crates/b/Cargo.toml", &format!("{B}c = {{ path = \"../../away/c\" }}\n"));
+    std::fs::remove_file(d.0.join("Cargo.lock")).unwrap();
+    d.expect("prove", 2, "is used by its path, but is not in the workspace");
+}
+
+/// Proofs of the same program end together, also those of trees that were built from them.
+#[test]
+fn a_wrong_program_ends_all_its_proofs() {
+    let d = rust(&[]); // a/reads lacks its line
+    d.stage();
+    d.expect("prove a/reads", 0, "1 passed");
+    d.write("crates/a/src/lib.rs", &LIB_A.replace("    2\n", "    4\n"));
+    d.expect("prove a/reads", 0, "1 built the same");
+    d.write("data/one.txt", "2");
+    d.expect("audit 9", 1, "A PROOF WAS WRONG: test a/reads");
+    d.write("crates/a/src/lib.rs", LIB_A);
+    d.expect("prove a/reads", 1, "0 passed, 1 failed, 0 unchanged");
 }

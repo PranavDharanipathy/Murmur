@@ -5,10 +5,12 @@ use crate::pattern::matches;
 use crate::sha::{Id, Sha, from_hex, hex, object, sha};
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::ffi::c_void;
 use std::fs;
 use std::io::Write;
+use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::Mutex;
 
 /// Never looked at: results of programs, and other copies of the project.
@@ -42,18 +44,81 @@ fn plain_ends(bytes: &[u8]) -> Vec<u8> {
     lf
 }
 
-/// The files in a folder. Each is read at most once.
+#[repr(C)]
+#[derive(Default)]
+struct BasicInfo {
+    created: i64,
+    read: i64,
+    written: i64,
+    changed: i64,
+    attributes: u32,
+}
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetFileInformationByHandleEx(
+        file: *mut c_void,
+        kind: i32,
+        info: *mut BasicInfo,
+        size: u32,
+    ) -> i32;
+}
+
+/// What tells that a file was written, also if its old content and time were put back: Windows
+/// itself notes the last change of anything, and programs do not set that.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stamp {
+    size: u64,
+    pub written: i64,
+    changed: i64,
+}
+
+pub fn stamp(path: &Path) -> Option<Stamp> {
+    let file = fs::File::open(path).ok()?;
+    let mut info = BasicInfo::default();
+    // SAFETY: the handle is open, and the size is that of the structure for kind 0
+    let good = unsafe {
+        let size = size_of::<BasicInfo>() as u32;
+        GetFileInformationByHandleEx(file.as_raw_handle(), 0, &mut info, size)
+    };
+    let size = file.metadata().ok()?.len();
+    (good != 0).then_some(Stamp { size, written: info.written, changed: info.changed })
+}
+
+/// The names of all files in a folder.
+pub fn files(root: &Path) -> BTreeSet<String> {
+    let mut files = BTreeSet::new();
+    walk(root, root, &mut files);
+    files
+}
+
+/// The files in a folder. Each is read at most once, after its time was noted.
 pub struct Folder {
     pub root: PathBuf,
     pub files: BTreeSet<String>,
+    stamps: HashMap<String, Option<Stamp>>,
     ids: Mutex<HashMap<String, Id>>,
 }
 
 impl Folder {
     pub fn read(root: &Path) -> Folder {
-        let mut files = BTreeSet::new();
-        walk(root, root, &mut files);
-        Folder { root: root.into(), files, ids: Mutex::default() }
+        let files = files(root);
+        let stamps = files.iter().map(|f| (f.clone(), stamp(&root.join(f)))).collect();
+        Folder { root: root.into(), files, stamps, ids: Mutex::default() }
+    }
+
+    pub fn stamp(&self, file: &str) -> Option<Stamp> {
+        *self.stamps.get(file)?
+    }
+
+    /// Whether nobody wrote to a file between two looks at the folder. `moved`: this program
+    /// itself moved it away and back, which Windows notes as a change.
+    pub fn is_same(&self, later: &Folder, file: &str, moved: bool) -> bool {
+        match (self.stamp(file), later.stamp(file)) {
+            (Some(a), Some(b)) if moved => (a.size, a.written) == (b.size, b.written),
+            (Some(a), Some(b)) => a == b,
+            _ => false,
+        }
     }
 
     pub fn find(&self, pattern: &str) -> Vec<String> {
@@ -132,6 +197,8 @@ fn parse_index(b: &[u8]) -> Option<Result<Index, String>> {
         let (mode, id) = (be(b, at + 24)?, *b.get(at + 40..)?.first_chunk()?);
         let flags = be(b, at + 58)? as u16; // the last two of these four bytes
         let more = if flags & 0x4000 != 0 { 2 } else { 0 };
+        // `git add -N` only announces a file: a commit would not have it
+        let announced = more > 0 && (be(b, at + 60)? as u16) & 0x2000 != 0;
         let name = body.get(at + 62 + more..)?;
         let name = &name[..name.iter().position(|&c| c == 0)?];
         let name = String::from_utf8(name.to_vec()).ok()?;
@@ -139,7 +206,9 @@ fn parse_index(b: &[u8]) -> Option<Result<Index, String>> {
         if flags & 0x3000 != 0 {
             return Some(Err(format!("{name} has a conflict that is not resolved")));
         }
-        out.insert(name, Staged { mode, id });
+        if !announced {
+            out.insert(name, Staged { mode, id });
+        }
     }
     // Extensions in small letters change what the entries mean
     while at + 8 <= body.len() {
@@ -152,7 +221,8 @@ fn parse_index(b: &[u8]) -> Option<Result<Index, String>> {
 }
 
 pub fn git(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    let out = Command::new("git").arg("-C").arg(root).args(args).output();
+    let mut git = crate::process::command("git");
+    let out = git.arg("-C").arg(root).args(args).output();
     let out = out.map_err(|e| format!("git: {e}"))?;
     if !out.status.success() {
         return Err(format!("git {}: {}", args[0], String::from_utf8_lossy(&out.stderr)));
@@ -173,6 +243,11 @@ fn ask_git(root: &Path) -> Result<Index, String> {
         let mode = u32::from_str_radix(mode, 8).map_err(|e| e.to_string())?;
         let id = from_hex(id).ok_or("git ls-files: a strange id")?;
         out.insert(name.into(), Staged { mode, id });
+    }
+    // those of `git add -N` look like empty files above, and only here like new ones
+    let announced = git(root, &["diff-files", "--name-only", "-z", "--diff-filter=A"])?;
+    for name in String::from_utf8_lossy(&announced).split_terminator('\0') {
+        out.remove(name);
     }
     Ok(out)
 }
@@ -300,7 +375,7 @@ pub fn export(root: &Path, index: &Index, to: &Path) -> Result<usize, String> {
     if !write.is_empty() {
         let names: String = write.iter().map(|f| format!("{f}\0")).collect();
         let prefix = format!("--prefix={}/", to.display()).replace('\\', "/");
-        let mut git = Command::new("git")
+        let mut git = crate::process::command("git")
             .arg("-C")
             .arg(root)
             .args(["checkout-index", "-q", "-f", "-z", "--stdin", &prefix])
@@ -314,6 +389,8 @@ pub fn export(root: &Path, index: &Index, to: &Path) -> Result<usize, String> {
             return Err(format!("the clean copy: {}", String::from_utf8_lossy(&out.stderr)));
         }
     }
+    // Tests look for this to know that they are in a repository, as they would be elsewhere
+    fs::create_dir_all(to.join(".git")).map_err(say)?;
     let left = differences(&Folder::read(to), index);
     if !left.is_empty() {
         return Err(format!("the clean copy differs from what is staged: {}", left.join(", ")));
@@ -321,11 +398,11 @@ pub fn export(root: &Path, index: &Index, to: &Path) -> Result<usize, String> {
     Ok(wrong.len())
 }
 
-/// For a file outside the project, such as the model: its content, remembered by its size and
-/// time in the folder `memory`, because reading a gigabyte takes seconds.
+/// For a file outside the project, such as the model: its content, remembered by its stamp in the
+/// folder `memory`, because reading a gigabyte takes seconds.
 pub fn outside_id(path: &Path, memory: &Path) -> Id {
-    let Ok(about) = fs::metadata(path) else { return object("missing", b"") };
-    let stamp = format!("{} {} {:?}", path.display(), about.len(), about.modified().ok());
+    let Some(stamp) = stamp(path) else { return object("missing", b"") };
+    let stamp = format!("{} {stamp:?}", path.display());
     let note = memory.join(hex(&sha(stamp.as_bytes())));
     if let Some(id) = fs::read_to_string(&note).ok().and_then(|t| from_hex(&t)) {
         return id;
@@ -388,6 +465,20 @@ mod tests {
         }
         assert!(parse_index(&good[..50]).is_none() && parse_index(b"").is_none());
         assert!(parse_index(&index(&[entry("c", 1)], b"link\0\0\0\0")).is_none());
+        // `git add -N`: the third version has two more bytes, and one bit there says it
+        let mut announced = entry("..n", 0x4003);
+        announced[62..64].copy_from_slice(&0x2000u16.to_be_bytes());
+        announced[64] = b'n';
+        announced.truncate(66);
+        announced[65] = 0;
+        announced.resize(72, 0);
+        let mut third = index(&[announced, entry("o", 1)], b"");
+        let end = third.len() - 20;
+        third[7] = 3;
+        let sum = sha(&third[..end]);
+        third[end..].copy_from_slice(&sum);
+        let read = parse_index(&third).unwrap().unwrap();
+        assert_eq!(read.keys().collect::<Vec<_>>(), ["o"]);
         // two sides of a conflict
         assert!(parse_index(&index(&[entry("c", 0x1001)], b"")).unwrap().is_err());
     }

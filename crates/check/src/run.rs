@@ -2,17 +2,18 @@
 
 use crate::cargo::{Built, Toolchain, built};
 use crate::plan::{Plan, Rule, Test, Unit, Work, program_key, tool_name, variable};
-use crate::process::{Ended, benchmark_runs, run, run_and_read};
+use crate::process::{Ended, benchmark_runs, command, run, run_and_read};
 use crate::proofs::{Lock, Store};
 use crate::sha::Id;
+use crate::times::{BUILD, LINT};
 use crate::tree::Folder;
 use crate::{Options, plan};
 use std::collections::{BTreeSet, VecDeque};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
-use std::{env, fs};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum End {
@@ -108,19 +109,19 @@ impl Curtain {
     fn show(&mut self, only: impl Fn(&String) -> bool) -> Result<(), String> {
         for f in &self.all {
             let (here, there) = (self.root.join(f), self.away.join(f));
-            let done = match (only(f), self.hidden.contains(f)) {
+            let say = |e: std::io::Error| format!("{f} can't be hidden or shown: {e}");
+            match (only(f), self.hidden.contains(f)) {
                 (true, true) => {
+                    fs::rename(&there, &here).map_err(say)?;
                     self.hidden.remove(f);
-                    fs::rename(&there, &here)
                 }
                 (false, false) => {
+                    fs::create_dir_all(there.parent().unwrap()).map_err(say)?;
+                    fs::rename(&here, &there).map_err(say)?;
                     self.hidden.insert(f.clone());
-                    fs::create_dir_all(there.parent().unwrap())
-                        .and_then(|()| fs::rename(&here, &there))
                 }
-                _ => Ok(()),
-            };
-            done.map_err(|e| format!("hiding {f}: {e}"))?;
+                _ => {}
+            }
         }
         Ok(())
     }
@@ -132,22 +133,26 @@ impl Drop for Curtain {
     }
 }
 
-/// The variables that Rust code asks for by name.
-fn variables(text: &str) -> Vec<String> {
-    let calls = ["env::var(\"", "env::var_os(\"", "option_env!(\""];
-    let after = |c: &&str| text.split(*c).skip(1).collect::<Vec<_>>();
-    let names = calls.iter().flat_map(after).filter_map(|t| t.split('"').next());
-    names.map(String::from).collect()
-}
-
-/// Windows and the Rust tools need these, and they say where things are, not what to do.
-fn is_usual(name: &str) -> bool {
-    let name = name.to_uppercase();
-    let usual = ["PATH", "SYSTEMROOT", "USERPROFILE", "TEMP", "TMP"];
-    usual.contains(&&*name) || name.starts_with("CARGO_") || name.starts_with("RUSTUP_")
+/// Does the work only if exactly these files are to be seen: a test that sees more could pass
+/// with a file that its key lacks.
+fn behind<T>(
+    curtain: &mut Curtain,
+    reads: &BTreeSet<String>,
+    work: impl FnOnce() -> T,
+) -> Result<T, String> {
+    curtain.show(|f| reads.contains(f))?;
+    Ok(work())
 }
 
 impl<'a> Place<'a> {
+    /// Cargo with a folder for what it builds that nothing else uses (see times.rs).
+    fn cargo(&self, rust: &Toolchain, folder: &str, jobs: usize) -> Command {
+        let mut c = rust.command("cargo", jobs);
+        c.env("CARGO_TARGET_DIR", self.folder.root.join(folder));
+        c.current_dir(&self.folder.root);
+        c
+    }
+
     fn command(&self, rule: &Rule, units: &[&Unit]) -> Command {
         let mut words = vec![];
         for w in &rule.command {
@@ -158,48 +163,40 @@ impl<'a> Place<'a> {
         }
         let first = words.iter().position(|w| variable(w).is_none()).unwrap_or(0);
         let program = &words[first];
+        let jobs = self.options.jobs;
         let mut c = match self.rust {
-            Some(r) if rule.rust && r.has(program) => r.command(program, self.options.jobs),
+            // What the lint makes is of no use to a build, and in a folder of its own it need not
+            // wait for one
+            Some(r) if rule.rust && is_lint(rule) => self.cargo(r, LINT, jobs.div_ceil(2)),
+            Some(r) if rule.rust && program == "cargo" => self.cargo(r, BUILD, jobs),
+            Some(r) if rule.rust && r.has(program) => r.command(program, jobs),
             _ if program.contains('/') => {
                 let found = self.outside.find(program);
-                Command::new(found.unwrap_or_else(|| self.folder.root.join(program)))
+                command(found.unwrap_or_else(|| self.folder.root.join(program)))
             }
-            _ => Command::new(program),
+            _ => command(program),
         };
+        let mut words = words.clone();
+        if is_cargo(rule) {
+            // after the subcommand: says what was built, for the comparison with the key
+            words.insert(first + 2, JSON.into());
+        }
         c.args(&words[first + 1..]).envs(words[..first].iter().filter_map(|w| variable(w)));
         c.current_dir(&self.folder.root).env("PYTHONUTF8", "1");
-        if is_lint(rule) {
-            // What it makes is of no use to a build, and in a folder of its own it need not wait
-            // for one
-            c.env("CARGO_TARGET_DIR", self.folder.root.join("target/lint"));
-            c.env("CARGO_BUILD_JOBS", self.options.jobs.div_ceil(2).to_string());
-        }
         if !rule.online {
             c.env("HF_HUB_OFFLINE", "1"); // no other check downloads a model
         }
         c
     }
 
-    fn test_command(&self, unit: &Unit, test: &Test, program: &Path) -> Command {
-        let mut c = Command::new(program);
+    fn test_command(&self, test: &Test, program: &Path) -> Command {
+        let mut c = command(program);
         let dir = self.folder.root.join(&test.dir);
         c.arg("--show-output").current_dir(&dir).env("CARGO_MANIFEST_DIR", &dir);
-        // What is set by chance must not decide a result that is remembered
-        for (name, _) in env::vars_os() {
-            if name.to_string_lossy().starts_with("RUST_") {
-                c.env_remove(name);
+        for need in test.needs.iter().map(|n| &self.plan.needs[n]) {
+            if let Some(place) = need.place.as_ref().filter(|_| !need.variable.is_empty()) {
+                c.env(&need.variable, place);
             }
-        }
-        for f in unit.inputs.iter().filter(|f| f.ends_with(".rs")) {
-            for name in variables(&self.folder.text(f)).iter().filter(|n| !is_usual(n)) {
-                c.env_remove(name);
-            }
-        }
-        for (name, need) in self.plan.needs.iter().filter(|(_, n)| !n.variable.is_empty()) {
-            match &need.place {
-                Some(place) if test.needs.contains(name) => c.env(&need.variable, place),
-                _ => c.env_remove(&need.variable),
-            };
         }
         c.env("RUST_TEST_THREADS", self.options.jobs.to_string());
         c
@@ -220,8 +217,19 @@ impl<'a> Place<'a> {
             many => format!("{} files ({})", many.len(), tool_name(rule)),
         };
         let start = Instant::now();
-        let result = match run(self.command(rule, &units), self.options.timeout) {
+        let (mut wrong, mut built_any) = (None, !is_cargo(rule));
+        let ended = run_and_read(self.command(rule, &units), self.options.timeout, |line| {
+            if let Some(b) = built(&self.folder.root, line).filter(|_| is_cargo(rule)) {
+                built_any = true;
+                wrong = wrong.take().or(self.uses_only(&b, &units[0].inputs).err());
+            }
+        });
+        let result = match ended {
             Err(e) => Err((End::Failed, e)),
+            Ok(e) if e.good && wrong.is_some() => Err((End::Failed, wrong.unwrap())),
+            Ok(e) if e.good && !built_any => {
+                Err((End::Failed, "cargo does not say what it looked at".into()))
+            }
             Ok(e) if !e.good => Err((End::Failed, e.tail())),
             Ok(e) => match e.skipped() {
                 s if s.is_empty() => Ok(()),
@@ -237,7 +245,7 @@ impl<'a> Place<'a> {
 
     pub fn do_test(&self, unit: &'a Unit, program: Program) -> Done<'a> {
         let start = Instant::now();
-        let command = self.test_command(unit, unit.test().unwrap(), &program.path);
+        let command = self.test_command(unit.test().unwrap(), &program.path);
         let result =
             run(command, self.options.timeout).map_err(|e| (End::Failed, e)).and_then(judge);
         let ms = start.elapsed().as_millis();
@@ -259,11 +267,10 @@ impl<'a> Place<'a> {
     ) -> Result<(), (bool, String)> {
         let unsure = |e: String| (true, e);
         let rust = self.rust.ok_or_else(|| unsure("tests without cargo".into()))?;
-        let mut cargo = rust.command("cargo", self.options.jobs);
-        let format = "--message-format=json-render-diagnostics";
-        cargo.args(["test", "--offline", "--workspace", "--no-run", "--tests", "-q", format]);
-        cargo.arg("--no-fail-fast"); // what can be built is worth testing
-        cargo.current_dir(&self.folder.root);
+        let mut cargo = self.cargo(rust, BUILD, self.options.jobs);
+        // The same programs as from `cargo test --no-run`, but that would stop at the first error,
+        // and what can be built is worth testing
+        cargo.args(["build", "--offline", "--workspace", "--tests", "--keep-going", "-q", JSON]);
 
         let (mut all, mut wrong) = (Vec::<Built>::new(), None);
         let mut left: Vec<&'a Unit> = units.to_vec();
@@ -345,7 +352,10 @@ impl<'a> Place<'a> {
             true => units.find(|u| u.test().is_some_and(|t| is_of(b, t))).map(|u| &u.inputs),
             false => self.plan.parts.get(&b.dir),
         };
-        let allowed = allowed.ok_or(format!("{}{} is not in the plan", b.dir, b.name))?;
+        self.uses_only(b, allowed.ok_or(format!("{}{} is not in the plan", b.dir, b.name))?)
+    }
+
+    fn uses_only(&self, b: &Built, allowed: &BTreeSet<String>) -> Result<(), String> {
         for f in b.uses(&self.folder.root)? {
             if !allowed.contains(&f) {
                 return Err(format!(
@@ -360,6 +370,9 @@ impl<'a> Place<'a> {
 
     /// Waits for the card, or says that it is not free.
     fn card(&self) -> Result<Option<Lock>, String> {
+        if self.options.no_card {
+            return Ok(None);
+        }
         let lock = Lock::wait(self.store.0.join("card.lock"), "the graphics card")?;
         let mut told = false;
         while benchmark_runs() {
@@ -396,7 +409,11 @@ impl<'a> Place<'a> {
             Job::Test(unit, program) => (vec![unit], Some(program)),
         };
         let done = |unit: &'a Unit| {
-            println!("NOT RUN {}: a benchmark uses the graphics card (--wait waits)", unit.name);
+            let why = match self.options.no_card {
+                true => "it needs the graphics card (--no-card)",
+                false => "a benchmark uses the graphics card (--wait waits)",
+            };
+            println!("NOT RUN {}: {why}", unit.name);
             Done { unit, end, ms: 0, tests: 0, ignored: 0, program: program.clone() }
         };
         units.into_iter().map(done).collect()
@@ -408,10 +425,10 @@ impl<'a> Place<'a> {
         for (r, rule) in self.plan.rules.iter().enumerate() {
             let mine = units.iter().filter(|u| matches!(u.work, Work::Rule(i) if i == r));
             for part in groups(rule, mine.copied().collect()) {
-                let list = match rule.program() {
-                    Some("cargo") if is_lint(rule) => &mut lint,
-                    Some("cargo") => &mut cargo,
-                    _ => &mut rules,
+                let list = match is_cargo(rule) {
+                    true if is_lint(rule) => &mut lint,
+                    true => &mut cargo,
+                    false => &mut rules,
                 };
                 list.push((rule, part));
             }
@@ -472,12 +489,13 @@ impl<'a> Place<'a> {
         let mut curtain = (!alone.is_empty()).then(|| Curtain::new(self.folder));
         for (unit, program) in alone {
             let reads = &unit.test().unwrap().reads;
-            let shown = curtain.as_mut().unwrap().show(|f| reads.contains(f));
-            if let Err(e) = shown {
-                println!("FAILED {}\n{e}\n", unit.name);
-            }
-            let job = Job::Test(unit, program);
-            let done = if unit.card() { self.do_card_job(job) } else { self.do_job(job) };
+            let job = Job::Test(unit, program.clone());
+            let work = || if unit.card() { self.do_card_job(job) } else { self.do_job(job) };
+            let done = behind(curtain.as_mut().unwrap(), reads, work).unwrap_or_else(|e| {
+                println!("NOT RUN {}: {e}", unit.name);
+                let program = Some(program);
+                vec![Done { unit, end: End::Skipped, ms: 0, tests: 0, ignored: 0, program }]
+            });
             if done.iter().any(|d| d.end == End::Failed) {
                 println!(
                     "It saw only the files that its key has. If it misses one, name it in \
@@ -507,6 +525,13 @@ impl<'a> Place<'a> {
         }
         results
     }
+}
+
+/// Makes cargo say what it built, and show errors as always.
+const JSON: &str = "--message-format=json-render-diagnostics";
+
+fn is_cargo(rule: &Rule) -> bool {
+    rule.rust && rule.program() == Some("cargo")
 }
 
 fn is_lint(rule: &Rule) -> bool {
@@ -564,6 +589,8 @@ fn groups<'a>(rule: &Rule, units: Vec<&'a Unit>) -> Vec<Vec<&'a Unit>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tree::files;
+    use std::os::windows::fs::OpenOptionsExt;
 
     fn ended(good: bool, out: &str, err: &str) -> Ended {
         Ended { good, out: out.into(), err: err.into(), why: "exit code: 1".into() }
@@ -584,9 +611,21 @@ mod tests {
     }
 
     #[test]
-    fn finds_variables() {
-        let text = "std::env::var(\"ONE\").ok(); env::var_os(\"TWO\"); env::var(name); \"THREE\"";
-        assert_eq!(variables(text), ["ONE", "TWO"]);
-        assert!(is_usual("Path") && !is_usual("MURMUR_MODEL"));
+    fn nothing_runs_if_a_file_cannot_be_hidden() {
+        let dir = std::env::temp_dir().join(format!("curtain-{}", std::process::id()));
+        let (root, away) = (dir.join("tree"), dir.join("hidden"));
+        fs::create_dir_all(&root).unwrap();
+        ["a", "b", "c"].iter().for_each(|f| fs::write(root.join(f), f).unwrap());
+        let mut curtain = Curtain::new(&Folder::read(&root));
+        let reads = BTreeSet::from(["a".to_string()]);
+        // somebody holds the file, so it can't be moved
+        let held = fs::OpenOptions::new().read(true).share_mode(1).open(root.join("b")).unwrap();
+        assert!(behind(&mut curtain, &reads, || panic!("it ran")).is_err());
+        drop(held);
+        let seen = behind(&mut curtain, &reads, || files(&root)).unwrap();
+        assert_eq!(seen, reads);
+        drop(curtain);
+        assert_eq!((files(&root).len(), files(&away).len()), (3, 0));
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

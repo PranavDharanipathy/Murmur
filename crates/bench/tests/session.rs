@@ -326,7 +326,7 @@ fn failures_are_shown_and_never_pass() {
 }
 
 /// A round with a quick engine, one that hangs and one that does not exist: what it shows and logs.
-fn play_a_round(limit: u64) -> (Place, String, Vec<Value>) {
+fn play_a_round(limit: u64) -> (Place, Output, Vec<Value>) {
     let place = Place::new(&format!("round{limit}"));
     place.engine("hangs", json!({"hang_at": 0}), &[]);
     // still ten times as slow as the quick one
@@ -349,14 +349,14 @@ fn play_a_round(limit: u64) -> (Place, String, Vec<Value>) {
     let log = place.lines("log");
     let error = String::from_utf8_lossy(&ended.stderr);
     assert!(ended.status.success() || error.contains("stopped after"), "{error}");
-    (place, String::from_utf8(ended.stdout).unwrap(), log)
+    (place, ended, log)
 }
 
 #[test]
 fn rounds_run_with_engines_and_log_everything() {
     // The engine that hangs costs the whole limit. A busy computer may need a longer one to
     // start the others in time; only then the round is played again.
-    let (place, shown, log) = [1, 3, 9, 27]
+    let (place, ended, log) = [1, 3, 9, 27]
         .into_iter()
         .map(play_a_round)
         .find(|(_, _, log)| {
@@ -366,6 +366,8 @@ fn rounds_run_with_engines_and_log_everything() {
             log.iter().filter(late).all(|e| e["idea"] == "stuck one")
         })
         .expect("the quick engine never came in time");
+    assert!(ended.status.success(), "{}", String::from_utf8_lossy(&ended.stderr));
+    let shown = String::from_utf8(ended.stdout).unwrap();
     let out = place.file("out").display().to_string();
     has(&shown, "winner on the tuning set: quick one");
     let events: Vec<&str> = log.iter().map(|e| e["event"].as_str().unwrap()).collect();

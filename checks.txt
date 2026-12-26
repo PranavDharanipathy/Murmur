@@ -14,15 +14,15 @@
 @test bench/rules | | lab/results/experiments.jsonl
 @test check/bin | | crates/check/src/**
 
-# The search for personal information. It remembers its own results, so it starts every time.
-@program privacy | target/release/privacy.exe
+# The search for personal information in what is staged, and in the message given with --message.
+# It remembers its own results, so it starts every time.
+@program privacy | target/release/privacy.exe staged {message}
 
 # Starting Python takes seconds here, so {*} puts all changed files in one run.
 # The tests of faster-whisper itself, on the processor: on the card two of them fail with the
-# rounding of this card, also without any change of ours.
-tests/test_t*.py | CUDA_VISIBLE_DEVICES=-1 ../venv-fw/Scripts/python.exe -m pytest -q -p no:cacheprovider {*} | +imports setup.cfg tests/data/** | late
-tests/test_utils.py | ../venv-fw/Scripts/python.exe -m pytest -q -p no:cacheprovider {*} | +imports setup.cfg | online
-lab/*.py | ../venv-fw/Scripts/python.exe -m black -q --workers 1 --check {*} | setup.cfg
-lab/*.py | ../venv-fw/Scripts/python.exe -m flake8 -j 1 {*} | setup.cfg
-crates/live/children/*.py | ../venv-fw/Scripts/python.exe -m black -q --workers 1 --check {*} | setup.cfg
-crates/live/children/*.py | ../venv-fw/Scripts/python.exe -m flake8 -j 1 {*} | setup.cfg
+# rounding of this card, also without any change of ours. All files are taken, so that a new one
+# cannot be forgotten; only test_utils.py is apart, because it downloads a model.
+tests/test_*.py !tests/test_utils.py | CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=3 ../venv-fw/Scripts/python.exe -m pytest -q -p no:cacheprovider -c setup.cfg --rootdir . {*} | +imports faster_whisper/** tests/data/** **/conftest.py setup.cfg setup.py tox.ini pyproject.toml pytest.ini .pytest.ini pytest.toml .pytest.toml | late
+tests/test_utils.py | ../venv-fw/Scripts/python.exe -m pytest -q -p no:cacheprovider -c setup.cfg --rootdir . {*} | +imports faster_whisper/** **/conftest.py setup.cfg setup.py tox.ini pyproject.toml pytest.ini .pytest.ini pytest.toml .pytest.toml | online
+lab/*.py crates/live/children/*.py | ../venv-fw/Scripts/python.exe -m black -q --workers 1 --check {*} | pyproject.toml .gitignore
+lab/*.py crates/live/children/*.py | ../venv-fw/Scripts/python.exe -m flake8 -j 1 {*} | setup.cfg tox.ini .flake8

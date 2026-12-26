@@ -1,7 +1,7 @@
 //! Remembers what was proved. One small file for each proof, named by its key, in a folder that
 //! all copies of the project on this computer share: what was proved in one holds in all.
 
-use crate::sha::{Id, hex, sha};
+use crate::sha::{Id, from_hex, hex, sha};
 use std::fs;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::PathBuf;
@@ -16,6 +16,8 @@ pub struct Proof {
     /// How many are marked to be ignored.
     pub ignored: usize,
     pub ms: u128,
+    /// Proofs that this one rests on. Without one of them it is none either.
+    pub on: Vec<Id>,
     /// Anything else to tell.
     pub note: String,
 }
@@ -47,25 +49,32 @@ impl Store {
     }
 
     pub fn get(&self, key: &Id) -> Option<Proof> {
+        let p = self.read(key)?;
+        p.on.iter().all(|k| self.get(k).is_some()).then_some(p)
+    }
+
+    fn read(&self, key: &Id) -> Option<Proof> {
         let text = fs::read_to_string(self.file(key)).ok()?;
         let (body, seal) = text.rsplit_once('\n')?;
         if seal != Store::seal(key, body) {
             return None;
         }
-        let mut lines = body.splitn(5, '\n');
+        let mut lines = body.splitn(6, '\n');
         let mut next = || lines.next();
         Some(Proof {
             name: next()?.into(),
             tests: next()?.parse().ok()?,
             ignored: next()?.parse().ok()?,
             ms: next()?.parse().ok()?,
+            on: next()?.split_whitespace().map(from_hex).collect::<Option<_>>()?,
             note: next()?.into(),
         })
     }
 
     pub fn put(&self, key: &Id, p: &Proof) -> Result<(), String> {
         let file = self.file(key);
-        let numbers = format!("{}\n{}\n{}", p.tests, p.ignored, p.ms);
+        let on = p.on.iter().map(hex).collect::<Vec<_>>().join(" ");
+        let numbers = format!("{}\n{}\n{}\n{on}", p.tests, p.ignored, p.ms);
         let body = format!("{}\n{numbers}\n{}", p.name.replace('\n', " "), p.note);
         let text = format!("{body}\n{}", Store::seal(key, &body));
         // Written aside first, so that another run never reads half a proof
@@ -76,8 +85,16 @@ impl Store {
             .map_err(|e| format!("{}: {e}", file.display()))
     }
 
-    pub fn remove(&self, key: &Id) {
-        let _ = fs::remove_file(self.file(key));
+    /// Ends a proof that was found wrong, and those it rests on: the same program was wrong
+    /// there. All others that rest on them end with them. Returns whether there was one.
+    pub fn refute(&self, key: &Id) -> Result<bool, String> {
+        let Some(p) = self.read(key) else { return Ok(false) };
+        for k in &p.on {
+            self.refute(k)?;
+        }
+        let file = self.file(key);
+        fs::remove_file(&file).map_err(|e| format!("a wrong proof stays: {e}"))?;
+        Ok(true)
     }
 }
 
@@ -123,7 +140,14 @@ mod tests {
     fn only_whole_proofs_with_their_own_name_count() {
         let (s, a, b) = (store("whole"), sha(b"a"), sha(b"b"));
         assert_eq!(s.get(&a), None);
-        let p = Proof { name: "x".into(), tests: 3, ignored: 1, ms: 40, note: "one\ntwo\n".into() };
+        let p = Proof {
+            name: "x".into(),
+            tests: 3,
+            ignored: 1,
+            ms: 40,
+            on: vec![],
+            note: "one\ntwo\n".into(),
+        };
         s.put(&a, &p).unwrap();
         assert_eq!(s.get(&a), Some(p));
         assert_eq!(s.get(&b), None);
@@ -141,8 +165,23 @@ mod tests {
         assert_eq!(s.get(&a), None);
         fs::write(s.file(&a), &text).unwrap();
         assert!(s.get(&a).is_some());
-        s.remove(&a);
+        assert_eq!((s.refute(&a), s.refute(&a)), (Ok(true), Ok(false)));
         assert_eq!(s.get(&a), None);
+        fs::remove_dir_all(&s.0).unwrap();
+    }
+
+    #[test]
+    fn a_proof_ends_with_those_it_rests_on() {
+        let (s, [a, b, c]) = (store("on"), ["a", "b", "c"].map(|x| sha(x.as_bytes())));
+        let on = |on: &[Id]| Proof { on: on.to_vec(), ..Proof::default() };
+        s.put(&a, &on(&[])).unwrap();
+        s.put(&b, &on(&[a])).unwrap();
+        s.put(&c, &on(&[a, b])).unwrap();
+        assert!([a, b, c].iter().all(|k| s.get(k).is_some()));
+        // c is found wrong: with it goes what it rests on, and so does b, which rests on that
+        s.put(&c, &on(&[a])).unwrap();
+        assert_eq!(s.refute(&c), Ok(true));
+        assert!([a, b, c].iter().all(|k| s.get(k).is_none()));
         fs::remove_dir_all(&s.0).unwrap();
     }
 

@@ -2,33 +2,35 @@
 //!
 //! The Rust checks come from cargo itself. checks.txt adds what cargo cannot know, one line each:
 //!
-//! - `what | command | inputs`: any other check. Then `| card` if it uses the graphics card, or
-//!   `| late` if it is slow; both are left to `prove` and `ready`. `| online` if it downloads
-//!   something: it runs only with --online, and until it passed, they say that it is open. `=name` for a single one, or file patterns for
-//!   one check per file. The command is split at spaces, and may begin with
-//!   `NAME=value` to set variables; `{}` stands for the file, and `{*}` for
-//!   all changed files at once. `+imports` adds the project files that a Python file uses,
-//!   directly or not. The file itself always counts.
+//! - `what | command | inputs`: any other check. `=name` for a single one, or file patterns for
+//!   one check per file, where `!pattern` takes files out again. The command is split at spaces,
+//!   and may begin with `NAME=value` to set variables; `{}` stands for the file, and `{*}` for all
+//!   changed files at once. `+imports` adds the project files that a Python file uses, directly
+//!   or not. The file itself always counts.
+//!   A fourth part leaves a check to `prove` and `ready`: `| late` if it is slow, `| card` if it
+//!   uses the graphics card, and `| online` if it downloads something. That one runs only with
+//!   --online, and until it passed they say that it is open.
 //! - `@files crate | patterns`: files outside its folder that a crate's code includes.
 //! - `@test crate/test | needs | patterns`: what a test program needs, and files outside its
 //!   crate that it reads while it runs. The tests inside a library are `crate/lib`, those inside
-//!   a program `crate/bin`.
+//!   a program `crate/bin`, or `crate/bin/NAME` if the crate has several.
 //! - `@need name | VARIABLE | path`: something outside the project. Tests that need it find its
 //!   place in the variable; the path counts if the variable is not set. The need `card` is known:
 //!   the graphics card, for one test program at a time.
-//! - `@program name | command`: another program that `ready` starts every time.
+//! - `@program name | command`: another program that `ready` starts every time, and that must
+//!   end well. `{message}` stands for the file given with --message, if any.
 
 use crate::cargo::{Crate, Target, Toolchain};
 use crate::pattern::matches;
 use crate::sha::{Id, Sha, object, sha};
-use crate::tree::{Folder, Git, outside_id};
+use crate::tree::{Folder, Git, files, outside_id, stamp};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::{env, fs};
 
 /// The text of this program. Another version may judge differently, so its proofs are its own.
-pub const SOURCES: [(&str, &str); 10] = [
+pub const SOURCES: [(&str, &str); 11] = [
     ("cargo.rs", include_str!("cargo.rs")),
     ("main.rs", include_str!("main.rs")),
     ("pattern.rs", include_str!("pattern.rs")),
@@ -38,6 +40,7 @@ pub const SOURCES: [(&str, &str); 10] = [
     ("proofs.rs", include_str!("proofs.rs")),
     ("run.rs", include_str!("run.rs")),
     ("sha.rs", include_str!("sha.rs")),
+    ("times.rs", include_str!("times.rs")),
     ("tree.rs", include_str!("tree.rs")),
 ];
 
@@ -295,9 +298,7 @@ fn tool(folder: &Folder, outside: &Outside, program: &str) -> Id {
     h.piece(program);
     if program.contains('/') {
         let path = outside.find(program).unwrap_or_else(|| folder.root.join(program));
-        if let Ok(m) = fs::metadata(&path) {
-            h.piece(format!("{} {:?}", m.len(), m.modified().ok()));
-        }
+        h.piece(format!("{:?}", stamp(&path)));
         let packages = path.parent().and_then(Path::parent).map(|p| p.join("Lib/site-packages"));
         if let Some(Ok(list)) = packages.map(fs::read_dir) {
             let mut names: Vec<_> = list.flatten().map(|e| e.file_name()).collect();
@@ -314,7 +315,7 @@ fn need_id(path: Option<&Path>, pattern: &str, memory: &Path) -> Id {
     let mut h = Sha::new();
     let Some(path) = path else { return sha(b"not there") };
     let last = pattern.rsplit('/').next().filter(|l| l.contains('*')).unwrap_or("**");
-    for f in Folder::read(path).files {
+    for f in files(path) {
         if matches(last, &f) && !f.starts_with('.') {
             h.piece(&f);
             h.piece(outside_id(&path.join(&f), memory));
@@ -382,23 +383,7 @@ fn tests_part(folder: &Folder, c: &Crate, target: &Target) -> BTreeSet<String> {
     all.filter(|f| !others.iter().any(|o| f.starts_with(o.as_str()))).cloned().collect()
 }
 
-/// Whether comments hold code that `cargo test` would run.
-fn has_doc_tests(folder: &Folder, files: &BTreeSet<String>) -> bool {
-    files.iter().filter(|f| f.ends_with(".rs")).any(|f| {
-        let text = folder.text(f);
-        let doc = |l: &str| {
-            let l = l.trim_start();
-            Some(l.strip_prefix("///").or(l.strip_prefix("//!"))?.trim().to_string())
-        };
-        let mut open = false;
-        text.lines().filter_map(doc).filter(|l| l.starts_with("```")).any(|fence| {
-            open = !open;
-            open && !["```text", "```ignore"].contains(&fence.as_str())
-        })
-    })
-}
-
-fn rust_rules(folder: &Folder, crates: &[Crate], config: &Config) -> Vec<Rule> {
+fn rust_rules(crates: &[Crate], config: &Config) -> Vec<Rule> {
     let words = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
     let mut rules = vec![];
     let editions: BTreeSet<&str> = crates.iter().map(|c| c.edition.as_str()).collect();
@@ -408,13 +393,14 @@ fn rust_rules(folder: &Folder, crates: &[Crate], config: &Config) -> Vec<Rule> {
         rules.push(Rule {
             what: of.map(|c| format!("{}**/*.rs", c.dir)).collect::<Vec<_>>().join(" "),
             command: words(&format!("rustfmt --check --edition {e} {{*}}")),
-            inputs: ["rustfmt.toml", ".rustfmt.toml"].map(String::from).to_vec(),
+            // each folder can have its own
+            inputs: ["**/rustfmt.toml", "**/.rustfmt.toml"].map(String::from).to_vec(),
             rust: true,
             ..Rule::default()
         });
     }
     let mut inputs: Vec<String> = MANIFESTS.map(String::from).to_vec();
-    inputs.extend(["clippy.toml", ".clippy.toml"].map(String::from));
+    inputs.extend(["**/clippy.toml", "**/.clippy.toml"].map(String::from));
     inputs.extend(crates.iter().map(|c| format!("{}**", c.dir)));
     inputs.extend(config.files.values().flatten().cloned());
     let mut cargo = |what: &str, command: &str, late| {
@@ -429,13 +415,17 @@ fn rust_rules(folder: &Folder, crates: &[Crate], config: &Config) -> Vec<Rule> {
         });
     };
     // For all crates in one run: cargo itself knows best which of them it affects
-    let lint = "cargo clippy --offline --workspace --all-targets --all-features -q -- -D warnings";
-    cargo("lint", lint, false);
+    // Code that is there only without a feature is seen only without it
+    let lint = |features: &str| {
+        format!("cargo clippy --offline --workspace --all-targets {features}-q -- -D warnings")
+    };
+    cargo("lint", &lint(""), false);
+    cargo("lint with all features", &lint("--all-features "), false);
     if crates.iter().any(|c| c.targets.iter().any(|t| t.kind == "example")) {
         cargo("examples", "cargo build --offline --workspace --examples -q", true);
     }
-    if crates.iter().any(|c| has_doc_tests(folder, &own_part(folder, c, config))) {
-        cargo("doc tests", "cargo test --offline --workspace --doc -q", false);
+    if crates.iter().any(|c| c.targets.iter().any(|t| t.kind == "lib")) {
+        cargo("doc tests", "cargo test --offline --workspace --doc -q", true);
     }
     rules
 }
@@ -447,7 +437,7 @@ pub fn plan(
     config: &Config,
 ) -> Result<Plan, String> {
     let crates = rust.map_or(&[][..], |r| r.1);
-    let mut rules = if rust.is_some() { rust_rules(folder, crates, config) } else { vec![] };
+    let mut rules = if rust.is_some() { rust_rules(crates, config) } else { vec![] };
     rules.extend(config.rules.iter().cloned());
 
     // reading them takes time, so only what some test needs
@@ -478,9 +468,22 @@ pub fn plan(
     for (r, rule) in rules.iter().enumerate() {
         let rust = rust.map(|r| r.0).filter(|_| rule.rust);
         let single = rule.what.starts_with('=');
-        let found = || rule.what.split_whitespace().flat_map(|p| folder.find(p)).collect();
-        let files: BTreeSet<String> =
-            if single { BTreeSet::from([String::new()]) } else { found() };
+        let mut files = BTreeSet::new();
+        for p in rule.what.split_whitespace().filter(|_| !single) {
+            match p.strip_prefix('!') {
+                None => files.extend(folder.find(p)),
+                Some(out) => {
+                    let before = files.len();
+                    files.retain(|f| !matches(out, f));
+                    if files.len() == before {
+                        return Err(format!("checks.txt: {p} takes nothing out"));
+                    }
+                }
+            }
+        }
+        if single {
+            files.insert(String::new());
+        }
         if files.is_empty() {
             return Err(format!("no file matches {}", rule.what));
         }
@@ -498,6 +501,8 @@ pub fn plan(
                 inputs.insert(file.clone());
             }
             let mut h = key("rule", rust);
+            // the name of a single check: two of them can have the same command
+            h.piece(if single { &rule.what } else { "" });
             h.piece(tool);
             h.piece(&file);
             rule.command.iter().for_each(|w| h.piece(w));
@@ -519,8 +524,11 @@ pub fn plan(
     for c in crates {
         for t in c.targets.iter().filter(|t| t.test) {
             let short = match t.kind.as_str() {
-                "test" => &t.name,
-                kind => kind,
+                "test" => t.name.clone(),
+                "bin" if c.targets.iter().filter(|t| t.kind == "bin").count() > 1 => {
+                    format!("bin/{}", t.name)
+                }
+                kind => kind.to_string(),
             };
             let name = format!("{}/{short}", c.name);
             let (wants, patterns) = config.tests.get(&name).cloned().unwrap_or_default();
@@ -554,8 +562,9 @@ pub fn plan(
                 |f: &&String| f.ends_with("/Cargo.toml") || MANIFESTS.contains(&f.as_str());
             inputs.extend(folder.files.iter().filter(manifest).cloned());
             let mut h = key("test", rust.map(|r| r.0));
-            h.piece(&name);
-            h.piece(&t.kind);
+            for part in [&c.name, &t.kind, &t.name, &t.source] {
+                h.piece(part);
+            }
             for f in &inputs {
                 h.piece(f);
                 h.piece(folder.id(f));
@@ -586,10 +595,54 @@ pub fn plan(
     if units.is_empty() {
         return Err("checks.txt holds no checks".into());
     }
+    // One could pass for the other
+    let (mut keys, mut names) = (HashMap::new(), HashSet::new());
+    for u in &units {
+        if let Some(other) = keys.insert(u.key, &u.name) {
+            return Err(format!("{other} and {} are the same check twice", u.name));
+        }
+        if u.test().is_some() && !names.insert(&u.name) {
+            return Err(format!("two test programs are called {}", u.name));
+        }
+    }
     let dirs = crates.iter().map(|c| (c.dir.clone(), parts.remove(&c.name).unwrap())).collect();
     let count = |c: &Crate| c.targets.iter().filter(|t| t.kind == "bin").count();
     let programs_in = crates.iter().map(|c| (c.dir.clone(), count(c))).collect();
     Ok(Plan { programs_in, rules, units, programs: config.programs.clone(), needs, parts: dirs })
+}
+
+/// Settings that a tool looks for in the folders above the project, too, if the project has none.
+const FROM_ABOVE: [&[&str]; 5] = [
+    &["clippy.toml", ".clippy.toml"],
+    &["rustfmt.toml", ".rustfmt.toml"],
+    &["pyproject.toml"],
+    &["pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml"],
+    &["tox.ini"],
+];
+
+/// Refuses settings that are not in the project but would count for it.
+pub fn above(folder: &Folder) -> Result<(), String> {
+    let refuse = |file: PathBuf| match file.exists() {
+        true => Err(format!("{} is outside the project, but counts for it", file.display())),
+        false => Ok(()),
+    };
+    let user = PathBuf::from(env::var_os("USERPROFILE").unwrap_or_default());
+    let cargo = env::var_os("CARGO_HOME").map_or_else(|| user.join(".cargo"), PathBuf::from);
+    for dir in folder.root.ancestors().skip(1) {
+        let names = FROM_ABOVE.iter().filter(|g| !g.iter().any(|n| folder.files.contains(*n)));
+        names.flat_map(|g| g.iter()).try_for_each(|n| refuse(dir.join(n)))?;
+        // Cargo takes all of them together. Those of the user are in every key
+        if dir.join(".cargo") != cargo {
+            ["config.toml", "config"]
+                .iter()
+                .try_for_each(|n| refuse(dir.join(".cargo").join(n)))?;
+        }
+    }
+    // black's own place for a person's settings
+    match folder.files.contains("pyproject.toml") {
+        true => Ok(()),
+        false => refuse(user.join(".black")),
+    }
 }
 
 pub fn label(rule: &Rule, file: &str) -> String {
@@ -625,7 +678,7 @@ mod tests {
     #[test]
     fn the_version_has_all_of_this_program() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        let files: Vec<String> = Folder::read(&dir).files.into_iter().collect();
+        let files: Vec<String> = files(&dir).into_iter().collect();
         assert_eq!(files, SOURCES.map(|s| s.0));
     }
 }

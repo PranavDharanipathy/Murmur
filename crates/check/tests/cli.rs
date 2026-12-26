@@ -35,9 +35,10 @@ fn a_skipped_check_is_not_a_pass() {
     let rule = "*.txt2 | cmd /c type {} |";
     let d =
         Dir::new(&[("checks.txt", rule), ("a.txt2", "fine\nskipped: no card"), ("b.txt2", "x")]);
-    let text = d.expect("", 0, "1 passed, 0 failed, 1 NOT ALL RUN, 0 unchanged");
+    // also the quick loop is no success if something was left out
+    let text = d.expect("", 1, "1 passed, 0 failed, 1 NOT ALL RUN, 0 unchanged");
     assert!(text.contains("NOT ALL RUN a.txt2") && text.contains("skipped: no card"));
-    d.expect("", 0, "0 passed, 0 failed, 1 NOT ALL RUN, 1 unchanged");
+    d.expect("", 1, "0 passed, 0 failed, 1 NOT ALL RUN, 1 unchanged");
     d.write("a.txt2", "it was not skipped: fine");
     d.expect("", 0, "1 passed, 0 failed, 1 unchanged");
 }
@@ -127,9 +128,8 @@ fn a_new_or_deleted_input_counts() {
 #[test]
 fn an_input_changed_during_the_run_is_not_remembered() {
     let d = Dir::new(&[("checks.txt", "=one | cmd /c echo more>>in.x | *.x"), ("in.x", "1")]);
-    d.expect("", 0, "0 passed, 0 failed, 1 CHANGED MEANWHILE, 0 unchanged");
-    d.expect("", 0, "0 passed, 0 failed, 1 CHANGED MEANWHILE, 0 unchanged");
-    d.expect("prove", 1, "1 CHANGED MEANWHILE");
+    d.expect("", 1, "0 passed, 0 failed, 1 CHANGED MEANWHILE, 0 unchanged");
+    d.expect("", 1, "0 passed, 0 failed, 1 CHANGED MEANWHILE, 0 unchanged");
 }
 
 /// Not a test: programs for the checks below, started as `this test file helper_... `.
@@ -281,4 +281,59 @@ fn two_runs_share_the_work() {
     texts.sort_by_key(|t| t.contains("1 passed"));
     assert!(texts[0].contains("0 passed, 0 failed, 1 unchanged"), "{texts:?}");
     assert!(texts[1].contains("1 passed, 0 failed, 0 unchanged"), "{texts:?}");
+}
+
+/// The check reads another content than the one that is there before and after.
+#[test]
+fn a_change_that_is_undone_meanwhile_is_seen() {
+    let rule = format!("=one | {} | *.x", helper("changes_and_undoes"));
+    let d = Dir::new(&[("checks.txt", &rule), ("in.x", "old")]);
+    d.expect("", 1, "0 passed, 0 failed, 1 CHANGED MEANWHILE, 0 unchanged");
+}
+
+#[test]
+#[ignore]
+fn helper_changes_and_undoes() {
+    let open = || fs::OpenOptions::new().write(true).open("in.x").unwrap();
+    let time = fs::metadata("in.x").unwrap().modified().unwrap();
+    fs::write("in.x", "new").unwrap();
+    fs::write("in.x", "old").unwrap();
+    open().set_modified(time).unwrap(); // even the time is as before
+}
+
+#[test]
+fn what_is_set_by_chance_does_not_reach_a_check() {
+    let rule = "=one | cmd /c if defined PYTEST_ADDOPTS exit 1 | *.x";
+    let d = Dir::new(&[("checks.txt", rule), ("a.x", "")]);
+    let out = d.command("").env("PYTEST_ADDOPTS", "--collect-only").output().unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("1 passed"), "{text}");
+}
+
+#[test]
+fn files_can_be_taken_out_of_a_pattern() {
+    let rules = "*.txt2 !b.txt2 | findstr good {} |\nb.txt2 | findstr other {} |";
+    let d = Dir::new(&[("checks.txt", rules), ("a.txt2", "good"), ("b.txt2", "other")]);
+    d.expect("", 0, "2 passed");
+    d.write("c.txt2", "a new file is in a line of its own accord");
+    d.expect("", 1, "0 passed, 1 failed, 2 unchanged");
+    d.write("checks.txt", "*.txt2 !x.txt2 | findstr good {} |");
+    d.expect("", 2, "takes nothing out");
+}
+
+#[test]
+fn the_same_check_twice_is_refused() {
+    let d = Dir::new(&[("checks.txt", &GOOD.repeat(2)), ("a.txt2", "good")]);
+    d.expect("", 2, "the same check twice");
+    // two single checks with the same command are two, by their names
+    d.write("checks.txt", "=a | cmd /c rem | *.txt2\n=b | cmd /c rem | *.txt2");
+    d.expect("", 0, "2 passed");
+}
+
+#[test]
+fn what_was_asked_for_and_did_not_run_is_no_success() {
+    let d = Dir::new(&[("checks.txt", "=fetch | cmd /c rem | *.txt | online"), ("a.txt", "")]);
+    d.expect("fetch", 1, "NOT CHECKED: fetch");
+    d.expect("fetch --online", 0, "1 passed");
+    d.expect("fetch", 0, "1 unchanged");
 }

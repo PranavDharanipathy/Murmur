@@ -43,6 +43,42 @@ unsafe extern "system" {
 
 const SUSPENDED: u32 = 4;
 
+/// All that a check is told about the computer. Anything else could change what it finds without
+/// a trace: PYTEST_ADDOPTS alone can make a run without any test look fine.
+const KNOWN: [&str; 23] = [
+    "CARGO_HOME",
+    "COMPUTERNAME",
+    "COMSPEC",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "NUMBER_OF_PROCESSORS",
+    "OS",
+    "PATH",
+    "PATHEXT",
+    "PROCESSOR_ARCHITECTURE",
+    "PROGRAMDATA",
+    "PROGRAMFILES",
+    "PROGRAMFILES(X86)",
+    "PROGRAMW6432",
+    "RUSTUP_HOME",
+    "RUSTUP_TOOLCHAIN",
+    "SYSTEMDRIVE",
+    "SYSTEMROOT",
+    "TEMP",
+    "TMP",
+    "USERNAME",
+    "USERPROFILE",
+    "WINDIR",
+];
+
+/// A program with these variables and no others.
+pub fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    let mut c = Command::new(program);
+    let known = |n: &std::ffi::OsString| KNOWN.contains(&&*n.to_string_lossy().to_uppercase());
+    c.env_clear().envs(std::env::vars_os().filter(|(n, _)| known(n)));
+    c
+}
+
 /// A program together with everything it starts, so that all of it can be ended at once.
 /// Starting `taskkill` for this can take seconds on a busy laptop.
 struct Family(Handle);
@@ -87,14 +123,23 @@ impl Ended {
     /// The end of what it wrote, for a person to read.
     pub fn tail(&self) -> String {
         let text = [self.out.trim_end(), self.err.trim_end()].join("\n");
-        let lines: Vec<&str> = text.trim().lines().collect();
+        // what cargo says to programs is not for people
+        let lines = text.trim().lines().filter(|l| !l.starts_with("{\"reason\""));
+        let lines: Vec<&str> = lines.collect();
         format!("{}\n({})", lines[lines.len().saturating_sub(40)..].join("\n"), self.why)
     }
 
     /// What it says it left out.
     pub fn skipped(&self) -> Vec<String> {
         let lines = self.out.lines().chain(self.err.lines());
-        lines.filter(|l| l.starts_with("skipped:")).map(Into::into).collect()
+        // pytest ends with a line such as "20 passed, 2 skipped in 3.1s"
+        let is_count = |l: &str| {
+            l.contains(" in ")
+                && l.split([',', ' ', '=']).any(|w| w == "skipped" || w == "deselected")
+                && l.contains(|c: char| c.is_ascii_digit())
+        };
+        let last = self.out.lines().rfind(|l| !l.trim().is_empty()).filter(|l| is_count(l));
+        lines.filter(|l| l.starts_with("skipped:")).chain(last).map(Into::into).collect()
     }
 }
 
@@ -235,6 +280,18 @@ mod tests {
         let own = own.to_string_lossy().to_lowercase();
         assert!(found.iter().any(|f| f.to_lowercase() == own), "{found:?}");
         assert!(running("no-such-program.exe").is_empty());
+    }
+
+    #[test]
+    fn what_was_left_out_is_seen() {
+        let skipped = |out: &str| {
+            let end = Ended { good: true, out: out.into(), err: String::new(), why: String::new() };
+            end.skipped().len()
+        };
+        assert_eq!(skipped("fine\nskipped: no card\n"), 1);
+        assert_eq!(skipped("..s  [100%]\n20 passed, 2 skipped in 3.10s\n"), 1);
+        assert_eq!(skipped("== 1 passed, 1 deselected in 0.10s ==\n\n"), 1);
+        assert_eq!(skipped("20 passed in 3.10s\n") + skipped("it was not skipped: fine"), 0);
     }
 
     #[test]

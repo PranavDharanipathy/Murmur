@@ -7,9 +7,11 @@ write shell or PowerShell scripts for checks, do not run cargo fmt, clippy or te
 prove something, and do not make clean copies by hand: a process start is slow here, and the
 program does the walking, hashing, comparing and copying itself.
 
-Build it once, and again when it says that it is outdated:
+Build it once, and again when it says that it is outdated. The same goes for the search for
+personal information, without which `ready` says NOT READY:
 
     cargo build --release --offline -p check
+    cargo build --release --offline -p privacy
 
 | when | what |
 |---|---|
@@ -22,10 +24,14 @@ Build it once, and again when it says that it is outdated:
 | doubt | `target/release/check audit 10` |
 
 - `ready` proves exactly what is staged. Commit without changing the index, and the commit has
-  the proved tree. Nothing has to be run again after that.
+  the proved tree. Nothing has to be run again after that. `--message FILE` also has the commit
+  message searched for personal information.
+- Only exit code 0 and the word READY mean ready. A failure, a skipped or waiting test, a file
+  that changed meanwhile or a program that is not there all mean NOT READY.
 - NOT ALL RUN, NOT RUN and NOT CHECKED mean what they say: nothing was proved there. Tell it.
 - While a benchmark (a release bench.exe) runs, only two threads are used and no test that needs
-  the card. `--wait` waits for the card.
+  the card. `--wait` waits for the card, `--no-card` leaves it alone. Either way those tests
+  are not proved.
 - A PROOF WAS WRONG: a test depends on chance, or on a file that its key does not have. Find out
   which before you trust anything else.
 
@@ -42,5 +48,6 @@ crate. Existing scripts that only need Windows or Python stay as they are.
 
 How the proofs work: the comments at the start of crates/check/src/main.rs and plan.rs.
 
-Proofs are kept in .murmur/proofs in the home folder, for all copies of the project together.
+Proofs are kept in .murmur/proofs in the home folder, for all copies of the project together,
+and so are the clean copies that `ready` and `scratch` work in, with what is built there.
 Deleting that folder is safe: everything is then checked again.
