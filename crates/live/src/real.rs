@@ -36,6 +36,19 @@ impl Murmur {
         names: &[(String, Vec<String>)],
         keep_common: bool,
     ) -> Result<Murmur, String> {
+        let engine = Nano::open(&Files::of(model)).map_err(|e| e.0)?;
+        let mut murmur = Murmur::with(engine, model, names, keep_common)?;
+        murmur.warm()?;
+        Ok(murmur)
+    }
+
+    /// With an engine that is already open. Before it writes live, it needs `warm`.
+    pub fn with(
+        engine: Nano,
+        model: &Path,
+        names: &[(String, Vec<String>)],
+        keep_common: bool,
+    ) -> Result<Murmur, String> {
         let tokenizer = Rc::new(Tokenizer::load(&model.join("tokenizer.json"))?);
         let known = tokenizer.clone();
         let is_usual: IsUsual = Box::new(move |word| known.encode(word).len() == 1);
@@ -47,15 +60,16 @@ impl Murmur {
             }
             names
         });
-        let engine = Nano::open(&Files::of(model)).map_err(|e| e.0)?;
-        let mut murmur = Murmur { engine, tokenizer, names, writing: None, put: vec![] };
-        murmur.warm().map_err(|e| e.0)?;
-        Ok(murmur)
+        Ok(Murmur { engine, tokenizer, names, writing: None, put: vec![] })
     }
 
     /// The engine prepares its work for every length when it first meets it, which takes longer
     /// than a first text may. So it meets all of them here.
-    fn warm(&mut self) -> nano::gpu::Result<()> {
+    pub fn warm(&mut self) -> Result<(), String> {
+        self.meet_all().map_err(|e| e.0)
+    }
+
+    fn meet_all(&mut self) -> nano::gpu::Result<()> {
         let e = &mut self.engine;
         let hum: Vec<f32> = (0..16 * RATE).map(|i| (i as f32 * 0.07).sin() * 0.05).collect();
         let (end, split, guesses) = (e.end, e.split_s, e.guesses);
@@ -77,6 +91,13 @@ impl Murmur {
             }
         }
         Ok(())
+    }
+
+    /// The text of a finished phrase, as from a file. False: it has no end, because it is longer
+    /// than a text may be or the model is caught in a loop.
+    pub fn phrase(&mut self, sound: &[f32]) -> Result<(String, bool), String> {
+        let ids = self.engine.spoken(sound).map_err(|e| e.0)?;
+        Ok((self.named(&ids), ids.len() < MOST))
     }
 
     fn text(&self, ids: &[u32]) -> String {

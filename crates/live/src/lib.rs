@@ -2,6 +2,7 @@
 
 pub mod awake;
 pub mod child;
+pub mod dictate;
 pub mod hear;
 pub mod keys;
 pub mod mic;

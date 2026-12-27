@@ -108,6 +108,9 @@ functions!(Driver {
     init = "cuInit" (c_uint);
     version = "cuDriverGetVersion" (*mut c_int);
     device = "cuDeviceGet" (*mut c_int, c_int);
+    name = "cuDeviceGetName" (*mut c_char, c_int, c_int);
+    memory = "cuDeviceTotalMem_v2" (*mut usize, c_int);
+    room = "cuMemGetInfo_v2" (*mut usize, *mut usize);
     attribute = "cuDeviceGetAttribute" (*mut c_int, c_int, c_int);
     context_flags = "cuDevicePrimaryCtxSetFlags_v2" (c_int, c_uint);
     context = "cuDevicePrimaryCtxRetain" (*mut Handle, c_int);
@@ -336,7 +339,51 @@ impl From<f32> for Arg {
     }
 }
 
+/// What a card is, without opening it.
+#[derive(Clone, Debug)]
+pub struct Card {
+    pub name: String,
+    /// Bytes of memory.
+    pub memory: usize,
+    /// Its generation as NVIDIA's compiler names it: 86 for sm_86.
+    pub sm: i32,
+    /// The newest CUDA that the driver knows: 12040 for 12.4.
+    pub driver: i32,
+}
+
+impl Card {
+    /// The first card, which is the one that `Gpu::open` takes.
+    pub fn look() -> Result<Card> {
+        let Some(library) = library::open(OsStr::new("nvcuda.dll"), true) else {
+            return fail("no NVIDIA driver on this computer (nvcuda.dll)");
+        };
+        let d = Driver::find(library)?;
+        let (mut driver, mut device, mut major, mut minor, mut memory) = (0, 0, 0, 0, 0);
+        let mut name = [0u8; 256];
+        // SAFETY: plain driver calls with pointers to local variables and their sizes.
+        unsafe {
+            check((d.init)(0), "starting the driver")?;
+            check((d.version)(&mut driver), "asking the driver version")?;
+            check((d.device)(&mut device, 0), "finding a card")?;
+            check((d.attribute)(&mut major, 75, device), "asking the card")?;
+            check((d.attribute)(&mut minor, 76, device), "asking the card")?;
+            check((d.memory)(&mut memory, device), "asking the card")?;
+            check((d.name)(name.as_mut_ptr().cast(), 255, device), "asking the card")?;
+        }
+        let name = CStr::from_bytes_until_nul(&name).map_or("".into(), CStr::to_string_lossy);
+        Ok(Card { name: name.into_owned(), memory, sm: major * 10 + minor, driver })
+    }
+}
+
 impl Gpu {
+    /// Bytes of the card's memory that are free.
+    pub fn room(&self) -> Result<usize> {
+        let (mut free, mut all) = (0, 0);
+        // SAFETY: a plain driver call with pointers to local variables.
+        check(unsafe { (self.s.d.room)(&mut free, &mut all) }, "asking for the free memory")?;
+        Ok(free)
+    }
+
     pub fn open() -> Result<Gpu> {
         let Some(library) = library::open(OsStr::new("nvcuda.dll"), true) else {
             return fail("no NVIDIA driver on this computer (nvcuda.dll)");
@@ -508,7 +555,7 @@ impl Gpu {
 
     /// The compiled kernels, from the cache or from NVIDIA's compiler in the folder `compiler`.
     pub fn compile(&self, source: &str, cache: &Path, compiler: Option<&Path>) -> Result<Module> {
-        let options = [format!("--gpu-architecture=sm_{}", self.sm), "-std=c++17".into()];
+        let options = options(self.sm);
         let mut key = 0xcbf2_9ce4_8422_2325u64;
         let driver = self.driver.to_string();
         for text in [source, &options[0], &options[1], &driver] {
@@ -566,8 +613,18 @@ fn compiler_files(folder: &Path) -> Vec<PathBuf> {
     files
 }
 
+fn options(sm: i32) -> [String; 2] {
+    [format!("--gpu-architecture=sm_{sm}"), "-std=c++17".into()]
+}
+
+/// The kernels for a generation of cards, which need not be in this computer.
+pub fn compile_for(sm: i32, source: &str, compiler: &Path) -> Result<Vec<u8>> {
+    compile(source, &options(sm), Some(compiler))
+}
+
 fn compile(source: &str, options: &[String], folder: Option<&Path>) -> Result<Vec<u8>> {
-    let help = "set MURMUR_NVRTC to the folder with nvrtc64_*.dll (PyTorch's torch/lib has it)";
+    let help = "run `murmur setup`, which gets NVIDIA's compiler, or set MURMUR_NVRTC to the \
+        folder with nvrtc64_*.dll (PyTorch's torch/lib has it)";
     let Some(folder) = folder else {
         return fail(format!("the kernels must be compiled once: {help}"));
     };
