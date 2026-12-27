@@ -2,7 +2,7 @@
 
 use crate::end::{Code, Result, Stop};
 use crate::files::{List, State};
-use crate::folders::{Folders, shown};
+use crate::folders::{Folders, shown, without_names};
 use crate::made;
 use live::real::Murmur;
 use nano::engine::Engine;
@@ -80,12 +80,16 @@ pub fn engine(folders: &Folders, list: &List) -> Result<Engine> {
     model(folders, list)?;
     made::ready_for_kernels(&folders.home, &folders.kernels)?;
     let of_card = |e: nano::gpu::Error| {
-        Stop::new(Code::Card, format!("the graphics card does not work: {e}"), "murmur doctor")
+        Stop::new(
+            Code::Card,
+            format!("the graphics card does not work: {}", without_names(&e.0)),
+            "murmur doctor",
+        )
     };
     let gpu = Gpu::open().map_err(of_card)?;
     let files = folders.engine();
     let kernels = Engine::kernels(&gpu, &files).map_err(|e| {
-        let what = format!("the card cannot be prepared: {}", e.0);
+        let what = format!("the card cannot be prepared: {}", without_names(&e.0));
         Stop::new(Code::Files, what, remedy(folders.compiler.own, "MURMUR_NVRTC"))
     })?;
     let room = gpu.room().unwrap_or(usize::MAX);
@@ -98,7 +102,7 @@ pub fn engine(folders: &Folders, list: &List) -> Result<Engine> {
             );
             return Stop::new(Code::Card, what, "close other programs that use the card");
         }
-        let what = format!("the speech model cannot be used: {}", e.0);
+        let what = format!("the speech model cannot be used: {}", without_names(&e.0));
         Stop::new(Code::Files, what, remedy(folders.model.own, "MURMUR_MODEL"))
     })
 }
@@ -113,7 +117,7 @@ pub fn murmur(
     let engine = engine(folders, list)?;
     let model: &Path = &folders.model.at;
     Murmur::with(engine, model, names, keep_common).map_err(|e| {
-        let what = format!("the speech model cannot be used: {e}");
+        let what = format!("the speech model cannot be used: {}", without_names(&e));
         Stop::new(Code::Files, what, remedy(folders.model.own, "MURMUR_MODEL"))
     })
 }

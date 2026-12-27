@@ -5,6 +5,7 @@
 use crate::end::{Code, Result, Stop};
 use crate::folders::{COMPILER, Folders, KERNELS, MODEL, shown};
 use crate::made::{Lock, Made, NOTES, is_of_engine};
+use crate::say;
 use crate::setup::{agrees, size};
 use std::path::{Path, PathBuf};
 
@@ -71,24 +72,29 @@ pub fn run(yes: bool, keep_model: bool, dry_run: bool) -> Result<()> {
         (&folders.kernels, "MURMUR_CACHE"),
     ] {
         if !place.own {
-            eprintln!("note:  {} stays: {name} names it", shown(&place.at));
+            say::err(format!("note:  {} stays: {name} names it", shown(&place.at)));
         }
     }
     let first = plan(home, keep_model);
     if first.files.is_empty() && first.folders.is_empty() {
-        eprintln!("There is nothing of Murmur's in {}.", shown(home));
+        say::err(format!("There is nothing of Murmur's in {}.", shown(home)));
         return Ok(());
     }
-    eprintln!("From {} go {} files, {}:", shown(home), first.files.len(), size(first.bytes));
+    say::err(format!(
+        "From {} go {} files, {}:",
+        shown(home),
+        first.files.len(),
+        size(first.bytes)
+    ));
     for path in first.files.iter().chain(&first.folders) {
-        eprintln!("  {}", shown(path));
+        say::err(format!("  {}", shown(path)));
     }
     if dry_run {
-        eprintln!("Nothing was deleted.");
+        say::err("Nothing was deleted.");
         return Ok(());
     }
     if !agrees("Delete them?", yes, "uninstall")? {
-        eprintln!("Nothing was deleted.");
+        say::err("Nothing was deleted.");
         return Ok(());
     }
     let Some(lock) = Lock::take(home)? else {
@@ -102,12 +108,15 @@ pub fn run(yes: bool, keep_model: bool, dry_run: bool) -> Result<()> {
         let next = "end all programs that use Murmur, then `murmur uninstall`";
         return Err(Stop::new(Code::Unexpected, what, next));
     }
-    eprintln!("Done.");
+    say::err("Done.");
     if home.is_dir() && !keep_model {
-        eprintln!("{} stays: something else is in it, or it was there before.", shown(home));
+        say::err(format!(
+            "{} stays: something else is in it, or it was there before.",
+            shown(home)
+        ));
     }
     if let Ok(program) = std::env::current_exe() {
-        eprintln!("The program itself is {}. Delete it if you want.", shown(&program));
+        say::err(format!("The program itself is {}. Delete it if you want.", shown(&program)));
     }
     Ok(())
 }

@@ -10,10 +10,10 @@ use crate::real::Murmur;
 use crate::run::{Clock, Message, Open, Runner};
 use crate::screen::Screen;
 use crate::system::{self, FineTimers};
-use crate::texts::read_names;
+use crate::texts::{read_names, read_text};
 use crate::work::Engine;
 use std::io::{BufRead, IsTerminal, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, OnceLock};
@@ -75,12 +75,21 @@ impl Args {
         let mut out = Args::default();
         while let Some(arg) = from.next() {
             if arg == "--child" {
-                out.child = from.by_ref().collect();
-            } else if FLAGS.contains(&&*arg) {
+                out.child = from.collect();
+                break;
+            }
+            if FLAGS.contains(&&*arg) {
                 out.named.push((arg, String::new()));
-            } else if BOTH.contains(&&*arg) || REPLAY.contains(&&*arg) {
-                let value = from.next().ok_or(format!("{arg} needs a value"))?;
-                out.named.push((arg, value));
+                continue;
+            }
+            let (name, given) = match arg.split_once('=') {
+                Some((name, value)) => (name, Some(value.to_string())),
+                None => (&*arg, None),
+            };
+            if BOTH.contains(&name) || REPLAY.contains(&name) {
+                let value = given.or_else(|| from.next()).filter(|v| !v.is_empty());
+                let value = value.ok_or(format!("{name} needs a value"))?;
+                out.named.push((name.into(), value));
             } else if arg.starts_with("--") {
                 return Err(format!("unknown option {arg}"));
             } else {
@@ -125,7 +134,7 @@ impl Args {
     /// The expected names, each with how it is said.
     pub fn names(&self) -> Result<Vec<(String, Vec<String>)>, String> {
         let Some(file) = self.get("--names") else { return Ok(vec![]) };
-        let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+        let text = read_text(Path::new(file)).map_err(|e| format!("{file}: {e}"))?;
         let (names, mut said) = read_names(&text);
         let mut ways = |name: String| {
             let at = said.iter().position(|(n, _)| *n == name);
@@ -172,12 +181,18 @@ pub fn check(args: &Args) -> Result<(), Trouble> {
     Ok(())
 }
 
+/// println! would end the program if the console is gone, in the middle of its work.
+fn say(text: &str) {
+    let mut to = std::io::stdout();
+    let _ = to.write_all(text.as_bytes()).and_then(|()| to.flush());
+}
+
 /// From the start to `q`. Call `check` before. The microphone is off until the person presses Enter.
 pub fn dictate(args: &Args, open: Open) -> Result<(), Trouble> {
     if args.get("--normal").is_none() {
         system::above_normal();
     }
-    println!("Loading the model. The microphone is off.");
+    say("Loading the model. The microphone is off.\n");
     let (keys, (typed, lines)) = (Arc::new(Keys::default()), channel());
     let to = keys.clone();
     std::thread::spawn(move || {
@@ -194,7 +209,7 @@ pub fn dictate(args: &Args, open: Open) -> Result<(), Trouble> {
     let mut microphone = Microphone::default();
     loop {
         keys.ask();
-        println!("The microphone is off. Enter starts it; q and Enter ends the program.");
+        say("The microphone is off. Enter starts it; q and Enter ends the program.\n");
         match lines.recv() {
             Ok(line) if line.trim().is_empty() => {}
             Ok(line) if line.trim() != "q" => continue,
@@ -243,7 +258,7 @@ fn hear(
             let tell = |m| drop(sender.send(m));
             let started = || {
                 let _ = microphone.worked.set(());
-                println!("Listening. The sound is not saved. Enter stops.\n");
+                say("Listening. The sound is not saved. Enter stops.\n\n");
             };
             let send = |block, at| tell(Message::Sound(block, at));
             let lost = || tell(Message::Trouble("too busy: some sound may be missing".into()));
@@ -255,17 +270,15 @@ fn hear(
         });
         let ended = runner.listen(rules, detector, |event| {
             let width = system::console_width();
-            let out = match event {
+            say(&match event {
                 Event::Text(text) => screen.text(&text, width),
                 Event::Trouble(text) => screen.note(&text, width),
-            };
-            print!("{out}");
-            let _ = std::io::stdout().flush();
+            });
         });
         stop.store(true, Relaxed); // also when the engine broke
         ended
     });
-    println!();
+    say("\n");
     result.map(|_| ()).map_err(Trouble::Engine)
 }
 
@@ -299,7 +312,13 @@ mod tests {
         for wrong in ["--texts", "--out x", "--pad x", "--keep-common", "--child x"] {
             assert!(matches!(check(&args(wrong)), Err(Trouble::Use(_))), "{wrong}");
         }
-        assert!(Args::read(["--names".into()].into_iter()).is_err());
+        for wrong in ["--names", "--names=", "--normal=1"] {
+            assert!(Args::read([wrong.into()].into_iter()).is_err(), "{wrong}");
+        }
+        for right in ["--names a=b.txt --pad 1", "--names=a=b.txt --pad=1"] {
+            let args = args(right);
+            assert_eq!((args.get("--names"), args.count("--pad", 0)), (Some("a=b.txt"), Ok(1)));
+        }
         assert!(Args::read(["--what".into()].into_iter()).is_err());
     }
 }

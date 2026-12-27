@@ -7,10 +7,10 @@ use crate::folders::{COMPILER, Folders, MODEL, Place, shown};
 use crate::http::{System, Web};
 use crate::inflate::unpack;
 use crate::made::{Lock, Made};
-use crate::{doctor, open, system};
+use crate::{doctor, open, say, system};
 use serde_json::{Value, json};
 use std::fs::File;
-use std::io::{BufReader, IsTerminal, Write};
+use std::io::{BufReader, IsTerminal};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -29,12 +29,12 @@ impl Says {
 
     fn line(&mut self, text: &str) {
         self.end_line();
-        eprintln!("{text}");
+        say::err(text);
     }
 
     fn end_line(&mut self) {
         if self.moving && self.last.take().is_some() {
-            eprintln!();
+            say::err("");
         }
     }
 
@@ -42,7 +42,7 @@ impl Says {
         if self.json {
             more["schema"] = json!(SCHEMA);
             more["type"] = json!(what);
-            let _ = writeln!(std::io::stdout(), "{more}");
+            say::out(say::json(&more));
         }
     }
 
@@ -57,7 +57,7 @@ impl Says {
         self.last = Some(Instant::now());
         self.event("progress", json!({"file": name, "bytes": have, "of": all}));
         if self.moving {
-            eprint!("\r  {name}: {} of {}   ", size(have), size(all));
+            say::err_open(format!("\r  {name}: {} of {}   ", size(have), size(all)));
         }
     }
 }
@@ -80,7 +80,7 @@ pub fn agrees(question: &str, yes: bool, command: &str) -> Result<bool> {
         let what = format!("nobody is here to agree: {command} without a console needs --yes");
         return Err(Stop::new(Code::Arguments, what, format!("murmur {command} --yes")));
     }
-    eprint!("{question} [y/N] ");
+    say::err_open(format!("{question} [y/N] "));
     let mut answer = String::new();
     let read = std::io::stdin().read_line(&mut answer);
     Ok(read.is_ok() && ["y", "yes"].contains(&answer.trim().to_lowercase().as_str()))

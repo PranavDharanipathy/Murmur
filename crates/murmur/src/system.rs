@@ -82,11 +82,15 @@ mod windows {
         {
             let _ = std::fs::remove_file(path);
         }
-        // Without the usual goodbyes of libraries: the card's driver may be in the middle of work.
-        // Windows closes everything, also the microphone
+        end_now(130)
+    }
+
+    /// Without the usual goodbyes of libraries: the card's driver may be in the middle of work.
+    /// Windows closes everything, also the microphone.
+    pub fn end_now(code: u8) -> ! {
         // SAFETY: ends this process.
-        unsafe { TerminateProcess(GetCurrentProcess(), 130) };
-        1
+        unsafe { TerminateProcess(GetCurrentProcess(), code.into()) };
+        std::process::abort()
     }
 
     /// Ctrl-C, and a closed window, end the program with 130.
@@ -158,6 +162,9 @@ mod other {
         None
     }
     pub fn end_on_ctrl_c() {}
+    pub fn end_now(code: u8) -> ! {
+        std::process::exit(code.into())
+    }
     pub fn only_windows_own_libraries() {}
     pub fn has_own_window() -> bool {
         false
