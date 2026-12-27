@@ -99,10 +99,10 @@ large-v3-turbo:
 3267 single runs on phrases, Murmur was 26.8 times as fast.
 
 Please read this with care. It holds for short phrases with the engine already loaded, on that laptop.
-For whole files the two were not compared. The calls
-come from Earnings-22 and the books from LibriSpeech. Murmur's model was trained further on other calls and
-other readers from these two collections, so other kinds of recordings may turn out differently. Murmur uses another, smaller model, and that it gets fewer
-words wrong is mostly the merit of that model. Much of the gain in the first text comes from writing
+For whole files the two were not compared. Murmur uses another, smaller model, and that it gets fewer
+words wrong is mostly the merit of that model. The calls come from Earnings-22 and the books from
+LibriSpeech. The model was trained further on other calls and other readers from these two collections, so
+other kinds of recordings may turn out differently. Much of the gain in the first text comes from writing
 while somebody still talks. [How it was measured, and what the numbers do not
 show](docs/benchmarks.md).
 

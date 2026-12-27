@@ -105,7 +105,7 @@ Writes the text of one or more sound files, one line for each piece between paus
 | option | |
 |---|---|
 | `--json` | one JSON object on each line |
-| `--output FILE` | writes to this file instead of the screen. It appears when all of it is written, and replaces an older one |
+| `--output FILE` | writes to this file instead of the screen. It appears when all of it is written, and replaces an older one. If that is not possible, Murmur says so before it begins, or at the end where the text is |
 | `--names FILE` | [names to expect](#a-file-with-names) |
 
 **Which files:** WAV is read directly: 8, 16, 24 or 32 bits or real numbers, any number of channels, 1
@@ -114,13 +114,13 @@ through Windows. .ogg, .opus and .aiff were refused on the test laptop.
 
 **Several files:** their texts come in the order of the names, with an empty line between them. A file
 that cannot be read does not stop the others, and the exit code is then 5. The model is loaded only
-once, so this is quicker than one command for each. All mp3 files of a folder, in PowerShell:
+once, so this is quicker than one command for each. `*` and `?` in a file name stand for other letters:
 
 ```powershell
-murmur transcribe (Get-ChildItem *.mp3).FullName --output texts.txt
+murmur transcribe *.mp3 --output texts.txt
 ```
 
-One text file for each:
+One text file for each, in PowerShell:
 
 ```powershell
 Get-ChildItem *.mp3 | ForEach-Object { murmur transcribe $_.FullName --output "$($_.BaseName).txt" }
