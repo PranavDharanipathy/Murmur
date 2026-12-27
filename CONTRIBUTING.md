@@ -51,8 +51,8 @@ folders that you do not have. You never need it.
 
 Install Murmur and let `murmur setup` get the model and the compiler. Then, in PowerShell:
 
-    $env:MURMUR_MODEL = "${env:LOCALAPPDATA}\Murmur\model"
-    $env:MURMUR_NVRTC = "${env:LOCALAPPDATA}\Murmur\compiler"
+    $env:MURMUR_MODEL = "$env:LOCALAPPDATA\Murmur\model"
+    $env:MURMUR_NVRTC = "$env:LOCALAPPDATA\Murmur\compiler"
     cargo test -p nano --locked -- --show-output
 
 `engine.rs` checks, among other things, that drafts change nothing: a phrase has the text that the

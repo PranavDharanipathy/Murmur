@@ -38,8 +38,8 @@ green run proves nothing about the engine itself: say in your change what was sk
 They need an NVIDIA card, the model and NVIDIA's kernel compiler. `murmur setup` gets the last two.
 Then set the folders, here for PowerShell:
 
-    $env:MURMUR_MODEL = "${env:LOCALAPPDATA}\Murmur\model"
-    $env:MURMUR_NVRTC = "${env:LOCALAPPDATA}\Murmur\compiler"
+    $env:MURMUR_MODEL = "$env:LOCALAPPDATA\Murmur\model"
+    $env:MURMUR_NVRTC = "$env:LOCALAPPDATA\Murmur\compiler"
     cargo test -p nano --locked -- --show-output
 
 After a change to the kernels or the engine, this must run without a `skipped` line, except for the
