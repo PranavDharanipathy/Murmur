@@ -1,0 +1,17 @@
+# The files that `murmur setup` gets: name, bytes, SHA-256. Nothing else is ever run or loaded from
+# the network. After a new release of the model: `murmur dev-list FOLDER > crates/murmur/data/files.txt`
+# with the folder that holds exactly the files of the release, and a new tag in the line `base`.
+
+base https://github.com/PranavDharanipathy/Murmur/releases/download/model-1
+model model.safetensors 912147606 b47fa4e6516746121fffc3755706693ff535264b396b0be931b8225cbb03c2c8
+model guess.safetensors 7877248 9a6703e3614577dc8d3eea4bea757c056449f12c64df58310d82196285702a9d
+model tokenizer.json 1816684 e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5
+model NOTICE.txt 1546 bb394a0d6ec00846590656c29ff06ec7f5046fb184ccdf0d53ce775294d06200
+model LICENSE-APACHE-2.0.txt 11358 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+model LICENSE-CC-BY-SA-4.0.txt 20138 28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5
+
+# NVIDIA's own package, and what Murmur takes out of it
+package https://files.pythonhosted.org/packages/52/de/823919be3b9d0ccbf1f784035423c5f18f4267fb0123558d58b813c6ec86/nvidia_cuda_nvrtc_cu12-12.9.86-py3-none-win_amd64.whl 76408187 72972ebdcf504d69462d3bcd67e7b81edd25d0fb85a2c46d3ea3517666636349
+compiler nvrtc64_120_0.dll 89832960 0cc63349fedffeec1660b30955e8028b6e4e4c26cf1e41c56dc4569fd5eca82c nvidia/cuda_nvrtc/bin/nvrtc64_120_0.dll
+compiler nvrtc-builtins64_129.dll 7217664 c405226b0b394ed8bdc593bb1419b94a989f93248ed2873e8f2e0e27c1688ca1 nvidia/cuda_nvrtc/bin/nvrtc-builtins64_129.dll
+compiler NVIDIA-LICENSE.txt 59262 ad6f5853fba0ca0d159d0f58d49ae49830c2f8c93f7a92648b9ce90adb4c6ccd nvidia_cuda_nvrtc_cu12-12.9.86.dist-info/licenses/License.txt

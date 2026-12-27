@@ -2,7 +2,7 @@
 
 use crate::draft::{Lesson, Pieces, quiet_cuts};
 use crate::forecast::{Answer, Forecast, NOBODY, PAIRS, Pairs, after, past};
-use crate::gpu::{Buffer, Error, Gpu, Recording, Result, fail, keep};
+use crate::gpu::{Buffer, Error, Gpu, Module, Recording, Result, fail, keep};
 use crate::model::{
     Counts, GUESS_FILE, HOP, LIKELY, LONGEST, Model, NOTHING, ROOM, Row, Rows, SOUND_TILES, STEPS,
     Sound, TEXTS, TILES, VOCABULARY, WINDOW,
@@ -16,6 +16,8 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+/// The kernels as NVIDIA's compiler takes them.
+pub const KERNELS: &str = include_str!("kernels.cu");
 const DITHER: f32 = 1e-5;
 /// Starts every English text: start, context, transcript, punctuation, word for word, English.
 pub const PROMPT: [u32; 6] = [13764, 7, 4, 5, 221, 62];
@@ -296,8 +298,17 @@ fn fingerprint(file: &Path) -> Result<u64> {
 impl Engine {
     pub fn open(files: &Files) -> Result<Engine> {
         let gpu = Gpu::open()?;
-        let source = include_str!("kernels.cu");
-        let module = gpu.compile(source, &files.cache, files.compiler.as_deref())?;
+        let module = Engine::kernels(&gpu, files)?;
+        Engine::with(gpu, module, files)
+    }
+
+    /// The first step of `open`: the only one that may need the compiler.
+    pub fn kernels(gpu: &Gpu, files: &Files) -> Result<Module> {
+        gpu.compile(KERNELS, &files.cache, files.compiler.as_deref())
+    }
+
+    /// The second step: loads the model.
+    pub fn with(gpu: Gpu, module: Module, files: &Files) -> Result<Engine> {
         let weights = Weights::open(&files.model.join("model.safetensors"))?;
         let pieces = Pieces::load(&files.model.join("tokenizer.json"), VOCABULARY)?;
         let file = files.model.join(GUESS_FILE);
