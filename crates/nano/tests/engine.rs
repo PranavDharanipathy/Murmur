@@ -4,7 +4,7 @@
 mod common;
 
 use common::{open, skipped, speech};
-use nano::engine::MOST;
+use nano::engine::{MOST, PROMPT};
 
 /// One test, because loading the model takes seconds and the card should have one user.
 #[test]
@@ -12,13 +12,15 @@ fn engine() {
     let Some(mut e) = open() else { return };
     let speech = speech();
 
-    // Drafts of any kind and early hearing never change the text
+    // Without any tolerance, drafts of any kind and early hearing never change the text
+    let loose = std::mem::replace(&mut e.loose, 0.0);
     let guesses = e.guesses;
     if !guesses {
         skipped("no guess layer beside the model, so only drafts in parts are tested");
     }
     let mut words = 0;
     let mut steps = [0; 3];
+    let mut known = 0;
     for seconds in [0.5, 1.28, 1.29, 2.0, 3.0, 5.12, 7.0, 10.0, 12.8, 15.99, 16.0] {
         let sound = &speech[32000..][..(seconds * 16000.0) as usize];
         let plain = e.plain(sound).unwrap();
@@ -31,6 +33,11 @@ fn engine() {
                 "{seconds} s, guess {guess}, misled {misled}"
             );
             steps[k] += if seconds >= 5.0 { e.steps } else { 0 };
+            // what the guard asks is known from the writing, and the same as when it is asked for
+            let gain = e.gain();
+            let fit = e.fit(&[&plain, &PROMPT[..1]]).unwrap();
+            assert!(gain.is_nan() || (gain - fit[0] + fit[1]).abs() < 0.3, "{gain}, not {fit:?}");
+            known += !gain.is_nan() as usize;
         }
         (e.guesses, e.misled) = (guesses, false);
         for part in [sound.len() / 3, sound.len() * 2 / 3] {
@@ -43,9 +50,21 @@ fn engine() {
     }
     assert!(words > 100, "only {words} pieces for {} s of speech", 75);
     // The checks put any guess right, so a layer that guesses nonsense only shows in the steps
+    assert!(known > 25, "only {known} of 33 texts have a known gain");
     println!("steps in parts, with guesses, with spoilt ones: {steps:?}, {words} pieces");
     assert!(!guesses || steps[1] * 4 < steps[0] * 3, "the guesses are no help: {steps:?}");
     assert!(!guesses || steps[2] < words / 2, "spoilt guesses are not mended: {steps:?}");
+
+    // With it, the same sound still gives the same text, and one close to the model's own
+    e.loose = loose;
+    let sound = &speech[32000..192_000];
+    let (text, plain) = (e.clip(sound).unwrap(), e.plain(sound).unwrap());
+    assert_eq!(e.clip(sound).unwrap(), text);
+    let (gain, fit) = (e.gain(), e.fit(&[&text, &PROMPT[..1]]).unwrap());
+    assert!(gain.is_nan() || (gain - fit[0] + fit[1]).abs() < 0.3, "{gain}, not {fit:?}");
+    let fit = e.fit(&[&text, &plain]).unwrap();
+    assert!(fit[0] > fit[1] - 3.0, "far less likely: {fit:?}");
+    e.loose = 0.0;
 
     // A draft of something else is no harm
     e.ahead(&speech[400_000..500_000]).unwrap();

@@ -137,3 +137,10 @@
 {"event": "study", "idea": "The norms folded into the weights", "verdict": "failed", "reason": "0.3 to 0.8 ms quicker, but one text of 577 changed.", "time": "2026-12-26T03:44:00+00:00"}
 {"event": "study", "idea": "Beam search over whole texts", "verdict": "failed", "reason": "8.52 to 8.24% word errors on 26 calls, 3.54 to 3.35% on 26 books.", "time": "2026-12-26T03:44:00+00:00"}
 {"event": "study", "idea": "The model's clean mode", "verdict": "failed", "reason": "Word errors on tuning calls 9.06 to 13.50%.", "time": "2026-12-26T03:44:00+00:00"}
+{"event": "study", "idea": "Several likely ways checked side by side, learned from within the phrase", "verdict": "kept", "reason": "About 1.9 rounds for a phrase of a call, 1.6 for one of a book.", "time": "2026-12-27T20:00:00+00:00"}
+{"event": "study", "idea": "Full speed asked for from Windows, for both engines", "verdict": "kept", "reason": "The slowest 1% of runs 0.3 ms quicker, texts the same.", "time": "2026-12-27T20:00:00+00:00"}
+{"event": "study", "idea": "The first check thought out while the card works on", "verdict": "kept", "reason": "0.1 to 0.2 ms quicker on long phrases, texts the same.", "time": "2026-12-27T20:00:00+00:00"}
+{"event": "study", "idea": "The last layers of the encoder trained further", "verdict": "kept", "reason": "27920 to 27698 wrong words of 144806 on calls not used to choose.", "time": "2026-12-27T20:00:00+00:00"}
+{"event": "study", "idea": "A one-layer decoder that mends the draft", "verdict": "failed", "reason": "16% fewer rounds on the slowest phrases, but 0.8 ms slower.", "time": "2026-12-27T20:00:00+00:00"}
+{"event": "study", "idea": "A small layer that guesses the piece after a mistake", "verdict": "failed", "reason": "11% fewer rounds on the slowest phrases, no time gained.", "time": "2026-12-27T20:00:00+00:00"}
+{"event": "study", "idea": "Training on filtered clips only", "verdict": "failed", "reason": "On live cut phrases 108 of 13999 were left empty that the public model writes.", "time": "2026-12-27T20:00:00+00:00"}

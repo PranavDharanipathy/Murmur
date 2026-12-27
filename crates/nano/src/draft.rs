@@ -79,6 +79,19 @@ impl Pieces {
         Pieces { same, small, kind, spoken }
     }
 
+    /// Whether taking one piece for the other after `before` only changes capitals, or one mark
+    /// between words into another. A mark for a word is not enough, and neither is a mark after a
+    /// digit, because it may be a part of the number.
+    pub fn same_words(&self, before: Option<u32>, a: u32, b: u32) -> bool {
+        let (Some(a), Some(b)) = (self.spoken.get(a as usize), self.spoken.get(b as usize)) else {
+            return false;
+        };
+        let mark = |x: &str| matches!(x, "," | "." | "?" | "!" | ";" | ":");
+        let before = before.and_then(|id| self.spoken.get(id as usize));
+        let number = before.is_some_and(|x| x.ends_with(char::is_numeric));
+        a == b || !number && mark(a) && mark(b)
+    }
+
     /// Whether a short answer such as "yes" or "no" is among the words.
     pub fn replies(&self, ids: &[u32]) -> bool {
         let text: String =
@@ -329,6 +342,22 @@ mod tests {
     fn pieces() -> Pieces {
         let names = ["", "▁", "▁The", "▁the", "▁cat", "▁sat", ".", ",", "▁I", "the", "▁on"];
         Pieces::new(&names.map(String::from))
+    }
+
+    #[test]
+    fn only_marks_and_capitals_leave_the_words_alone() {
+        let names = ["▁the", "▁The", ",", ".", "▁cat", "the", "5", "'", "▁", "?"];
+        let p = Pieces::new(&names.map(String::from));
+        let same = |a: u32, b: u32| {
+            assert_eq!(p.same_words(Some(4), a, b), p.same_words(Some(4), b, a));
+            p.same_words(Some(4), a, b)
+        };
+        assert!(same(0, 1) && same(2, 3) && same(3, 9));
+        // a mark for a word, another word, a word's middle, a digit, a sign inside a word, no text
+        assert!(!same(2, 4) && !same(0, 4) && !same(0, 5) && !same(3, 6) && !same(2, 7));
+        assert!(!same(2, 8) && !same(2, 99));
+        // 1,500 is not 1.500
+        assert!(!p.same_words(Some(6), 2, 3) && p.same_words(None, 2, 3));
     }
 
     #[test]

@@ -116,6 +116,10 @@ functions!(Driver {
     stream = "cuStreamCreate" (*mut Handle, c_uint);
     end_stream = "cuStreamDestroy_v2" (Handle);
     wait = "cuStreamSynchronize" (Handle);
+    event = "cuEventCreate" (*mut Handle, c_uint);
+    set_event = "cuEventRecord" (Handle, Handle);
+    wait_event = "cuEventSynchronize" (Handle);
+    end_event = "cuEventDestroy_v2" (Handle);
     module = "cuModuleLoadData" (*mut Handle, *const c_void);
     unload = "cuModuleUnload" (Handle);
     function = "cuModuleGetFunction" (*mut Handle, Handle, *const c_char);
@@ -165,6 +169,8 @@ struct Session {
     device: c_int,
     context: Handle,
     stream: Handle,
+    /// A place in the queue, see `Gpu::mark`.
+    mark: Handle,
 }
 
 impl Session {
@@ -180,6 +186,7 @@ impl Drop for Session {
         // SAFETY: buffers, modules and recordings hold the session, so nothing uses it any more.
         unsafe {
             (self.d.current)(self.context);
+            (self.d.end_event)(self.mark);
             (self.d.end_stream)(self.stream);
             (self.d.release)(self.device);
         }
@@ -336,7 +343,7 @@ impl Gpu {
         };
         let d = Driver::find(library)?;
         let (mut version, mut device, mut major, mut minor) = (0, 0, 0, 0);
-        let (mut context, mut stream) = (null_mut(), null_mut());
+        let (mut context, mut stream, mut mark) = (null_mut(), null_mut(), null_mut());
         const SPIN: c_uint = 1; // waiting costs a processor core, but wakes up at once
         // SAFETY: plain driver calls with pointers to local variables.
         unsafe {
@@ -349,8 +356,9 @@ impl Gpu {
             check((d.context)(&mut context, device), "opening the card")?;
             check((d.current)(context), "opening the card")?;
             check((d.stream)(&mut stream, 0), "opening a queue")?;
+            check((d.event)(&mut mark, 0), "opening a queue")?;
         }
-        let s = Rc::new(Session { d, device, context, stream });
+        let s = Rc::new(Session { d, device, context, stream, mark });
         Ok(Gpu { s, times: Rc::default(), driver: version, sm: major * 10 + minor })
     }
 
@@ -407,6 +415,18 @@ impl Gpu {
     pub fn wait(&self) -> Result<()> {
         // SAFETY: the queue is open.
         check(unsafe { (self.s.d.wait)(self.s.stream) }, "the work on the card")
+    }
+
+    /// Remembers this place in the queue, for `wait_for_mark`.
+    pub fn mark(&self) -> Result<()> {
+        // SAFETY: the queue and the event are open.
+        check(unsafe { (self.s.d.set_event)(self.s.mark, self.s.stream) }, "marking the queue")
+    }
+
+    /// Waits for all work queued before the last `mark`. What was queued after it may go on.
+    pub fn wait_for_mark(&self) -> Result<()> {
+        // SAFETY: the event is open.
+        check(unsafe { (self.s.d.wait_event)(self.s.mark) }, "the work on the card")
     }
 
     /// Queues a kernel with `blocks` blocks of `threads` threads.
@@ -505,10 +525,7 @@ impl Gpu {
         let code = compile(source, &options, compiler)?;
         let module = self.load(&code)?;
         std::fs::create_dir_all(cache)?;
-        // Written aside first, so that another process never reads half a file
-        let aside = file.with_extension(format!("{}.part", std::process::id()));
-        std::fs::write(&aside, &code)?;
-        std::fs::rename(&aside, &file)?;
+        keep(&file, &code)?;
         Ok(module)
     }
 
@@ -522,6 +539,16 @@ impl Gpu {
         check(code, "loading the kernels")?;
         Ok(Module { s: self.s.clone(), handle })
     }
+}
+
+/// Writes a file aside first, so that another process never reads half of it.
+pub fn keep(file: &Path, bytes: &[u8]) -> Result<()> {
+    let aside = file.with_extension(format!("{}.part", std::process::id()));
+    let mut new = std::fs::File::create(&aside)?;
+    std::io::Write::write_all(&mut new, bytes)?;
+    new.sync_all()?;
+    drop(new);
+    Ok(std::fs::rename(&aside, file)?)
 }
 
 /// The files of NVIDIA's compiler in a folder: the helper library first, so that it is found.

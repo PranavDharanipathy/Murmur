@@ -2,6 +2,7 @@
 
 pub mod draft;
 pub mod engine;
+pub mod forecast;
 pub mod gpu;
 pub mod model;
 pub mod raised;

@@ -101,7 +101,8 @@ fn probe(e: &mut Engine, r: &Reference) -> Fallible<()> {
             }
         }
         let all: Vec<u32> = PROMPT.iter().chain(&p.plain).copied().collect();
-        e.m.hear_end(mt)?;
+        e.m.hear_guess(mt)?;
+        e.m.hear_keys(mt)?;
         let picked = e.feed(0, &all)?;
         let logits = e.m.logits(all.len().div_ceil(16))?;
         let (theirs, _) = r.tensor(&format!("{i}.logits"));
@@ -171,17 +172,14 @@ fn shapes(e: &mut Engine) -> Fallible<()> {
                 e.rows(mt * 16)?;
             }
             let mut all = vec![];
-            for (&s, fused) in shapes.iter().flat_map(|s| [(s, true), (s, false)]) {
-                if !fused && (pen || ["feed_down", "add"].contains(&name)) {
-                    continue; // these have no norm, or always do it themselves
-                }
-                e.m.shapes.borrow_mut().insert(name, (s, fused));
+            for &s in shapes {
+                e.m.shapes.borrow_mut().insert(name, s);
                 let run = e.m.gpu.record(|| if pen { e.m.next(mt, 0, 5) } else { e.m.hear(mt) })?;
                 let ms = best_of(20, || {
                     e.m.gpu.replay(&run)?;
                     Ok(e.m.gpu.wait()?)
                 })?;
-                all.push((ms, format!("{s:?} {fused} {ms:.3}")));
+                all.push((ms, format!("{s:?} {ms:.3}")));
             }
             e.m.shapes.borrow_mut().clear();
             all.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -270,7 +268,7 @@ fn profile(e: &mut Engine) -> Fallible<()> {
         println!("a step of {count:2} word pieces: {ms:.3} ms");
     }
     for (name, mt) in [("hearing 3.8 s", 3), ("hearing 16 s", 13)] {
-        show(name, e.m.gpu.profile(|| e.m.hear(mt))?);
+        show(name, e.m.gpu.profile(|| e.m.hear(mt).and_then(|()| e.m.hear_keys(mt)))?);
     }
     for mt in [1, 2, 6] {
         show(&format!("a step of {mt} tiles"), e.m.gpu.profile(|| e.m.next(mt, 0, 13))?);

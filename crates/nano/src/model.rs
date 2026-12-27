@@ -2,7 +2,7 @@
 
 use crate::gpu::{Arg, Buffer, Error, Gpu, Kernel, Module, Pinned, Result};
 use crate::weights::{Matrix, Weights, in_turns, round16, tiled, wide};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 pub const HOP: usize = 160; // samples from one sound frame to the next
@@ -40,9 +40,10 @@ macro_rules! kernels {
         }
     };
 }
-kernels!(fetch features feature_stats conv_first conv_apart conv_mix conv_flat multiply row_norm
-    encoder_attention conv_time sound_keys embed text_attention
-    sound_attention next_pick guess_pick chances chance);
+kernels!(fetch fetch_sound features feature_stats conv_first conv_apart conv_mix conv_flat
+    multiply_whole multiply_thin row_norm encoder_attention encoder_attention_long conv_time sound_keys
+    long_multiply long_values long_keys_whole long_keys_pairs embed bring text_attention
+    sound_attention next_pick guess_pick guess_tops chances chance);
 
 /// Tiles that a block of a product makes, down and across, and how many warps share them.
 pub type Shape = [usize; 3];
@@ -53,75 +54,147 @@ struct Shaped {
     kinds: Vec<(Shape, Kernel)>,
 }
 
-const SHAPES: [Shape; 6] = [[1, 2, 4], [1, 2, 8], [1, 4, 4], [2, 2, 4], [2, 2, 8], [2, 4, 2]];
-const HEAD_SHAPES: [Shape; 3] = [[1, 6, 1], [1, 6, 2], [1, 6, 4]];
-/// The decoder has few rows, so its blocks are always one tile high. In place of that comes the
-/// number of tiles that a warp has on their way.
-const PEN_SHAPES: [Shape; 8] =
-    [[2, 4, 4], [4, 4, 4], [2, 4, 8], [4, 4, 2], [4, 2, 8], [4, 4, 8], [4, 8, 2], [2, 8, 4]];
-const PEN_HEAD_SHAPES: [Shape; 3] = [[2, 8, 4], [4, 8, 4], [4, 8, 2]];
+/// Added to the last number of a shape: its kernel also brings weights for the next ones, see `Ahead`.
+const EARLY: usize = 100_000;
+
+/// From so many tiles of sound on, a phrase is long.
+const LONG_FROM: usize = 7;
+
+/// The warps of a tall block, if the last number of a shape stands for one: down (0: for all rows),
+/// across, and so many that share the columns. kernels.cu says what its digits mean.
+fn tall(code: usize) -> Option<[usize; 3]> {
+    (code >= 10_000).then_some([code / 1000 % 10, code / 100 % 10, code / 10 % 10])
+}
+
+const UPS: [Shape; 17] = [
+    [1, 2, 100_004],
+    [2, 2, 100_004],
+    [1, 2, 112_142],
+    [1, 4, 112_121],
+    [1, 2, 120_112],
+    [1, 2, 60412],
+    [1, 4, 60211],
+    [1, 4, 65222],
+    [2, 2, 62422],
+    [1, 2, 4],
+    [1, 2, 8],
+    [1, 4, 4],
+    [2, 2, 4],
+    [2, 2, 8],
+    [2, 4, 2],
+    [4, 2, 4],
+    [4, 4, 2],
+];
+const ADDS: [Shape; 15] = [
+    [1, 2, 100_004],
+    [1, 2, 100_008],
+    [2, 2, 100_004],
+    [1, 2, 112_142],
+    [1, 2, 73242],
+    [1, 2, 75222],
+    [2, 2, 72232],
+    [1, 2, 4],
+    [1, 2, 8],
+    [1, 4, 4],
+    [2, 2, 4],
+    [2, 2, 8],
+    [2, 4, 2],
+    [4, 2, 4],
+    [4, 4, 2],
+];
+const NEXTS: [Shape; 2] = [[1, 4, 10111], [1, 4, 20111]];
+const HEAD_SHAPES: [Shape; 8] = [
+    [1, 6, 100_004],
+    [1, 6, 112_122],
+    [1, 6, 63222],
+    [1, 6, 64122],
+    [1, 6, 65212],
+    [1, 6, 1],
+    [1, 6, 2],
+    [1, 6, 4],
+];
+/// The decoder's blocks have one tile of rows for each warp down.
+const PEN_SHAPES: [Shape; 6] =
+    [[1, 1, 11182], [1, 2, 11182], [2, 2, 11182], [2, 2, 11144], [1, 4, 11142], [1, 4, 11182]];
+/// Those for `few_up`, whose tiles come in pairs.
+const PEN_PAIR_SHAPES: [Shape; 5] =
+    [[1, 2, 11182], [2, 2, 11182], [2, 2, 11144], [1, 4, 11142], [1, 4, 11182]];
+/// Bytes of the next kernel's weights that a kernel of the decoder asks for early.
+const SOON: usize = 256 << 10;
 
 /// Names for `shaped`, the kernels behind them, and their shapes.
-pub const SHAPED: [(&str, &str, &[Shape]); 5] = [
-    ("feed_up", "feed_up", &SHAPES),
-    ("feed_down", "add_to", &SHAPES),
-    ("conv_up", "conv_up", &SHAPES),
-    ("add", "add_to", &SHAPES),
+pub const SHAPED: [(&str, &str, &[Shape]); 6] = [
+    ("guess_piece", "guess_piece", &NEXTS),
+    ("feed_up", "feed_up", &UPS),
+    ("feed_down", "add_to", &ADDS),
+    ("conv_up", "conv_up", &UPS),
+    ("add", "add_to", &ADDS),
     ("ear_heads", "ear_heads", &HEAD_SHAPES),
 ];
 pub const PEN_SHAPED: [(&str, &str, &[Shape]); 6] = [
-    ("text_heads", "text_heads", &PEN_HEAD_SHAPES),
-    ("sound_questions", "sound_questions", &PEN_HEAD_SHAPES),
+    ("text_heads", "text_heads", &PEN_SHAPES),
+    ("sound_questions", "sound_questions", &PEN_SHAPES),
     ("few_add", "few_add", &PEN_SHAPES),
     ("few_down", "few_add", &PEN_SHAPES),
-    ("few_up", "few_up", &PEN_SHAPES),
+    ("few_up", "few_up", &PEN_PAIR_SHAPES),
     ("next_piece", "next_piece", &PEN_SHAPES),
 ];
 
-/// The shape that was fastest for this many tiles of sound or text, and whether the norm before
-/// the product is done in the same kernel.
-fn fastest(name: &str, mt: usize) -> (Shape, bool) {
-    match name {
-        "feed_up" => {
-            if mt < 4 {
-                ([1, 2, 4], true)
-            } else {
-                ([2, 4, 2], false)
-            }
-        }
-        "feed_down" => (
-            if mt < 2 {
-                [1, 2, 8]
-            } else if mt < 7 {
-                [2, 2, 8]
-            } else {
-                [2, 2, 4]
-            },
-            true,
-        ),
-        "conv_up" => {
-            if mt < 7 {
-                ([1, 2, 4], true)
-            } else {
-                ([1, 4, 4], false)
-            }
-        }
-        "add" => (if mt < 7 { [1, 2, 4] } else { [2, 2, 4] }, true),
-        "ear_heads" => (
-            if mt < 4 {
-                [1, 6, 4]
-            } else if mt < 11 {
-                [1, 6, 2]
-            } else {
-                [1, 6, 1]
-            },
-            mt < 5,
-        ),
-        "text_heads" | "sound_questions" => ([2, 8, 4], true),
-        "few_add" => ([2, 4, 8], true),
-        "few_down" => ([4, 2, 8], true),
-        "few_up" => ([2, 8, 4], true),
-        _ => ([2, 4, 4], true),
+/// How far ahead of itself a kernel of hearing brings weights, in bytes, and how many blocks it has
+/// just for that (0: all its warps ask for some while they work). On longer phrases the card's memory
+/// is not what holds the kernels up.
+fn early(mt: usize) -> (u64, usize) {
+    const MB: u64 = 1 << 20;
+    match mt {
+        0..=2 => (4 * MB, 18),
+        3..=5 => (15 * MB / 2, 36),
+        6 => (4 * MB, 36),
+        _ => (0, 0),
+    }
+}
+
+/// The shape that was fastest for this many tiles of sound or text.
+fn fastest(name: &str, mt: usize) -> Shape {
+    match (name, mt) {
+        // On up to 9 tiles, these bring weights for the next ones
+        ("feed_up", 0..=1) => [1, 2, 100_004],
+        ("feed_up", 2) => [2, 2, 100_004],
+        ("feed_up", 3 | 4 | 6) => [1, 4, 112_121],
+        ("feed_up", 5..=6) => [1, 2, 120_112],
+        ("feed_up", 7..=8) => [1, 2, 60412],
+        ("feed_up", _) => [1, 4, 60211],
+        ("feed_down", 0..=2) => [1, 2, 100_008],
+        ("feed_down", 3) => [1, 2, 100_004],
+        ("feed_down", 4..=6) => [2, 2, 100_004],
+        ("feed_down", 7..=9) => [1, 2, 73242],
+        ("feed_down", 10..=12) => [2, 2, 72232],
+        ("feed_down", _) => [1, 2, 75222],
+        ("conv_up", 2) => [1, 2, 112_142],
+        ("conv_up", 0..=3) => [1, 2, 100_004],
+        ("conv_up", 4..=6) => [2, 2, 100_004],
+        ("conv_up", 7..=12) => [2, 2, 62422],
+        ("conv_up", _) => [1, 4, 65222],
+        ("add", 0..=3) => [1, 2, 100_008],
+        ("add", 4) => [1, 2, 100_004],
+        ("add", 5..=6) => [2, 2, 100_004],
+        ("add", 7..=9) => [1, 2, 73242],
+        ("add", 10..=12) => [2, 2, 72232],
+        ("add", _) => [1, 2, 75222],
+        ("ear_heads", 0..=3) => [1, 6, 100_004],
+        ("ear_heads", 4..=6) => [1, 6, 112_122],
+        ("ear_heads", 7..=9) => [1, 6, 63222],
+        ("ear_heads", 10..=12) => [1, 6, 64122],
+        ("ear_heads", _) => [1, 6, 65212],
+        ("guess_piece", 13..) => [1, 4, 20111],
+        ("guess_piece", _) => [1, 4, 10111],
+        // The decoder's. How many warps share the columns decides the order of the sums, so it is the
+        // same for all numbers of rows: a row's result must not depend on the rows beside it.
+        ("few_up", 2 | 4) => [2, 2, 11144],
+        ("few_up" | "next_piece", _) => [1, 4, 11142],
+        ("text_heads", 2..) => [1, 4, 11182],
+        ("few_add" | "few_down", 0..=3) => [1, 1, 11182],
+        ("few_add" | "few_down", _) => [2, 2, 11182],
+        _ => [1, 2, 11182],
     }
 }
 
@@ -129,42 +202,48 @@ macro_rules! args {
     ($($x:expr),* $(,)?) => { &[$(Arg::from($x)),*] };
 }
 
+/// Weights in the encoder's one long buffer, where they lie in the order in which they are needed.
+struct Span {
+    at: u64,
+    end: u64,
+}
+
+impl From<&Span> for Arg {
+    fn from(x: &Span) -> Self {
+        Arg::from(x.at)
+    }
+}
+
 struct FeedForward {
-    norm: Buffer,
-    up: Buffer,
+    up: Span,
     up_bias: Buffer,
-    down: Buffer,
+    down: Span,
     down_bias: Buffer,
 }
 
 struct EarLayer {
     first: FeedForward,
-    norm: Buffer,
-    heads: Buffer,
+    heads: Span,
     head_norm: Buffer,
-    out: Buffer,
+    out: Span,
     out_bias: Buffer,
-    conv_norm: Buffer,
-    conv_up: Buffer,
+    conv_up: Span,
     conv_up_bias: Buffer,
     filter: Buffer,
     filter_bias: Buffer,
     after: Buffer,
-    conv_out: Buffer,
+    conv_out: Span,
     conv_out_bias: Buffer,
     second: FeedForward,
 }
 
 struct PenLayer {
-    norm: Buffer,
     heads: Buffer,
     head_norm: Buffer,
     out: Buffer,
-    sound_norm: Buffer,
     asks: Buffer,
     ask_norm: Buffer,
     sound_out: Buffer,
-    up_norm: Buffer,
     up: Buffer,
     down: Buffer,
     keys: Buffer,
@@ -176,7 +255,7 @@ struct Filters {
     first: [Buffer; 2],
     apart: [[Buffer; 2]; 2],
     mix: [[Buffer; 2]; 2],
-    out: [Buffer; 2],
+    out: (Span, Buffer),
 }
 
 /// Frames of one phrase: of the sound, and after each filter that halves them.
@@ -198,6 +277,16 @@ impl Counts {
     }
 }
 
+/// A phrase as the card finds it in the shared memory: its lengths, and what its samples are.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct Sound {
+    pub counts: Counts,
+    pub samples: u32,
+    /// 1: whole numbers of 16 bits, 0: real ones.
+    pub whole: u32,
+}
+
 /// One word piece for the decoder: its number, its text (below 0: none), its place, and the
 /// frames it hears.
 /// A text may be a branch of text 0: it sees that text's places before `trunk`, and its own after.
@@ -210,6 +299,8 @@ pub struct Row {
     pub from: i32,
     pub to: i32,
     pub trunk: i32,
+    /// The piece that the draft has next, or -1: the card tells how likely that one is.
+    pub want: i32,
 }
 
 /// 16 of them, and for all together: the texts, their last places, and the sound tiles.
@@ -235,7 +326,7 @@ impl Rows {
             none: 0,
             text: [0; TEXTS],
             last: [0; TEXTS],
-            row: [Row { id: 0, text: -1, at: 0, from: 0, to: 0, trunk: 0 }; 16],
+            row: [Row { id: 0, text: -1, at: 0, from: 0, to: 0, trunk: 0, want: -1 }; 16],
         };
         for (i, r) in rows.iter().enumerate() {
             assert!((0..TEXTS as i32).contains(&r.text) && (0..ROOM as i32).contains(&r.at));
@@ -265,8 +356,11 @@ pub struct Model {
     k: Kernels,
     shaped: Vec<Shaped>,
     /// Shapes to use in place of the fastest ones, for tuning.
-    pub shapes: RefCell<HashMap<&'static str, (Shape, bool)>>,
+    pub shapes: RefCell<HashMap<&'static str, Shape>>,
     _module: Module,
+    /// All weights of the encoder in one line, and up to where kernels have brought them so far.
+    line: Buffer,
+    brought: Cell<u64>,
     ear: Vec<EarLayer>,
     ear_norm: Buffer,
     ear_turns: Buffer,
@@ -275,17 +369,22 @@ pub struct Model {
     circle: Buffer,
     mel: Buffer,
     range: Buffer,
-    bridge: Buffer,
-    sound_keys: Buffer,
+    bridge: Span,
+    sound_keys: Span,
     sound_key_norm: Buffer,
-    sound_values: Buffer,
+    sound_values: Span,
     pen: Vec<PenLayer>,
     pen_norm: Buffer,
     pen_turns: Buffer,
     table: Buffer,
     // What the kernels read and write
-    pub wave: Buffer,
-    pub counts: Buffer,
+    wave: Buffer,
+    counts: Buffer,
+    /// Shared memory: the phrase and what there is to know about it. A kernel brings them to the card,
+    /// which starts sooner than a copy by the driver.
+    pub samples: Pinned<f32>,
+    pub about: Pinned<Sound>,
+    noise: Buffer,
     ids: Buffer,
     rows: Buffer,
     /// Shared memory: rows to read, and the piece after each of them, step by step.
@@ -293,6 +392,16 @@ pub struct Model {
     pub picked: Pinned<u32>,
     /// The likeliest piece of every encoder frame, or NOTHING.
     pub guessed: Pinned<u32>,
+    /// The LIKELY best ones, see `rank` in kernels.cu, and those of NOTHING.
+    pub likely: Pinned<u64>,
+    pub levels: Pinned<f32>,
+    tops: Buffer,
+    /// The log probability of each piece in `picked`, and those of END and of
+    /// PROMPT's first piece, which stands for no text, in its place.
+    pub odds: Pinned<f32>,
+    pub none: Pinned<f32>,
+    sums: Buffer,
+    ends: Buffer,
     guess: Option<Guess>,
     pub wanted_ids: Buffer,
     pub chances: Buffer,
@@ -312,15 +421,17 @@ pub struct Model {
     pub text: Buffer,
     asks: Buffer,
     answers: Buffer,
+    /// For each head of keys, how many of its parts are there.
+    done: Buffer,
     text_up: Buffer,
 }
 
 /// A small layer, trained apart from the model, that guesses the whole text from the finished
 /// encoder in one look. The guess is only a draft: the model checks every piece of it.
 struct Guess {
-    up: Buffer,
+    up: Span,
     up_bias: Buffer,
-    down: Buffer,
+    down: Span,
     down_bias: Buffer,
     norm: Buffer,
     blank: Buffer,
@@ -329,6 +440,8 @@ struct Guess {
 /// The file with it, beside the model's own. Without it texts are drafted in parts.
 pub const GUESS_FILE: &str = "guess.safetensors";
 const GUESS_UP: usize = 1536;
+/// Pieces of each frame in `likely`.
+pub const LIKELY: usize = 8;
 /// In `guessed`: no new piece in this frame.
 pub const NOTHING: u32 = u32::MAX;
 
@@ -347,10 +460,59 @@ fn turns(positions: usize, head: usize) -> Vec<f32> {
     out
 }
 
+/// Puts the weight of the norm before a product into the product's own weights.
+fn fold(m: &mut Matrix, norm: &[f32]) {
+    for row in m.data.chunks_exact_mut(norm.len()) {
+        row.iter_mut().zip(norm).for_each(|(x, n)| *x = round16(wide(*x) * n));
+    }
+}
+
+/// Tiles with 12 bits for each number in place of 16, as `ThinTile` in kernels.cu wants them. All but
+/// 1 in 10000 keep their value: only those over 2^15 times smaller than the largest of their 16 rows
+/// are moved to the least size there is. Eight rows of tiles lie side by side, see `thin_at` there.
+fn thin(tiles: &[u16], across: usize) -> Vec<u32> {
+    let group = 8 * across; // tiles in eight rows
+    assert!(tiles.len().is_multiple_of(group * 256), "the rows of thin weights come in 8 x 16");
+    let mut out = vec![0u32; tiles.len() / 256 * 96 + tiles.len() / 256 / across];
+    let (words, least) = out.split_at_mut(tiles.len() / 256 * 96);
+    let workers = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
+    let part = (least.len() / 8).div_ceil(workers);
+    std::thread::scope(|s| {
+        let work = tiles.chunks(part * group * 256).zip(words.chunks_mut(part * group * 96));
+        for ((tiles, words), least) in work.zip(least.chunks_mut(part * 8)) {
+            s.spawn(move || {
+                for (i, (row, least)) in tiles.chunks(across * 256).zip(least).enumerate() {
+                    let most = row.iter().map(|x| x & 0x7f80).max().unwrap_or(0);
+                    let low = most.saturating_sub(15 << 7).max(1 << 7);
+                    *least = low as u32 * 0x1_0001;
+                    for (k, tile) in row.chunks(256).enumerate() {
+                        let at = i / 8 * group + k * 8 + i % 8;
+                        thin_tile(tile, low, &mut words[at * 96..][..96]);
+                    }
+                }
+            });
+        }
+    });
+    out
+}
+
+fn thin_tile(tile: &[u16], low: u16, words: &mut [u32]) {
+    let short = |x: u16| (x & 0x8000 | ((x & 0x7fff).max(low) - low)) as u32;
+    for (t, x) in tile.chunks(8).enumerate() {
+        let [a, b, c, d] = [0, 2, 4, 6].map(|i| short(x[i]) | short(x[i + 1]) << 16);
+        words[2 * t] = a | (d & 0x000f_000f) << 11;
+        words[2 * t + 1] = b | (d & 0x00f0_00f0) << 7;
+        words[64 + t] = c | (d & 0x0700_0700) << 3 | (d & 0x8000_8000) >> 1;
+    }
+}
+
 /// Reads and uploads weights.
 struct Loader<'a> {
     w: Weights,
     gpu: &'a Gpu,
+    /// The encoder's weights, and how many bytes of them are there.
+    line: Option<Buffer>,
+    used: usize,
 }
 
 impl Loader<'_> {
@@ -362,9 +524,35 @@ impl Loader<'_> {
         self.gpu.upload(&tiled(rows))
     }
 
+    /// Puts a matrix behind the others in the encoder's buffer.
+    fn queue<'a>(&mut self, rows: impl IntoIterator<Item = &'a [u16]>) -> Result<Span> {
+        let (data, line) = (tiled(rows), self.line.as_ref().expect("the encoder's buffer"));
+        let at = self.used;
+        self.gpu.write(line, at, &data)?;
+        self.gpu.wait()?;
+        self.used += size_of_val(&data[..]);
+        Ok(Span { at: line.plus(at), end: line.plus(self.used) })
+    }
+
+    fn queue_matrix(&mut self, name: &str, rows: usize, cols: usize) -> Result<Span> {
+        let m = self.get(name, rows, cols)?;
+        self.queue(m.iter())
+    }
+
     fn matrix(&mut self, name: &str, rows: usize, cols: usize) -> Result<Buffer> {
         let m = self.get(name, rows, cols)?;
         self.tiles(m.iter())
+    }
+
+    /// Tiles for the kernels that take thin weights.
+    fn thin<'a>(&self, rows: impl IntoIterator<Item = &'a [u16]>) -> Result<Buffer> {
+        let rows: Vec<&[u16]> = rows.into_iter().collect();
+        self.gpu.upload(&thin(&tiled(rows.iter().copied()), rows[0].len() / 16))
+    }
+
+    fn thin_matrix(&mut self, name: &str, rows: usize, cols: usize) -> Result<Buffer> {
+        let m = self.get(name, rows, cols)?;
+        self.thin(m.iter())
     }
 
     fn floats(&mut self, name: &str, count: usize) -> Result<Buffer> {
@@ -373,34 +561,41 @@ impl Loader<'_> {
 
     fn feed_forward(&mut self, norm: &str, name: &str) -> Result<FeedForward> {
         let part = |x: &str, y: &str| format!("{name}.{x}_proj.{y}");
-        let gate = self.get(&part("gate", "weight"), EAR_UP, EAR)?;
-        let up = self.get(&part("up", "weight"), EAR_UP, EAR)?;
+        let scale = self.w.floats(norm, EAR)?;
+        let mut gate = self.get(&part("gate", "weight"), EAR_UP, EAR)?;
+        let mut up = self.get(&part("up", "weight"), EAR_UP, EAR)?;
+        fold(&mut gate, &scale);
+        fold(&mut up, &scale);
         let gate_bias = self.get(&part("gate", "bias"), EAR_UP, 1)?;
         let up_bias = self.get(&part("up", "bias"), EAR_UP, 1)?;
         let bias = in_turns(&gate_bias.data, &up_bias.data, 1);
         Ok(FeedForward {
-            norm: self.floats(norm, EAR)?,
-            up: self.tiles(in_turns(&gate.data, &up.data, EAR))?,
+            up: self.queue(in_turns(&gate.data, &up.data, EAR))?,
             up_bias: self.gpu.upload(&bias.iter().map(|b| wide(b[0])).collect::<Vec<_>>())?,
-            down: self.matrix(&part("down", "weight"), EAR, EAR_UP)?,
+            down: {
+                let down = self.get(&part("down", "weight"), EAR, EAR_UP)?;
+                self.queue(down.iter())?
+            },
             down_bias: self.floats(&part("down", "bias"), EAR)?,
         })
     }
 
     fn ear_layer(&mut self, i: usize) -> Result<EarLayer> {
         let name = |x: &str| format!("encoder.layers.{i}.{x}");
-        let q = self.get(&name("self_attn.linear_q.weight"), EAR, EAR)?;
-        let k = self.get(&name("self_attn.linear_k.weight"), EAR, EAR)?;
-        let v = self.get(&name("self_attn.linear_v.weight"), EAR, EAR)?;
+        let mut q = self.get(&name("self_attn.linear_q.weight"), EAR, EAR)?;
+        let mut k = self.get(&name("self_attn.linear_k.weight"), EAR, EAR)?;
+        let mut v = self.get(&name("self_attn.linear_v.weight"), EAR, EAR)?;
+        let scale = self.w.floats(&name("norm_self_att.weight"), EAR)?;
+        [&mut q, &mut k, &mut v].into_iter().for_each(|m| fold(m, &scale));
         let q_norm = self.w.floats(&name("self_attn.q_norm.weight"), EAR_HEAD)?;
         let k_norm = self.w.floats(&name("self_attn.k_norm.weight"), EAR_HEAD)?;
-        let heads = EAR / EAR_HEAD;
+        let count = EAR / EAR_HEAD;
         // The first half goes on, the second decides how much of it
-        let up = self.get(&name("conv.pointwise_conv1.weight"), 2 * EAR, EAR)?;
+        let mut up = self.get(&name("conv.pointwise_conv1.weight"), 2 * EAR, EAR)?;
+        fold(&mut up, &self.w.floats(&name("norm_conv.weight"), EAR)?);
         let up_bias = self.get(&name("conv.pointwise_conv1.bias"), 2 * EAR, 1)?;
         let (value, gate) = up.data.split_at(EAR * EAR);
         let (value_bias, gate_bias) = up_bias.data.split_at(EAR);
-        let conv_up = self.tiles(in_turns(gate, value, EAR))?;
         let bias: Vec<f32> =
             in_turns(gate_bias, value_bias, 1).iter().map(|b| wide(b[0])).collect();
         let mut batch = |x: &str| self.w.floats(&name(&format!("conv.batch_norm.{x}")), EAR);
@@ -412,23 +607,31 @@ impl Loader<'_> {
                 [factor, b[i] - mean[i] * factor]
             })
             .collect();
+        let out = self.get(&name("self_attn.linear_out.weight"), EAR, EAR)?;
+        let conv_out = self.get(&name("conv.pointwise_conv2.weight"), EAR, EAR)?;
+        // In the order of `hear_layer`
+        let first =
+            self.feed_forward(&name("norm_feed_forward1.weight"), &name("feed_forward1"))?;
+        let heads = self.queue(q.iter().chain(k.iter()).chain(v.iter()))?;
+        let out = self.queue(out.iter())?;
+        let conv_up = self.queue(in_turns(gate, value, EAR))?;
+        let conv_out = self.queue(conv_out.iter())?;
+        let second =
+            self.feed_forward(&name("norm_feed_forward2.weight"), &name("feed_forward2"))?;
         Ok(EarLayer {
-            first: self.feed_forward(&name("norm_feed_forward1.weight"), &name("feed_forward1"))?,
-            norm: self.floats(&name("norm_self_att.weight"), EAR)?,
-            heads: self.tiles(q.iter().chain(k.iter()).chain(v.iter()))?,
-            head_norm: self.gpu.upload(&[q_norm.repeat(heads), k_norm.repeat(heads)].concat())?,
-            out: self.matrix(&name("self_attn.linear_out.weight"), EAR, EAR)?,
+            first,
+            heads,
+            head_norm: self.gpu.upload(&[q_norm.repeat(count), k_norm.repeat(count)].concat())?,
+            out,
             out_bias: self.floats(&name("self_attn.linear_out.bias"), EAR)?,
-            conv_norm: self.floats(&name("norm_conv.weight"), EAR)?,
             conv_up,
             conv_up_bias: self.gpu.upload(&bias)?,
             filter: self.floats(&name("conv.depthwise_conv.weight"), EAR * 9)?,
             filter_bias: self.floats(&name("conv.depthwise_conv.bias"), EAR)?,
             after: self.gpu.upload(&after)?,
-            conv_out: self.matrix(&name("conv.pointwise_conv2.weight"), EAR, EAR)?,
+            conv_out,
             conv_out_bias: self.floats(&name("conv.pointwise_conv2.bias"), EAR)?,
-            second: self
-                .feed_forward(&name("norm_feed_forward2.weight"), &name("feed_forward2"))?,
+            second,
         })
     }
 
@@ -450,36 +653,39 @@ impl Loader<'_> {
             .iter()
             .flat_map(|row| (0..CHANNELS * 16).map(|i| row[i % CHANNELS * 16 + i / CHANNELS]))
             .collect();
-        let out =
-            [self.tiles(turned.chunks(CHANNELS * 16))?, self.floats(&name("out", "bias"), EAR)?];
+        let bias = self.floats(&name("out", "bias"), EAR)?;
+        let out = (self.queue(turned.chunks(CHANNELS * 16))?, bias);
         Ok(Filters { first, apart, mix, out })
     }
 
     fn pen_layer(&mut self, i: usize) -> Result<PenLayer> {
         let name = |x: &str| format!("transf_decoder._decoder.layers.{i}.{x}.weight");
-        let heads = [
+        let mut heads = [
             self.get(&name("self_attention.q_proj"), PEN, PEN)?,
             self.get(&name("self_attention.k_proj"), PEN / 2, PEN)?,
             self.get(&name("self_attention.v_proj"), PEN / 2, PEN)?,
         ];
+        let scale = self.w.floats(&name("self_norm"), PEN)?;
+        heads.iter_mut().for_each(|m| fold(m, &scale));
         let q_norm = self.w.floats(&name("self_attention.q_norm"), PEN_HEAD)?;
         let k_norm = self.w.floats(&name("self_attention.k_norm"), PEN_HEAD)?;
         let ask_norm = self.w.floats(&name("cross_attention.q_norm"), PEN_HEAD)?;
-        let gate = self.get(&name("ffn.gate_proj"), PEN_UP, PEN)?;
-        let up = self.get(&name("ffn.up_proj"), PEN_UP, PEN)?;
+        let mut asks = self.get(&name("cross_attention.q_proj"), PEN, PEN)?;
+        fold(&mut asks, &self.w.floats(&name("cross_norm"), PEN)?);
+        let mut gate = self.get(&name("ffn.gate_proj"), PEN_UP, PEN)?;
+        let mut up = self.get(&name("ffn.up_proj"), PEN_UP, PEN)?;
+        let scale = self.w.floats(&name("ffn_norm"), PEN)?;
+        [&mut gate, &mut up].into_iter().for_each(|m| fold(m, &scale));
         let memory = TEXTS * ROOM / 16 * (PEN / 2 / 16) * TILE;
         Ok(PenLayer {
-            norm: self.floats(&name("self_norm"), PEN)?,
-            heads: self.tiles(heads.iter().flat_map(|m| m.iter()))?,
+            heads: self.thin(heads.iter().flat_map(|m| m.iter()))?,
             head_norm: self.gpu.upload(&[q_norm, k_norm].concat())?,
-            out: self.matrix(&name("self_attention.o_proj"), PEN, PEN)?,
-            sound_norm: self.floats(&name("cross_norm"), PEN)?,
-            asks: self.matrix(&name("cross_attention.q_proj"), PEN, PEN)?,
+            out: self.thin_matrix(&name("self_attention.o_proj"), PEN, PEN)?,
+            asks: self.thin(asks.iter())?,
             ask_norm: self.gpu.upload(&ask_norm)?,
-            sound_out: self.matrix(&name("cross_attention.o_proj"), PEN, PEN)?,
-            up_norm: self.floats(&name("ffn_norm"), PEN)?,
-            up: self.tiles(in_turns(&gate.data, &up.data, PEN))?,
-            down: self.matrix(&name("ffn.down_proj"), PEN, PEN_UP)?,
+            sound_out: self.thin_matrix(&name("cross_attention.o_proj"), PEN, PEN)?,
+            up: self.thin(in_turns(&gate.data, &up.data, PEN))?,
+            down: self.thin_matrix(&name("ffn.down_proj"), PEN, PEN_UP)?,
             keys: self.gpu.alloc(memory)?,
             said: self.gpu.alloc(memory)?,
         })
@@ -495,9 +701,9 @@ impl Loader<'_> {
         let (norm, blank) = (self.w.floats("norm", PEN)?, self.w.floats("blank", PEN)?);
         let blank: Vec<f32> = blank.iter().zip(&norm).map(|(b, n)| b * n).collect();
         Ok(Guess {
-            up: self.tiles(in_turns(gate, value, EAR))?,
+            up: self.queue(in_turns(gate, value, EAR))?,
             up_bias: self.gpu.upload(&bias)?,
-            down: self.matrix("down", PEN, GUESS_UP)?,
+            down: self.queue_matrix("down", PEN, GUESS_UP)?,
             down_bias: self.floats("down_bias", PEN)?,
             norm: self.gpu.upload(&norm)?,
             blank: self.gpu.upload(&blank)?,
@@ -505,13 +711,13 @@ impl Loader<'_> {
     }
 
     /// One matrix for all decoder layers' keys (or values) of the sound.
-    fn heard(&mut self, which: &str) -> Result<Buffer> {
+    fn heard(&mut self, which: &str) -> Result<Span> {
         let mut all = vec![];
         for i in 0..PEN_LAYERS {
             let name = format!("transf_decoder._decoder.layers.{i}.cross_attention.{which}.weight");
             all.push(self.get(&name, PEN, PEN)?);
         }
-        self.tiles(all.iter().flat_map(|m| m.iter()))
+        self.queue(all.iter().flat_map(|m| m.iter()))
     }
 }
 
@@ -521,6 +727,7 @@ impl Model {
         module: Module,
         weights: Weights,
         guess: Option<Weights>,
+        noise: &[f32],
     ) -> Result<Model> {
         let k = Kernels::find(&module)?;
         let mut shaped = vec![];
@@ -532,14 +739,28 @@ impl Model {
             }
             shaped.push(Shaped { name: label, kinds });
         }
-        let mut l = Loader { w: weights, gpu: &gpu };
+        const FEED: usize = 3 * EAR_UP * EAR; // numbers of one feed forward's weights
+        let line = CHANNELS * 16 * EAR
+            + EAR_LAYERS * (2 * FEED + 7 * EAR * EAR)
+            + PEN * (EAR + 2 * PEN_LAYERS * PEN)
+            + if guess.is_some() { GUESS_UP * (2 * EAR + PEN) } else { 0 };
+        let line = Some(gpu.alloc(2 * line)?);
+        let mut l = Loader { w: weights, gpu: &gpu, line, used: 0 };
+        let filters = l.filters()?;
         let ear = (0..EAR_LAYERS).map(|i| l.ear_layer(i)).collect::<Result<_>>()?;
         let pen = (0..PEN_LAYERS).map(|i| l.pen_layer(i)).collect::<Result<_>>()?;
-        let filters = l.filters()?;
         let (ear_norm, bridge) = (
             l.floats("encoder.final_norm.weight", EAR)?,
-            l.matrix("transf_decoder._decoder.encoder_bridge.weight", PEN, EAR)?,
+            l.queue_matrix("transf_decoder._decoder.encoder_bridge.weight", PEN, EAR)?,
         );
+        // The guess is made before the keys and values
+        let guess = guess.map(|w| {
+            let mut own = Loader { w, gpu: &gpu, line: l.line.take(), used: l.used };
+            let guess = own.guess();
+            (l.line, l.used) = (own.line, own.used);
+            guess
+        });
+        let guess = guess.transpose().map_err(|e| Error(format!("{GUESS_FILE}: {e}")))?;
         let mut key_norm = vec![];
         for i in 0..PEN_LAYERS {
             let name = format!("transf_decoder._decoder.layers.{i}.cross_attention.k_norm.weight");
@@ -547,10 +768,13 @@ impl Model {
         }
         let (sound_keys, sound_values) = (l.heard("k_proj")?, l.heard("v_proj")?);
         let pen_norm = l.floats("transf_decoder._decoder.final_norm.weight", PEN)?;
-        let table =
-            l.matrix("transf_decoder._decoder.embedding.token_embedding.weight", VOCABULARY, PEN)?;
-        let guess = guess.map(|w| Loader { w, gpu: &gpu }.guess()).transpose();
-        let guess = guess.map_err(|e| Error(format!("{GUESS_FILE}: {e}")))?;
+        let table = l.thin_matrix(
+            "transf_decoder._decoder.embedding.token_embedding.weight",
+            VOCABULARY,
+            PEN,
+        )?;
+        let line = l.line.take().expect("the encoder's buffer");
+        assert_eq!(line.bytes, l.used);
         let g = &gpu;
         let circle: Vec<[f32; 2]> = (0..512)
             .map(|i| {
@@ -572,6 +796,8 @@ impl Model {
             k,
             shaped,
             shapes: RefCell::default(),
+            brought: Cell::new(0),
+            line,
             ear,
             ear_norm,
             ear_turns: g.upload(&turns(SOUND_TILES * 16, EAR_HEAD))?,
@@ -588,13 +814,24 @@ impl Model {
             pen_norm,
             pen_turns: g.upload(&turns(ROOM, PEN_HEAD))?,
             table,
-            wave: g.alloc((sound * HOP + WINDOW) * 4)?,
+            // `fetch_sound` writes whole blocks of 1024 samples
+            wave: g.alloc((sound * HOP + WINDOW).next_multiple_of(1024) * 4)?,
             counts: g.alloc(size_of::<Counts>())?,
+            samples: g.pinned(sound * HOP + WINDOW)?,
+            about: g.pinned(1)?,
+            noise: g.upload(noise)?,
             ids: g.alloc(TEXTS * ROOM * 4)?,
             rows: g.alloc(TILES * size_of::<Rows>())?,
             asked: g.pinned(TILES)?,
             picked: g.pinned(TILES * 16 * STEPS)?,
             guessed: g.pinned(SOUND_TILES * 16)?,
+            likely: g.pinned(SOUND_TILES * 16 * LIKELY)?,
+            levels: g.pinned(SOUND_TILES * 16)?,
+            tops: g.alloc(SOUND_TILES * 16 * 256 * 8)?,
+            odds: g.pinned(TILES * 16 * STEPS)?,
+            none: g.pinned(TILES * 16 * STEPS * 3)?,
+            sums: g.alloc(TILES * 16 * 2 * 4)?,
+            ends: g.alloc(TILES * 16 * 3 * 4)?,
             guess,
             wanted_ids: g.alloc(TILES * 16 * 4)?,
             chances: g.alloc(TILES * 16 * 4)?,
@@ -614,6 +851,7 @@ impl Model {
             text: g.alloc(pen_bytes(PEN))?,
             asks: g.alloc(pen_bytes(PEN))?,
             answers: g.alloc(pen_bytes(PEN))?,
+            done: g.alloc(TILES * 4 * 4)?,
             text_up: g.alloc(pen_bytes(PEN_UP))?,
             _module: module,
             gpu,
@@ -624,83 +862,128 @@ impl Model {
         self.gpu.launch(self.k.row_norm, mt, 128, args![x, weight, out, kt, EPS])
     }
 
-    fn shape(&self, name: &str, mt: usize) -> (Shape, bool) {
+    fn shape(&self, name: &str, mt: usize) -> Shape {
         self.shapes.borrow().get(name).copied().unwrap_or_else(|| fastest(name, mt))
-    }
-
-    /// What a product needs to norm the encoder's state: here at once, or later in its kernel.
-    fn normed(&self, name: &str, weight: &Buffer, mt: usize) -> Result<[Arg; 2]> {
-        if self.shape(name, mt).1 {
-            return Ok([Arg::from(&self.x), Arg::from(weight)]);
-        }
-        self.norm(&self.x, weight, &self.y, mt, EAR / 16)?;
-        Ok([Arg::from(&self.y), Arg::from(0u64)])
     }
 
     /// Starts one of the products that come in several shapes. It makes `mt` x `nt` tiles.
     fn product(&self, name: &str, mt: usize, nt: usize, args: &[Arg]) -> Result<()> {
-        let (shape, _) = self.shape(name, mt);
+        self.product_with(name, mt, nt, 0, args)
+    }
+
+    /// The same with `more` blocks, if the shape is one for `EARLY`.
+    fn product_with(
+        &self,
+        name: &str,
+        mt: usize,
+        nt: usize,
+        more: usize,
+        args: &[Arg],
+    ) -> Result<()> {
+        let [down, across, warps] = self.shape(name, mt);
+        let (warps, more) = if warps >= EARLY { (warps - EARLY, more) } else { (warps, 0) };
+        if let Some([high, wide, share]) = tall(warps) {
+            let high = if high == 0 { mt.div_ceil(down) } else { high };
+            let blocks = more + mt.div_ceil(down * high) * nt.div_ceil(across * wide);
+            return self.launch(name, mt, blocks, 32 * high * wide * share, args);
+        }
+        let blocks = more + mt.div_ceil(down) * nt.div_ceil(across);
+        self.launch(name, mt, blocks, 32 * warps, args)
+    }
+
+    /// Starts the kernel `name` in its shape for `mt`.
+    fn launch(
+        &self,
+        name: &str,
+        mt: usize,
+        blocks: usize,
+        threads: usize,
+        args: &[Arg],
+    ) -> Result<()> {
+        let shape = self.shape(name, mt);
         let of = self.shaped.iter().find(|s| s.name == name).expect("a name from SHAPED");
         let (_, kernel) = of.kinds.iter().find(|k| k.0 == shape).expect("a shape from SHAPED");
-        let [down, across, warps] = shape;
-        let down = if PEN_SHAPED.iter().any(|p| p.0 == name) { 1 } else { down };
-        self.gpu.launch(*kernel, mt.div_ceil(down) * nt.div_ceil(across), 32 * warps, args)
+        self.gpu.launch(*kernel, blocks, threads, args)
+    }
+
+    /// A product with weights of the encoder's line. Its kernel also brings the weights behind them,
+    /// as far as `early` says, but for those that others have brought before.
+    fn encode(&self, name: &str, [mt, nt]: [usize; 2], own: &Span, args: &[Arg]) -> Result<()> {
+        let (far, blocks) = early(mt);
+        let from = own.end.max(self.brought.get());
+        let to = (own.end + far).min(self.line.at + self.line.bytes as u64);
+        let tiles = to.saturating_sub(from) as usize / TILE;
+        let blocks = if tiles > 0 { blocks } else { 0 };
+        self.brought.set(from.max(to));
+        let args = [args, args![from, tiles, blocks]].concat();
+        self.product_with(name, mt, nt, blocks, &args)
     }
 
     /// x += scale * (a * b + bias)
-    fn add(&self, a: &Buffer, [b, bias]: [&Buffer; 2], scale: f32, mt: usize) -> Result<()> {
+    fn add(&self, a: &Buffer, b: &Span, bias: &Buffer, scale: f32, mt: usize) -> Result<()> {
         let nt = EAR / 16;
-        self.product("add", mt, nt, args![a, b, bias, &self.x, scale, mt, nt, nt])
+        self.encode("add", [mt, nt], b, args![a, b, bias, &self.x, scale, mt, nt, nt])
     }
 
     fn multiply(
         &self,
-        a: &Buffer,
-        b: &Buffer,
+        a: impl Into<Arg>,
+        b: impl Into<Arg>,
         bias: Option<&Buffer>,
         out: &Buffer,
         [mt, nt, kt]: [usize; 3],
     ) -> Result<()> {
+        let (a, b): (Arg, Arg) = (a.into(), b.into());
         let args = args![a, b, bias.map_or(0, |b| b.at), out, mt, nt, kt];
-        self.gpu.launch(self.k.multiply, mt.div_ceil(2) * nt.div_ceil(2), 128, args)
+        self.gpu.launch(self.k.multiply_whole, mt.div_ceil(2) * nt.div_ceil(2), 128, args)
     }
 
     fn feed_forward(&self, f: &FeedForward, mt: usize) -> Result<()> {
         let (kt, nt, up) = (EAR / 16, 2 * EAR_UP / 16, EAR_UP / 16);
-        let [x, norm] = self.normed("feed_up", &f.norm, mt)?;
+        let (x, norm) = (&self.x, 0u64); // the norm's weight is in the product's
         let args = args![x, &f.up, norm, &f.up_bias, &self.wide, mt, nt, kt, EPS];
-        self.product("feed_up", mt, nt, args)?;
+        self.encode("feed_up", [mt, nt], &f.up, args)?;
         let args = args![&self.wide, &f.down, &f.down_bias, &self.x, 0.5f32, mt, kt, up];
-        self.product("feed_down", mt, kt, args)
+        self.encode("feed_down", [mt, kt], &f.down, args)
     }
 
     /// Sound features and the first filters, for `mt` tiles of encoder frames.
     pub fn hear_start(&self, mt: usize) -> Result<()> {
         let (g, k, f, n) = (&self.gpu, &self.k, &self.filters, &self.counts);
+        self.brought.set(self.line.at);
+        let words = mt * BANDS * HOP + WINDOW;
+        let (about, sound) = (self.about.address(), self.samples.address());
+        let args = args![about, sound, &self.noise, &self.wave, n];
+        g.launch(k.fetch_sound, words.div_ceil(1024), 256, args)?;
         let args =
             args![&self.wave, &self.window, &self.circle, &self.mel, &self.range, &self.sound, n];
         g.launch(k.features, mt * BANDS / 2, 64, args)?;
         g.launch(k.feature_stats, 16, 256, args![&self.sound, &self.stats, n])?;
         let [a, b] = &self.side;
         let args = args![&self.sound, &self.stats, &f.first[0], &f.first[1], a, n];
-        g.launch(k.conv_first, mt * 64 * 4, 32, args)?;
+        g.launch(k.conv_first, mt * 64 * 4 * 4, 32, args)?;
         let args = args![a, &f.apart[0][0], &f.apart[0][1], b, n, 4usize];
-        g.launch(k.conv_apart, mt * 32 * 2 * 4, 32, args)?;
+        g.launch(k.conv_apart, mt * 32 * 2 * 16, 32, args)?;
         let tiles = mt * 32 * 2;
         let args = args![b, &f.mix[0][0], &f.mix[0][1], a, tiles];
         g.launch(k.conv_mix, tiles / 4 * 8, 32, args)?;
         let args = args![a, &f.apart[1][0], &f.apart[1][1], b, n, 2usize];
-        g.launch(k.conv_apart, mt * 16 * 4, 32, args)?;
+        g.launch(k.conv_apart, mt * 16 * 16, 32, args)?;
         let args = args![b, &f.mix[1][0], &f.mix[1][1], a, mt * 16];
         g.launch(k.conv_flat, mt * 4 * 8, 32, args)?;
-        self.multiply(a, &f.out[0], Some(&f.out[1]), &self.x, [mt, EAR / 16, CHANNELS])
+        let nt = EAR / 16;
+        if mt >= LONG_FROM {
+            let args = args![a, &f.out.0, &f.out.1, &self.x, mt, nt, CHANNELS];
+            return g.launch(k.long_multiply, mt.div_ceil(4) * nt / 4, 384, args);
+        }
+        self.multiply(a, &f.out.0, Some(&f.out.1), &self.x, [mt, nt, CHANNELS])
     }
 
     pub fn hear_layer(&self, i: usize, mt: usize) -> Result<()> {
         let (g, k, l, n) = (&self.gpu, &self.k, &self.ear[i], &self.counts);
         let across = EAR / 16;
         self.feed_forward(&l.first, mt)?;
-        let [x, norm] = self.normed("ear_heads", &l.norm, mt)?;
+        let (x, norm) = (&self.x, 0u64); // the norm's weight is in the product's
         let args = args![
             x,
             &l.heads,
@@ -712,44 +995,85 @@ impl Model {
             mt,
             EPS
         ];
-        self.product("ear_heads", mt, 3 * across, args)?;
+        self.encode("ear_heads", [mt, 3 * across], &l.heads, args)?;
         let args = args![&self.wide, &self.values, &self.z, mt, n];
-        g.launch(k.encoder_attention, mt * 8, 128, args)?;
-        self.add(&self.z, [&l.out, &l.out_bias], 1.0, mt)?;
+        if mt <= 12 {
+            g.launch(k.encoder_attention, mt * 8, 128, args)?;
+        } else {
+            g.launch(k.encoder_attention_long, mt.div_ceil(2) * 8, 192, args)?;
+        }
+        self.add(&self.z, &l.out, &l.out_bias, 1.0, mt)?;
         let nt = 2 * across;
-        let [x, norm] = self.normed("conv_up", &l.conv_norm, mt)?;
+        let (x, norm) = (&self.x, 0u64); // the norm's weight is in the product's
         let args = args![x, &l.conv_up, norm, &l.conv_up_bias, &self.wide, mt, nt, across, EPS];
-        self.product("conv_up", mt, nt, args)?;
+        self.encode("conv_up", [mt, nt], &l.conv_up, args)?;
         let args = args![&self.wide, &l.filter, &l.filter_bias, &l.after, &self.z, n, across];
-        g.launch(k.conv_time, mt * across / 4, 32, args)?;
-        self.add(&self.z, [&l.conv_out, &l.conv_out_bias], 1.0, mt)?;
+        g.launch(k.conv_time, mt * across, 32, args)?;
+        self.add(&self.z, &l.conv_out, &l.conv_out_bias, 1.0, mt)?;
         self.feed_forward(&l.second, mt)
     }
 
-    /// Last norm, then the keys and values for the decoder's look at the sound.
-    pub fn hear_end(&self, mt: usize) -> Result<()> {
-        let (across, all) = (PEN / 16, PEN * PEN_LAYERS / 16);
-        self.norm(&self.x, &self.ear_norm, &self.y, mt, EAR / 16)?;
-        self.multiply(&self.y, &self.bridge, None, &self.z, [mt, across, EAR / 16])?;
-        let (keys, norm) = (&self.sound_keys, &self.sound_key_norm);
-        let args = args![&self.z, keys, norm, &self.keys_heard, mt, all, across, EPS];
-        self.gpu.launch(self.k.sound_keys, mt * all / 8, 64, args)?;
-        self.multiply(&self.sound_values, &self.z, None, &self.values_heard, [all, mt, across])?;
+    /// Last norm and the decoder's view of the states, in `z`. Then the guess.
+    pub fn hear_guess(&self, mt: usize) -> Result<()> {
+        let (g, k, y, z, across) = (&self.gpu, &self.k, &self.y, &self.z, PEN / 16);
+        self.norm(&self.x, &self.ear_norm, y, mt, EAR / 16)?;
+        if mt >= LONG_FROM {
+            let bridge = args![y, &self.bridge, 0u64, z, mt, across, EAR / 16];
+            g.launch(k.long_multiply, mt.div_ceil(4) * across / 4, 384, bridge)?;
+        } else {
+            self.multiply(y, &self.bridge, None, z, [mt, across, EAR / 16])?;
+        }
         self.guess.as_ref().map_or(Ok(()), |l| self.guess_text(l, mt))
     }
 
-    /// From the encoder's last states in `y` and the decoder's view of them in `z`, which nothing
-    /// else needs any more, to a piece for every frame.
+    /// The keys and values for the decoder's look at the sound, from `z`.
+    pub fn hear_keys(&self, mt: usize) -> Result<()> {
+        let (across, all) = (PEN / 16, PEN * PEN_LAYERS / 16);
+        let (g, k, z) = (&self.gpu, &self.k, &self.z);
+        let (keys, norm) = (&self.sound_keys, &self.sound_key_norm);
+        let args = args![z, keys, norm, &self.keys_heard, mt, all, across, EPS];
+        if mt >= LONG_FROM {
+            if mt <= 12 {
+                g.launch(k.long_keys_whole, all / 8, 32 * mt, args)?;
+            } else {
+                // more warps than a processor has room for
+                g.launch(k.long_keys_pairs, mt.div_ceil(2) * all / 8, 64, args)?;
+            }
+            let args = args![&self.sound_values, z, 0u64, &self.values_heard, all, mt, across];
+            g.launch(k.long_values, all / 8 * mt.div_ceil(4), 256, args)
+        } else {
+            g.launch(k.sound_keys, mt * all / 8, 64, args)?;
+            self.multiply(&self.sound_values, z, None, &self.values_heard, [all, mt, across])
+        }
+    }
+
+    /// From the encoder's last states in `y` and the decoder's view of them in `z` to a piece for every
+    /// frame. The keys need `z` afterwards, so this adds to a copy, in memory of the decoder, which
+    /// has nothing to do yet.
     fn guess_text(&self, l: &Guess, mt: usize) -> Result<()> {
         let (across, up) = (PEN / 16, GUESS_UP / 16);
+        let (states, scaled) = (&self.answers, &self.asks);
+        let words = mt * across * TILE / 4;
+        self.gpu.launch(self.k.fetch, words.div_ceil(256), 256, args![&self.z, states, words])?;
         let args = args![&self.y, &l.up, 0u64, &l.up_bias, &self.wide, mt, 2 * up, EAR / 16, 0f32];
-        self.product("feed_up", mt, 2 * up, args)?;
-        let args = args![&self.wide, &l.down, &l.down_bias, &self.z, 1f32, mt, across, up];
-        self.product("feed_down", mt, across, args)?;
-        let args = args![&self.z, &self.table, &l.norm, &self.best, &self.rows, mt, EPS];
-        self.product("next_piece", mt, VOCABULARY / 16, args)?;
-        let args = args![&self.z, &l.blank, &self.best, self.guessed.address(), across, EPS];
-        self.gpu.launch(self.k.guess_pick, mt, 32, args)
+        self.encode("feed_up", [mt, 2 * up], &l.up, args)?;
+        let args = args![&self.wide, &l.down, &l.down_bias, states, 1f32, mt, across, up];
+        self.encode("feed_down", [mt, across], &l.down, args)?;
+        self.norm(states, &l.norm, scaled, mt, across)?;
+        let args = args![scaled, &self.table, &self.best, &self.sums, &self.ends, mt, &self.tops];
+        self.product("guess_piece", mt, VOCABULARY / 16, args)?;
+        let args = args![
+            states,
+            &l.blank,
+            &self.best,
+            self.guessed.address(),
+            across,
+            EPS,
+            &self.sums,
+            self.levels.address()
+        ];
+        self.gpu.launch(self.k.guess_pick, mt, 32, args)?;
+        self.gpu.launch(self.k.guess_tops, mt * 4, 128, args![&self.tops, self.likely.address()])
     }
 
     /// Whether there is a layer that guesses texts.
@@ -757,10 +1081,11 @@ impl Model {
         self.guess.is_some()
     }
 
+    /// Everything up to the guess.
     pub fn hear(&self, mt: usize) -> Result<()> {
         self.hear_start(mt)?;
         (0..EAR_LAYERS).try_for_each(|i| self.hear_layer(i, mt))?;
-        self.hear_end(mt)
+        self.hear_guess(mt)
     }
 
     /// The decoder over the first `mt` entries of `rows`, `shift` places further on.
@@ -773,15 +1098,21 @@ impl Model {
             let args = args![self.asked.address(), rows, words];
             g.launch(k.fetch, words.div_ceil(256), 256, args)?;
         }
-        g.launch(k.embed, mt, 128, args![&self.ids, &self.table, x, rows, shift, across])?;
+        // Each kernel also asks for the weights of the next one that has any
+        let soon = |b: &Buffer| [Arg::from(b), Arg::from(b.bytes.min(SOON) / 128)];
+        let with = |args: &[Arg], next: &Buffer| [args, &soon(next)].concat();
+        let args = args![&self.ids, &self.table, x, rows, shift, across];
+        g.launch(k.embed, mt, 128, &with(args, &self.pen[0].heads))?;
         for (i, l) in self.pen.iter().enumerate() {
+            let (norm, turns) = (&l.head_norm, &self.pen_turns);
             let args = args![
                 x,
                 &l.heads,
-                &l.norm,
-                &l.head_norm,
-                &self.pen_turns,
+                norm,
+                turns,
                 &self.asks,
+                &self.answers,
+                &self.done,
                 &l.keys,
                 &l.said,
                 rows,
@@ -789,32 +1120,59 @@ impl Model {
                 mt,
                 EPS
             ];
-            self.product("text_heads", mt, 128, args)?;
-            let args = args![&self.asks, &l.keys, &l.said, &self.answers, rows, shift, mt];
-            g.launch(k.text_attention, mt * 8, 128, args)?;
-            self.product("few_add", mt, across, args![&self.answers, &l.out, x, mt, across])?;
-            let args = args![x, &l.asks, &l.sound_norm, &l.ask_norm, &self.asks, mt, EPS];
-            self.product("sound_questions", mt, across, args)?;
+            self.product("text_heads", mt, 128, &with(args, &l.out))?;
+            let (asks, answers) = (&self.asks, &self.answers);
+            let args = args![asks, &l.keys, &l.said, answers, rows, shift, mt, norm, turns, EPS];
+            g.launch(k.text_attention, mt * 8, 128, &with(args, &l.asks))?;
+            let args = args![&self.answers, &l.out, x, mt, across];
+            self.product("few_add", mt, across, &with(args, &l.asks))?;
+            let args = args![x, &l.asks, &self.asks, mt, EPS];
+            self.product("sound_questions", mt, across, &with(args, &l.sound_out))?;
             let (keys, values) = (&self.keys_heard, &self.values_heard);
-            let args = args![&self.asks, keys, values, &self.answers, rows, i, mt, heard];
-            g.launch(k.sound_attention, mt * 8, 128, args)?;
-            self.product("few_add", mt, across, args![&self.answers, &l.sound_out, x, mt, across])?;
-            let args = args![x, &l.up, &l.up_norm, &self.text_up, mt, EPS];
-            self.product("few_up", mt, 2 * PEN_UP / 16, args)?;
+            let args = args![asks, keys, values, answers, rows, i, mt, heard, &l.ask_norm, EPS];
+            g.launch(k.sound_attention, mt * 8, 128, &with(args, &l.up))?;
+            let args = args![&self.answers, &l.sound_out, x, mt, across];
+            self.product("few_add", mt, across, &with(args, &l.up))?;
+            let args = args![x, &l.up, &self.text_up, mt, EPS];
+            self.product("few_up", mt, 2 * PEN_UP / 16, &with(args, &l.down))?;
             let args = args![&self.text_up, &l.down, x, mt, PEN_UP / 16];
-            self.product("few_down", mt, across, args)?;
+            let next = self.pen.get(i + 1).map_or(&self.table, |l| &l.heads);
+            self.product("few_down", mt, across, &with(args, next))?;
         }
         Ok(())
+    }
+
+    /// Asks for the weights of the decoder's first layer, so that the card's memory does not rest while
+    /// the processor thinks about the next step.
+    pub fn bring(&self) -> Result<()> {
+        let l = &self.pen[0];
+        [&l.heads, &l.out, &l.asks, &l.sound_out, &l.up]
+            .into_iter()
+            .try_for_each(|b| self.gpu.launch(self.k.bring, 144, 256, args![b, b.bytes / 128]))
     }
 
     /// The likeliest piece after each row goes to `picked`.
     pub fn next(&self, mt: usize, shift: usize, heard: usize) -> Result<()> {
         self.read(mt, shift, heard)?;
         let (g, k, rows) = (&self.gpu, &self.k, &self.rows);
-        let args = args![&self.text, &self.table, &self.pen_norm, &self.best, rows, mt, EPS];
+        let args = args![
+            &self.text,
+            &self.table,
+            &self.pen_norm,
+            &self.best,
+            &self.sums,
+            &self.ends,
+            rows,
+            mt,
+            EPS
+        ];
         self.product("next_piece", mt, VOCABULARY / 16, args)?;
         let picked = self.picked.address();
-        g.launch(k.next_pick, mt, 16, args![&self.best, &self.ids, picked, rows, shift, mt])
+        let (odds, none) = (self.odds.address(), self.none.address());
+        let args = args![
+            &self.best, &self.ids, picked, rows, shift, mt, &self.sums, &self.ends, odds, none
+        ];
+        g.launch(k.next_pick, mt, 16, args)
     }
 
     /// Log probability of the piece after each row, to `chances`.
@@ -832,7 +1190,8 @@ impl Model {
         let (across, all) = (PEN / 16, VOCABULARY / 16);
         let out = self.gpu.alloc(mt * all * TILE)?;
         self.norm(&self.text, &self.pen_norm, &self.asks, mt, across)?;
-        self.multiply(&self.asks, &self.table, None, &out, [mt, all, across])?;
+        let args = args![&self.asks, &self.table, 0u64, &out, mt, all, across];
+        self.gpu.launch(self.k.multiply_thin, mt.div_ceil(2) * all / 2, 128, args)?;
         self.matrix(&out, mt * 16, VOCABULARY)
     }
 

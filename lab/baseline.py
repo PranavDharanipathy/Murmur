@@ -133,6 +133,14 @@ def raised():
             raise OSError(
                 "this engine could not be raised, so the comparison is not fair"
             )
+        # The Rust Murmur's thread also asks Windows not to save power with it
+        fast = (ctypes.c_uint32 * 3)(
+            1, 1, 0
+        )  # version, what is decided here, what is saved
+        if not kernel.SetProcessInformation(
+            ctypes.c_void_p(kernel.GetCurrentProcess()), 4, fast, ctypes.sizeof(fast)
+        ):
+            raise OSError("this engine saves power, so the comparison is not fair")
 
 
 def main():
