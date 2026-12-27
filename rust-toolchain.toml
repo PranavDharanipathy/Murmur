@@ -1,0 +1,5 @@
+# The version that everything was tested and measured with. rustup gets it by itself.
+[toolchain]
+channel = "1.98.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
