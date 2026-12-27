@@ -78,7 +78,7 @@
       <li><span>3. Write down a recording. Put its name in place of FILE.</span>
         <div class="cmd"><code>murmur transcribe FILE</code></div></li>
     </ol>
-    <p class="under"><a href="install.ps1">Read the script first</a>, or see <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md">every step explained</a>.</p>
+    <p class="under"><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.ps1">Read the script first</a>, or see <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md">every step explained</a>.</p>
     <p class="needs"><strong>You need</strong> Windows 11 and an NVIDIA RTX card of the 30, 40 or 50 series. So far it has been tested on one computer only, a laptop with an RTX&nbsp;5070. It writes English.</p>
   </div>
   <figure class="picture">
@@ -100,7 +100,7 @@
     </dl>
     <figure class="shown">
       <figcaption>What <code>murmur doctor</code> says on the test laptop:</figcaption>
-<pre>ok     murmur       0.1.0
+<pre tabindex="0" role="region" aria-label="What murmur doctor says">ok     murmur       0.1.0
 ok     windows      Windows 11, build 26300
 ok     card         NVIDIA GeForce RTX 5070 Laptop GPU, 8123 MB, sm_120, driver 617.42 (CUDA 13.4)
 ok     card memory  7013 MB free, Murmur needs 1300
@@ -125,7 +125,7 @@ Murmur works.</pre>
       <div class="bar"><p><b>faster-whisper</b> <span>typical 627.7 ms, slowest 5% 725.2 ms</span></p><div class="track"><i style="width:96.69%"></i><i style="width:83.69%"></i></div></div>
       <div class="bar mine"><p><b>Murmur</b> <span>typical 4.8 ms, slowest 5% 9.0 ms</span></p><div class="track"><i style="width:1.2%"></i><i style="width:.64%"></i></div></div>
     </div>
-    <p class="key">All bars have the same scale, from 0 to 750 ms. The full colour ends at the typical time, the pale one at the slowest 5%.</p>
+    <p class="key">All bars have the same scale, from 0 to 750 ms. The full colour ends at the typical time, the pale one where the slowest 5% begin: one phrase in twenty took longer than that.</p>
 
     <table class="numbers">
       <caption>Time and wrong words</caption>
@@ -141,7 +141,7 @@ Murmur works.</pre>
         <tr class="mur"><th scope="row">Murmur</th><td>4.4 ms</td><td>6.7 ms</td><td>138</td></tr>
       </tbody>
       <tbody>
-        <tr class="set"><th colspan="4" scope="rowgroup">New speakers <small>390 phrases, 4927 words. In the worst single run, 30.4 times as fast</small></th></tr>
+        <tr class="set"><th colspan="4" scope="rowgroup">Books, new speakers <small>390 phrases, 4927 words. In the worst single run, 30.4 times as fast</small></th></tr>
         <tr><th scope="row">faster-whisper</th><td>210.1 ms</td><td>254.1 ms</td><td>124</td></tr>
         <tr class="mur"><th scope="row">Murmur</th><td>4.3 ms</td><td>6.2 ms</td><td>102</td></tr>
       </tbody>
@@ -158,6 +158,7 @@ Murmur works.</pre>
         <li>They are for short phrases, one at a time, with the engine already loaded. The pause that ends a phrase is not counted. For whole files the two were not compared here.</li>
         <li>Much of the gain in the first text comes from writing while somebody still talks.</li>
         <li>Murmur uses another, smaller model. That it gets fewer words wrong is mostly the merit of that model.</li>
+        <li>The calls come from Earnings-22 and the books from LibriSpeech. Murmur’s model was trained further on other calls and other readers from the same two collections, so other kinds of recordings may turn out differently.</li>
         <li>The recordings had been used to compare earlier versions of Murmur, so its result may be a little flattering. In a test shortly before the last two changes, one run of 3267 was only 24.7 times as fast.</li>
       </ul>
       <p class="under">Settings, recordings, and what went wrong on the way: <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/lab/REPORT.md#21-drafts-from-several-guesses-december-27">section 21 of the report</a>.</p>

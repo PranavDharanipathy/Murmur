@@ -112,9 +112,10 @@ section { padding-block: clamp(3rem, 2rem + 4vw, 5.5rem); }
 .does > div { display: grid; gap: .3rem 2.5rem; padding-block: 1.2rem; border-top: 1px solid var(--line); }
 .does dt { font-family: var(--code); font-size: 1rem; }
 .does dd { max-width: 42rem; }
+.does dd code { white-space: nowrap; }
 pre { overflow-x: auto; }
 .shown { margin-top: 1.5rem; }
-.shown pre { background: var(--deep); color: var(--deep-ink); border-radius: 6px; padding: 1.1rem 1.25rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; }
+.shown pre { background: var(--deep); color: var(--deep-ink); border-radius: 6px; padding: 1.1rem 1.25rem; line-height: 1.6; white-space: pre; font-size: .88rem; }
 .shown figcaption { margin-bottom: .6rem; color: var(--soft); }
 @media (min-width: 48rem) { .does > div { grid-template-columns: 17rem minmax(0, 1fr); } }
 
