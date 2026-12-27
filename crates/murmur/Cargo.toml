@@ -1,0 +1,18 @@
+[package]
+name = "murmur"
+description = "Speech to text on your own computer, a moment after you stop talking"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/PranavDharanipathy/Murmur"
+publish = false
+
+[features]
+# Lets MURMUR_TEST_FILES replace the list of files and their checksums. Never in a release.
+test-files = []
+
+[dependencies]
+live = { path = "../live" }
+nano = { path = "../nano" }
+serde_json = "1"
+words = { path = "../words" }

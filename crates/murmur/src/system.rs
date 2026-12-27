@@ -1,0 +1,175 @@
+//! Small questions to Windows. On other systems there are no answers.
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+/// A file that is still being written, and goes when the person presses Ctrl-C.
+static UNFINISHED: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+pub fn unfinished(path: Option<PathBuf>) {
+    if let Ok(mut u) = UNFINISHED.lock() {
+        *u = path;
+    }
+}
+
+#[cfg(windows)]
+mod windows {
+    use super::UNFINISHED;
+    use std::ffi::{CStr, c_char, c_void};
+    use std::os::windows::ffi::OsStrExt;
+    use std::path::Path;
+
+    type Handle = *mut c_void;
+
+    #[repr(C)]
+    struct Version {
+        size: u32,
+        major: u32,
+        minor: u32,
+        build: u32,
+        platform: u32,
+        more: [u16; 128],
+    }
+
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn RtlGetVersion(version: *mut Version) -> i32;
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetDiskFreeSpaceExW(
+            folder: *const u16,
+            ours: *mut u64,
+            all: *mut u64,
+            free: *mut u64,
+        ) -> i32;
+        fn SetConsoleCtrlHandler(f: extern "system" fn(u32) -> i32, add: i32) -> i32;
+        fn GetCurrentProcess() -> Handle;
+        fn TerminateProcess(process: Handle, code: u32) -> i32;
+        fn GetConsoleProcessList(list: *mut u32, room: u32) -> u32;
+        fn LoadLibraryExW(name: *const u16, file: Handle, flags: u32) -> Handle;
+        fn GetProcAddress(library: Handle, name: *const c_char) -> *mut c_void;
+    }
+
+    pub fn wide(text: &std::ffi::OsStr) -> Vec<u16> {
+        text.encode_wide().chain([0]).collect()
+    }
+
+    /// Such as 10.0.26100. Windows 11 also begins with 10; its builds begin at 22000.
+    pub fn version() -> Option<(u32, u32, u32)> {
+        let size = size_of::<Version>() as u32;
+        let mut v = Version { size, major: 0, minor: 0, build: 0, platform: 0, more: [0; 128] };
+        // SAFETY: the struct is as Windows describes it, with its size.
+        (unsafe { RtlGetVersion(&mut v) } == 0).then_some((v.major, v.minor, v.build))
+    }
+
+    /// Bytes that this person may still write on the disk of this folder.
+    pub fn free_space(folder: &Path) -> Option<u64> {
+        // the folder may not be there yet
+        let there = folder.ancestors().find(|f| f.is_dir())?;
+        let (name, mut ours, mut all, mut free) = (wide(there.as_os_str()), 0, 0, 0);
+        // SAFETY: the name ends with 0, and the numbers outlive the call.
+        let known =
+            unsafe { GetDiskFreeSpaceExW(name.as_ptr(), &mut ours, &mut all, &mut free) != 0 };
+        known.then_some(ours)
+    }
+
+    extern "system" fn stopped(_: u32) -> i32 {
+        if let Ok(path) = UNFINISHED.try_lock()
+            && let Some(path) = &*path
+        {
+            let _ = std::fs::remove_file(path);
+        }
+        // Without the usual goodbyes of libraries: the card's driver may be in the middle of work.
+        // Windows closes everything, also the microphone
+        // SAFETY: ends this process.
+        unsafe { TerminateProcess(GetCurrentProcess(), 130) };
+        1
+    }
+
+    /// Ctrl-C, and a closed window, end the program with 130.
+    pub fn end_on_ctrl_c() {
+        // SAFETY: the function is there as long as the program.
+        unsafe { SetConsoleCtrlHandler(stopped, 1) };
+    }
+
+    /// Whether the console window opened only for this program, as after a double click, and closes
+    /// with it.
+    pub fn has_own_window() -> bool {
+        let mut list = [0u32; 2];
+        // SAFETY: there is room for two numbers.
+        unsafe { GetConsoleProcessList(list.as_mut_ptr(), 2) == 1 }
+    }
+
+    /// A function of a library in Windows' own folder.
+    pub fn find(library: &str, name: &CStr) -> Option<*mut c_void> {
+        const SYSTEM_FOLDER: u32 = 0x800;
+        let library: Vec<u16> = library.encode_utf16().chain([0]).collect();
+        // SAFETY: both names end with 0. The library stays loaded.
+        unsafe {
+            let library = LoadLibraryExW(library.as_ptr(), std::ptr::null_mut(), SYSTEM_FOLDER);
+            if library.is_null() {
+                return None;
+            }
+            let f = GetProcAddress(library, name.as_ptr());
+            (!f.is_null()).then_some(f)
+        }
+    }
+
+    /// The version of the graphics driver, such as 580.88.
+    pub fn driver() -> Option<String> {
+        type Init = unsafe extern "C" fn() -> i32;
+        type Read = unsafe extern "C" fn(*mut u8, u32) -> i32;
+        let mut text = [0u8; 81];
+        // SAFETY: the types are those of the library's documentation, and `text` has this room.
+        unsafe {
+            let init: Init = std::mem::transmute(find("nvml.dll", c"nvmlInit_v2")?);
+            let read: Read = std::mem::transmute(find("nvml.dll", c"nvmlSystemGetDriverVersion")?);
+            if init() != 0 || read(text.as_mut_ptr(), 80) != 0 {
+                return None;
+            }
+        }
+        Some(CStr::from_bytes_until_nul(&text).ok()?.to_string_lossy().into_owned())
+    }
+}
+
+#[cfg(windows)]
+pub use windows::*;
+
+#[cfg(not(windows))]
+mod other {
+    use std::path::Path;
+
+    pub fn version() -> Option<(u32, u32, u32)> {
+        None
+    }
+    pub fn free_space(_: &Path) -> Option<u64> {
+        None
+    }
+    pub fn end_on_ctrl_c() {}
+    pub fn has_own_window() -> bool {
+        false
+    }
+    pub fn driver() -> Option<String> {
+        None
+    }
+}
+
+#[cfg(not(windows))]
+pub use other::*;
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_answers() {
+        assert!(version().unwrap().0 >= 10);
+        let temp = std::env::temp_dir();
+        assert!(free_space(&temp).unwrap() > 0);
+        assert!(free_space(&temp.join("not/there/yet")).unwrap() > 0);
+        assert!(find("kernel32.dll", c"Sleep").is_some());
+        assert!(find("no-such-library.dll", c"Sleep").is_none());
+    }
+}
