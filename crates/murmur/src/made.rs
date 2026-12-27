@@ -130,6 +130,11 @@ impl Lock {
     /// None: another program has it.
     pub fn take(home: &Path) -> Result<Option<Lock>> {
         let path = home.join(LOCK);
+        // the lock is always empty, and goes with the program
+        if std::fs::metadata(&path).is_ok_and(|m| m.len() > 0 || m.is_dir()) {
+            let what = format!("{} is in the way, and not Murmur's", shown(&path));
+            return Err(Stop::new(Code::Files, what, "move it away, then run the same again"));
+        }
         let mut open = OpenOptions::new();
         open.write(true).create(true).truncate(false);
         #[cfg(windows)]
@@ -250,5 +255,7 @@ pub mod tests {
         assert!(!home.join(LOCK).exists());
         assert!(Lock::take(&home).unwrap().is_some());
         assert!(Lock::take(&home.join("none")).is_err());
+        std::fs::write(home.join(LOCK), "mine").unwrap();
+        assert!(Lock::take(&home).is_err() && home.join(LOCK).exists());
     }
 }

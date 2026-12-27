@@ -4,11 +4,12 @@ use crate::download::{Download, part_of};
 use crate::end::{Code, Result, SCHEMA, Stop, of_file};
 use crate::files::{List, State, Wanted};
 use crate::folders::{COMPILER, Folders, MODEL, Place, shown};
-use crate::http::{System, Web};
+use crate::http::{System, Url, Web};
 use crate::inflate::unpack;
 use crate::made::{Lock, Made};
 use crate::{doctor, open, say, system};
 use serde_json::{Value, json};
+use std::ffi::OsString;
 use std::fs::File;
 use std::io::{BufReader, IsTerminal};
 use std::path::Path;
@@ -104,10 +105,20 @@ fn look<'a>(folders: &Folders, list: &'a List, made: &Made) -> Result<Need<'a>> 
         }
         Ok(state != State::Right)
     };
+    // half of a file from an earlier try. Another program may use such a name too
+    let foreign = |place: &Place, folder: &str, name: &str| -> Result<()> {
+        let path = place.at.join(name);
+        if std::fs::symlink_metadata(&path).is_ok() && !made.has(&format!("{folder}/{name}")) {
+            let what = format!("{} is in the way, and not Murmur's", shown(&path));
+            return Err(Stop::new(Code::Files, what, "move that file away, then `murmur setup`"));
+        }
+        Ok(())
+    };
     let mut need = Need { model: vec![], compiler: false };
     if folders.model.own {
         for file in &list.model {
             if wrong(&folders.model, MODEL, file)? {
+                foreign(&folders.model, MODEL, &format!("{}.part", file.name))?;
                 need.model.push(file);
             }
         }
@@ -115,6 +126,14 @@ fn look<'a>(folders: &Folders, list: &'a List, made: &Made) -> Result<Need<'a>> 
     if folders.compiler.own {
         for file in &list.compiler {
             need.compiler |= wrong(&folders.compiler, COMPILER, &file.file)?;
+        }
+        let package = package_name(list);
+        let names = list.compiler.iter().map(|f| &*f.file.name).chain([package]);
+        for name in names.filter(|_| need.compiler) {
+            foreign(&folders.compiler, COMPILER, &format!("{name}.part"))?;
+        }
+        if need.compiler {
+            foreign(&folders.compiler, COMPILER, package)?;
         }
     }
     Ok(need)
@@ -134,6 +153,17 @@ pub fn run(yes: bool, json: bool) -> Result<()> {
     done
 }
 
+/// The address that takes the place of all others, from the variable MURMUR_DOWNLOADS.
+fn mirror(variable: Option<OsString>) -> Result<Option<String>> {
+    let Some(text) = variable.filter(|v| !v.is_empty()) else { return Ok(None) };
+    let read = text.to_str().ok_or("it has letters that no address has".to_string());
+    let read = read.and_then(|t| Url::read(t).map(|_| t.trim_end_matches('/').to_string()));
+    read.map(Some).map_err(|e| {
+        let what = format!("MURMUR_DOWNLOADS is no address for downloads: {e}");
+        Stop::new(Code::Arguments, what, "correct MURMUR_DOWNLOADS, or remove that variable")
+    })
+}
+
 /// Whether anything was fetched, or None if the person said no.
 fn files(
     folders: &Folders,
@@ -142,6 +172,7 @@ fn files(
     yes: bool,
     says: &mut Says,
 ) -> Result<Option<bool>> {
+    let mirror = mirror(std::env::var_os("MURMUR_DOWNLOADS"))?;
     // before anybody waits for a gigabyte
     let card = open::card()?;
     if !folders.model.own {
@@ -159,10 +190,8 @@ fn files(
     let package = &list.package;
     let compiler =
         if need.compiler { left(package, package_name(list), &folders.compiler) } else { 0 };
-    let mirror = std::env::var("MURMUR_DOWNLOADS").ok().filter(|m| !m.is_empty());
-    let mirror = mirror.as_deref().map(|m| m.trim_end_matches('/'));
-    let base = mirror.unwrap_or(&list.base);
-    let address = match mirror {
+    let base = mirror.as_ref().unwrap_or(&list.base);
+    let address = match &mirror {
         Some(mirror) => format!("{mirror}/{}", package_name(list)),
         None => package.name.clone(),
     };
@@ -375,9 +404,36 @@ mod tests {
         assert_eq!(count(&folders, &made), Err(Code::Files)); // somebody else's
         made.note("model/two").unwrap();
         assert_eq!(count(&folders, &made), Ok((1, true)));
+        // the same for what an earlier try left, or somebody else
+        std::fs::create_dir(home.join(COMPILER)).unwrap();
+        for name in ["model/two.part", "compiler/small.part", "compiler/test.zip.part"]
+            .into_iter()
+            .chain(["compiler/test.zip"])
+        {
+            std::fs::write(home.join(name), "x").unwrap();
+            assert_eq!(count(&folders, &made), Err(Code::Files), "{name}");
+            made.note(name).unwrap();
+            assert_eq!(count(&folders, &made), Ok((1, true)), "{name}");
+        }
         // folders that the person chose are never filled
         (folders.model.own, folders.compiler.own) = (false, false);
         assert_eq!(count(&folders, &made), Ok((0, false)));
+    }
+
+    #[test]
+    fn a_mirror_is_checked_before_anything_else() {
+        let of = |text: &str| mirror(Some(text.into())).map_err(|s| s.code);
+        assert_eq!((mirror(None), of("")), (Ok(None), Ok(None)));
+        assert_eq!(of("https://a.com/b/"), Ok(Some("https://a.com/b".into())));
+        for wrong in ["a.com", "http://a.com", "https://", "C:/models", "https://a b"] {
+            assert_eq!(of(wrong), Err(Code::Arguments), "{wrong}");
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::ffi::OsStringExt;
+            let odd = OsString::from_wide(&[0x68, 0xd800]);
+            assert_eq!(mirror(Some(odd)).unwrap_err().code, Code::Arguments);
+        }
     }
 
     #[test]

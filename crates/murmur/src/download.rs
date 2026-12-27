@@ -14,6 +14,8 @@ use std::time::Duration;
 const WAITS: [u64; 5] = [1, 2, 4, 8, 16];
 /// Other addresses that one request may lead to.
 const HOPS: usize = 5;
+/// No page of a proxy is longer.
+const PAGE: u64 = 1 << 20;
 
 pub struct Download<'a> {
     pub web: &'a dyn Web,
@@ -28,6 +30,8 @@ pub struct Download<'a> {
 enum Broke {
     /// It may work the next time.
     Again(String),
+    /// Not the file, or not the part that was asked for. Asking for all of it may help.
+    Strange(String),
     Never(Stop),
 }
 
@@ -84,7 +88,7 @@ impl Download<'_> {
     /// Makes the file as long as it must be.
     fn fill(&mut self, url: &Url, file: &Wanted, to: &mut File, aside: &Path) -> Result<()> {
         let there = |to: &File| Ok(to.metadata().map_err(|e| of_file("reading", aside, &e))?.len());
-        let mut tries = 0;
+        let (mut tries, mut whole) = (0, false);
         if there(to)? > file.size {
             to.set_len(0).map_err(|e| of_file("writing", aside, &e))?;
         }
@@ -93,10 +97,12 @@ impl Download<'_> {
             if before == file.size {
                 return Ok(());
             }
-            let why = match self.one(url, file, to, before) {
+            let why;
+            (why, whole) = match self.one(url, file, to, before, whole) {
                 Ok(()) => continue,
                 Err(Broke::Never(stop)) => return Err(stop),
-                Err(Broke::Again(why)) => why,
+                Err(Broke::Again(why)) => (why, false),
+                Err(Broke::Strange(why)) => (why, !whole),
             };
             if there(to)? > before {
                 tries = 0;
@@ -124,29 +130,40 @@ impl Download<'_> {
         Err(Broke::Never(network(format!("{} sends us round in circles", url.host))))
     }
 
-    /// One request, whose answer goes to the end of the file.
+    /// One request, whose answer goes to the end of the file. What is there already stays, whatever
+    /// the answer is: up to a gigabyte was fetched for it. `whole`: asks for all of the file again,
+    /// and only takes what is still missing.
     fn one(
         &mut self,
         url: &Url,
         file: &Wanted,
         to: &mut File,
-        have: u64,
+        mut have: u64,
+        whole: bool,
     ) -> std::result::Result<(), Broke> {
         let write = |e: std::io::Error| Broke::Never(of_file("writing", Path::new(&file.name), &e));
-        let mut reply = self.ask(url, have)?;
+        let from = if whole { 0 } else { have };
+        let mut reply = self.ask(url, from)?;
+        let strange = || {
+            let what = format!("{} sent something else than {}", url.host, file.name);
+            Err(Broke::Strange(what))
+        };
+        let another_size = || {
+            let what = format!("{} at {} has another size", file.name, url.host);
+            let next = "`murmur setup` later, or get the newest version of Murmur";
+            Err(Broke::Never(Stop::new(Code::Network, what, next)))
+        };
+        let of_length = |all: u64| reply.length.is_none_or(|l| l == all);
+        // where the answer begins
         let mut at = match (reply.status, reply.range) {
-            (206, Some((from, whole))) if from == have && whole == file.size => have,
-            (200, _) if reply.length.is_none_or(|l| l == file.size) => 0, // all of it
-            (200 | 206, _) if have == 0 => {
-                let what = format!("{} at {} has another size", file.name, url.host);
-                let next = "get the newest version of Murmur";
-                return Err(Broke::Never(Stop::new(Code::Network, what, next)));
+            (206, Some((start, all)))
+                if from > 0 && start == from && all == file.size && of_length(all - from) =>
+            {
+                from
             }
-            // It cannot go on where we are: from the start
-            (200 | 206 | 416, _) => {
-                to.set_len(0).map_err(write)?;
-                return Err(Broke::Again("the server cannot go on in the middle".into()));
-            }
+            (200, _) if of_length(file.size) => 0,
+            (200 | 206 | 416, _) if have > 0 => return strange(),
+            (200 | 206, _) => return another_size(),
             (408 | 425 | 429 | 500..=599, _) => {
                 return Err(Broke::Again(format!("the server is busy ({})", reply.status)));
             }
@@ -156,24 +173,46 @@ impl Download<'_> {
                 return Err(Broke::Never(Stop::new(Code::Network, what, next)));
             }
         };
-        to.set_len(at).map_err(write)?;
         to.seek(SeekFrom::Start(at)).map_err(write)?;
         let mut part = vec![0; 256 << 10];
+        let mut there = vec![0; if at < have { part.len() } else { 0 }];
         loop {
             let count = match reply.body.read(&mut part) {
                 Ok(0) if at == file.size => return Ok(()),
+                // The page of a proxy or a filter, sent without its length, is not a beginning
+                Ok(0) if reply.length.is_none() && at < PAGE => {
+                    to.set_len(have).map_err(write)?;
+                    return strange();
+                }
                 Ok(0) => return Err(Broke::Again("the connection broke off".into())),
                 Ok(count) => count,
                 Err(e) => return Err(Broke::Again(e.to_string())),
             };
             if at + count as u64 > file.size {
-                to.set_len(0).map_err(write)?;
-                let what = format!("{} at {} has another size", file.name, url.host);
-                return Err(Broke::Never(network(what)));
+                to.set_len(have).map_err(write)?;
+                return another_size();
             }
-            to.write_all(&part[..count]).map_err(write)?;
+            // what is there already must come again as it was
+            let old = have.saturating_sub(at).min(count as u64) as usize;
+            if old > 0 {
+                to.read_exact(&mut there[..old]).map_err(write)?;
+                if let Some(other) = (0..old).find(|&i| part[i] != there[i]) {
+                    if !whole || reply.length.is_none() {
+                        return strange();
+                    }
+                    // Asked for all of it, the server sends another file of the right size: then
+                    // what is there was damaged
+                    have = at + other as u64;
+                    to.set_len(have).map_err(write)?;
+                    to.seek(SeekFrom::Start(have)).map_err(write)?;
+                }
+            }
+            let new = have.saturating_sub(at).min(count as u64) as usize;
+            to.write_all(&part[new..count]).map_err(write)?;
             at += count as u64;
-            (self.progress)(at);
+            if at > have {
+                (self.progress)(at);
+            }
         }
     }
 }
@@ -201,6 +240,12 @@ mod tests {
         /// The right start, then too much.
         TooLong,
         WrongPart,
+        /// Always sends everything, without saying how much that is.
+        NoLength,
+        /// The page of a proxy, with its length or without.
+        Page(bool),
+        /// The same without an end.
+        Endless,
     }
 
     struct Paper {
@@ -238,6 +283,15 @@ mod tests {
             Ok(match now {
                 Does::Well => reply(status, part, rest),
                 Does::NoRanges => reply(200, None, self.file.clone()),
+                Does::NoLength => Reply { length: None, ..reply(200, None, self.file.clone()) },
+                Does::Page(true) => reply(200, None, b"<html>Please sign in</html>".to_vec()),
+                Does::Page(false) => {
+                    Reply { length: None, ..reply(200, None, b"<html>Please sign in".to_vec()) }
+                }
+                Does::Endless => {
+                    let body = Box::new(std::io::repeat(b'x'));
+                    Reply { length: None, body, ..reply(200, None, vec![]) }
+                }
                 Does::Breaks(n) => {
                     let body = Breaks(std::io::Cursor::new(rest[..n.min(rest.len())].to_vec()));
                     Reply { body: Box::new(body), ..reply(status, part, rest) }
@@ -335,6 +389,45 @@ mod tests {
             assert!(did.result.is_ok(), "{does:?}");
             assert_eq!(did.asked, [500, 0], "{does:?}");
         }
+    }
+
+    #[test]
+    fn a_strange_answer_never_costs_what_is_there() {
+        let whole = whole();
+        let part = &whole[..600_000];
+        let strange = [
+            Does::Page(true),
+            Does::Page(false),
+            Does::Endless,
+            Does::WrongPart,
+            Does::Status(416),
+            Does::Other,
+        ];
+        for does in strange {
+            // once, then the right server again
+            let did = run("once", &[does, Does::Well], Some(part));
+            assert!(did.result.is_ok(), "{does:?}");
+            // `Other` cannot be told from the file before all of it is there
+            if matches!(does, Does::Other) {
+                continue;
+            }
+            // and for ever
+            let did = run("ever", &[does], Some(part));
+            assert_eq!(did.result.unwrap_err().code, Code::Network, "{does:?}");
+            assert!(did.part.unwrap() == part, "{does:?}");
+        }
+        // a server that always sends everything only brings what is missing, also if it breaks off
+        for does in [Does::NoRanges, Does::NoLength] {
+            let did = run("all", &[does], Some(part));
+            assert!(did.result.is_ok() && did.asked == [600_000], "{does:?} {:?}", did.asked);
+        }
+        // at the very beginning a page is no beginning of the file
+        let did = run("page", &[Does::Page(false), Does::Well], None);
+        assert!(did.result.is_ok() && did.asked == [0, 0], "{:?}", did.asked);
+        // a damaged part and a server without ranges
+        let mut spoilt = part.to_vec();
+        spoilt[300_000] ^= 1;
+        assert!(run("spoilt", &[Does::NoRanges], Some(&spoilt)).result.is_ok());
     }
 
     #[test]
