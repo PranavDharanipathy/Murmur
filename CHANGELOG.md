@@ -54,7 +54,7 @@ kernel compiler (76 MB, from NVIDIA's package on PyPI, under NVIDIA's terms). It
 ### How fast, and how right
 
 On that laptop, one short phrase of a business call at a time, in turns with faster-whisper and its model
-large-v3-turbo: typically 4.7 ms in place of 211.4, and 7.5 in place of 280.8 for the slowest 5%, with 518
+large-v3-turbo: typically 4.7 ms in place of 211.4, and 7.5 in place of 280.8 where the slowest 5% begin, with 518
 wrong words of 4990 in place of 695.
 [All numbers, and what they do not show](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md).
 

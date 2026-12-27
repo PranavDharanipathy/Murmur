@@ -89,16 +89,18 @@ large-v3-turbo:
 | **Books read aloud**, 368 phrases | typical | 208.7 ms | 4.4 ms |
 | | slowest 5% | 259.0 ms | 6.7 ms |
 | | wrong words, of 4540 | 198 | 138 |
-| **New speakers**, 390 phrases | typical | 210.1 ms | 4.3 ms |
+| **Books, new speakers**, 390 phrases | typical | 210.1 ms | 4.3 ms |
 | | slowest 5% | 254.1 ms | 6.2 ms |
 | | wrong words, of 4927 | 124 | 102 |
 | **First text on the screen**, 32 phrases | typical | 627.7 ms | 4.8 ms |
 | | slowest 5% | 725.2 ms | 9.0 ms |
 
-In the worst of 3267 single runs on phrases, Murmur was 26.8 times as fast.
+"Slowest 5%" is the time at which the slowest 5% begin: one phrase in twenty took longer. In the worst of
+3267 single runs on phrases, Murmur was 26.8 times as fast.
 
 Please read this with care. It holds for short phrases with the engine already loaded, on that laptop.
-For whole files the two were not compared. Murmur uses another, smaller model, and that it gets fewer
+For whole files the two were not compared. Murmur's model was trained further on other calls and other
+readers from the same two collections, so other kinds of recordings may turn out differently. Murmur uses another, smaller model, and that it gets fewer
 words wrong is mostly the merit of that model. Much of the gain in the first text comes from writing
 while somebody still talks. [How it was measured, and what the numbers do not
 show](docs/benchmarks.md).

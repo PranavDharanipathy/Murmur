@@ -11,7 +11,9 @@ measured on December 27, 2026.
 |---|---|---|---|---|---|
 | Business calls, 331 phrases | 211.4 / 4.7 ms | 280.8 / 7.5 ms | 44.9 | 37.3 | 26.8 |
 | Books read aloud, 368 | 208.7 / 4.4 ms | 259.0 / 6.7 ms | 47.4 | 38.8 | 27.4 |
-| New speakers, 390 | 210.1 / 4.3 ms | 254.1 / 6.2 ms | 49.0 | 41.1 | 30.4 |
+| Books, new speakers, 390 | 210.1 / 4.3 ms | 254.1 / 6.2 ms | 49.0 | 41.1 | 30.4 |
+
+"Slowest 5%" is the time at which the slowest 5% begin: one phrase in twenty took longer.
 
 **The first text on the screen**, from the last sound, in the live program, 32 phrases:
 
@@ -26,7 +28,7 @@ measured on December 27, 2026.
 |---|---|---|
 | Business calls, 4990 words | 695 (13.9%) | 518 (10.4%) |
 | Books read aloud, 4540 | 198 (4.4%) | 138 (3.0%) |
-| New speakers, 4927 | 124 (2.5%) | 102 (2.1%) |
+| Books, new speakers, 4927 | 124 (2.5%) | 102 (2.1%) |
 
 ## How it was measured
 
@@ -58,6 +60,8 @@ measured on December 27, 2026.
 - **The pause.** The first table does not count the pause that ends a phrase. In the second one,
   faster-whisper needs that pause and Murmur writes while somebody still talks. Much of that gain comes
   from this, and not from a quicker engine.
+- **Other kinds of speech.** Murmur's model was trained further on other calls and other readers from the
+  same two collections, so other kinds of recordings may turn out differently.
 - **Unseen recordings.** Earlier versions of Murmur were compared on the same three sets, so its
   results may be a little flattering.
 - **Every single run.** Shortly before the last two changes, one run of 3267 was only 24.7 times as fast.
