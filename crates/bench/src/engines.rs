@@ -41,12 +41,29 @@ pub struct Config {
     values: BTreeMap<String, String>,
 }
 
+/// The seven parts. The model's folder may have spaces in it, as `D:\My models\nano` has: it is
+/// what the others leave in the middle.
+fn parts(text: &str) -> Option<[&str; 7]> {
+    let (mode, rest) = text.trim().split_once(char::is_whitespace)?;
+    let (engine, rest) = rest.trim_start().split_once(char::is_whitespace)?;
+    let (rest, options) = rest.rsplit_once(char::is_whitespace)?;
+    let (rest, beam) = rest.trim_end().rsplit_once(char::is_whitespace)?;
+    let (rest, precision) = rest.trim_end().rsplit_once(char::is_whitespace)?;
+    let (model, device) = rest.trim_end().rsplit_once(char::is_whitespace)?;
+    let model = model.trim();
+    (!model.is_empty()).then_some([mode, engine, model, device, precision, beam, options])
+}
+
 impl Config {
     pub fn parse(text: &str) -> Fallible<Config> {
-        let fields: Vec<&str> = text.split_whitespace().collect();
-        let [mode, engine, model, device, precision, beam, options] = fields[..] else {
-            return Err(format!("not a configuration: {text}"));
+        let wrong = || {
+            format!(
+                "not a configuration: {text} (it has seven parts: clips ENGINE MODEL DEVICE \
+                 PRECISION BEAM OPTIONS, where only MODEL may have spaces in it)"
+            )
         };
+        let [mode, engine, model, device, precision, beam, options] =
+            parts(text).ok_or_else(wrong)?;
         if mode != "clips" {
             return Err("only clips can be timed, one phrase at a time".into());
         }
@@ -280,6 +297,9 @@ mod tests {
         assert!(c.has("names") && !c.has("said") && c.how() == "correct");
         assert_eq!(c.number("extra"), Ok(Some(20.0)));
         assert_eq!(c.process(), "murmur-rust ../models/nano cuda bfloat16 1");
+        let c = Config::parse(" clips  murmur-rust D:/My  models/nano cuda bfloat16 1  - ");
+        let c = c.unwrap();
+        assert_eq!((&*c.model, &*c.options), ("D:/My  models/nano", "-"));
         for (wrong, why) in [
             ("clips fw m cuda float16 1", "not a configuration"),
             ("file fw m cuda float16 1 -", "only clips"),
