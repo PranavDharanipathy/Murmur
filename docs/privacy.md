@@ -30,8 +30,8 @@ versions. You can disconnect after `setup`, and everything goes on working.
 | **Your list of names** | is only read |
 | **`%LOCALAPPDATA%\Murmur`** | the model, the compiler, and kernels prepared for your card. Nothing that you said |
 
-`murmur doctor` writes its built-in recording, a speech of 1961, into Windows' folder for temporary files
-for a moment, and deletes it.
+`doctor` and `setup` write a built-in recording, a speech of 1961, into Windows' folder for temporary files
+for a moment, and delete it.
 
 There is no log file.
 
