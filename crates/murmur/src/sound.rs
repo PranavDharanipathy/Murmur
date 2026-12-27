@@ -5,7 +5,7 @@ use crate::folders::shown;
 use crate::media::Media;
 use crate::resample::Resampler;
 use crate::wav::{NotOurs, Wav};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Something that gives sound at its own rate.
 pub trait Source {
@@ -33,6 +33,66 @@ fn unreadable(what: String) -> Stop {
     Stop::new(Code::Sound, what, next)
 }
 
+/// Whether most of Windows cannot open this path. WAV files can still be read.
+fn is_long(path: &Path) -> bool {
+    const MOST: usize = 260;
+    let whole = std::path::absolute(path).unwrap_or_default();
+    cfg!(windows) && whole.to_string_lossy().encode_utf16().count() >= MOST
+}
+
+/// Whether a file's name fits a pattern: `*` stands for any letters, `?` for one.
+fn fits(name: &[char], pattern: &[char]) -> bool {
+    // the last star, and where the name went on after it
+    let (mut n, mut p, mut star) = (0, 0, None);
+    while n < name.len() {
+        match pattern.get(p) {
+            Some('*') => {
+                star = Some((p, n));
+                p += 1;
+            }
+            Some(&c) if c == '?' || c == name[n] => (n, p) = (n + 1, p + 1),
+            _ => {
+                let Some((at, from)) = star else { return false };
+                star = Some((at, from + 1));
+                (n, p) = (from + 1, at + 1);
+            }
+        }
+    }
+    pattern[p..].iter().all(|c| *c == '*')
+}
+
+/// Puts in the files for names such as `*.wav`, which the consoles of Windows leave to the
+/// programs. No file there can have such a name.
+pub fn all_named(names: &[PathBuf]) -> Result<Vec<PathBuf>> {
+    let small =
+        |t: &std::ffi::OsStr| -> Vec<char> { t.to_string_lossy().to_lowercase().chars().collect() };
+    let mut all = vec![];
+    for path in names {
+        let name = path.file_name().map(small).unwrap_or_default();
+        if !cfg!(windows) || !name.iter().any(|c| "*?".contains(*c)) {
+            all.push(path.clone());
+            continue;
+        }
+        let pattern = if name == ['*', '.', '*'] { vec!['*'] } else { name };
+        let folder = path.parent().filter(|p| !p.as_os_str().is_empty());
+        let entries = std::fs::read_dir(folder.unwrap_or(Path::new(".")));
+        let mut found: Vec<PathBuf> = entries
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| fits(&small(&e.file_name()), &pattern) && e.path().is_file())
+            .map(|e| folder.map_or(e.file_name().into(), |f| f.join(e.file_name())))
+            .collect();
+        if found.is_empty() {
+            let what = format!("there is no file {}", shown(path));
+            return Err(Stop::new(Code::Sound, what, "check the name of the file"));
+        }
+        found.sort_by_key(|p| p.file_name().map(small));
+        all.extend(found);
+    }
+    Ok(all)
+}
+
 impl Sound {
     pub fn open(path: &Path) -> Result<Sound> {
         let name = shown(path);
@@ -52,6 +112,10 @@ impl Sound {
             Err(NotOurs::Broken(e)) => return Err(unreadable(format!("{name}: {e}"))),
             Err(NotOurs::Other) => match Media::open(path) {
                 Ok(media) => Box::new(media),
+                Err(_) if is_long(path) => {
+                    let what = format!("{name}: this path is too long for the reader of Windows");
+                    return Err(Stop::new(Code::Sound, what, "move the file to a shorter folder"));
+                }
                 Err(e) => return Err(unreadable(format!("{name}: {e}"))),
             },
         };
@@ -148,6 +212,42 @@ mod tests {
         let bytes: Vec<u8> = (0..1000i16).flat_map(|i| (i * 31).to_le_bytes()).collect();
         let sound = read("a.wav", &wav(1, 1, 16_000, 16, &bytes)).unwrap();
         assert!(sound.iter().enumerate().all(|(i, &x)| x == i as f32 * 31.0 / 32768.0));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn stars_stand_for_files() {
+        let folder = folder("stars");
+        for name in ["b.wav", "A1.WAV", "a2.wav", "c.mp3", "d"] {
+            std::fs::write(folder.join(name), "").unwrap();
+        }
+        std::fs::create_dir(folder.join("e.wav")).unwrap();
+        let of = |names: &[&str]| -> Result<Vec<String>> {
+            let paths: Vec<PathBuf> = names.iter().map(|n| folder.join(n)).collect();
+            let name = |p: &PathBuf| p.strip_prefix(&*folder).unwrap().to_str().unwrap().into();
+            Ok(all_named(&paths)?.iter().map(name).collect())
+        };
+        assert_eq!(of(&["*.wav"]).unwrap(), ["A1.WAV", "a2.wav", "b.wav"]);
+        assert_eq!(of(&["c.mp3", "a?.w*"]).unwrap(), ["c.mp3", "A1.WAV", "a2.wav"]);
+        assert_eq!(of(&["*.*"]).unwrap().len(), 5);
+        assert_eq!(of(&["*a*v"]).unwrap().len(), 3);
+        assert_eq!(of(&["none"]).unwrap(), ["none"]); // told later, with the others
+        assert_eq!(of(&["*.flac"]).unwrap_err().code, Code::Sound);
+        assert_eq!(of(&["?"]).unwrap(), ["d"]);
+        assert_eq!(of(&["no/*.wav"]).unwrap_err().code, Code::Sound);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_path_that_is_too_long_for_windows() {
+        let folder = folder("long");
+        let long = folder.join("a".repeat(120)).join("b".repeat(120));
+        std::fs::create_dir_all(&long).unwrap();
+        std::fs::write(long.join("a.wav"), wav(1, 1, 16_000, 16, &[0; 100])).unwrap();
+        std::fs::write(long.join("a.mp3"), "x".repeat(100)).unwrap();
+        assert_eq!(Sound::open(&long.join("a.wav")).unwrap().all().unwrap().len(), 50);
+        let stop = Sound::open(&long.join("a.mp3")).err().unwrap();
+        assert!(stop.code == Code::Sound && stop.next.contains("shorter"), "{stop}");
     }
 
     #[test]

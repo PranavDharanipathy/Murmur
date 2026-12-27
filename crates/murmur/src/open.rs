@@ -22,7 +22,8 @@ const CARDS: &str = "Murmur needs an NVIDIA card of the RTX 30 series or newer";
 /// Whether this computer has a card for Murmur.
 pub fn card() -> Result<Card> {
     let card = Card::look().map_err(|e| {
-        let next = "install the newest driver from https://www.nvidia.com/drivers";
+        let next = "if this computer has such a card, install the newest driver from \
+            https://www.nvidia.com/drivers and restart it";
         Stop::new(Code::Card, format!("{e}. {CARDS} and NVIDIA's driver"), next)
     })?;
     suits(&card).map(|()| card)
