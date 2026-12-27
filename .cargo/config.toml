@@ -1,0 +1,4 @@
+# The C runtime goes into the programs, so that they need no Visual C++ package. The timings of
+# phrases are the same with and without it.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
