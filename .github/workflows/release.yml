@@ -64,7 +64,40 @@ jobs:
       - name: Tests that need no card
         run: cargo test --workspace --locked
       - name: Build
-        run: cargo build --release --locked -p murmur
+        # Rust writes the places of the source files into the program, for its messages about
+        # mistakes. They would name the folders of whoever builds it. --config adds to what
+        # .cargo/config.toml says; the variable RUSTFLAGS would take its place.
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cargo = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+          $flags = foreach ($pair in @($cargo, 'cargo'), @((rustc --print sysroot), 'rust'), @("$PWD", 'murmur')) {
+            "'--remap-path-prefix=$($pair[0])=$($pair[1])'"
+          }
+          $config = 'target.x86_64-pc-windows-msvc.rustflags=[' + ($flags -join ',') + ']'
+          cargo build --release --locked -p murmur --config $config
+          if ($LASTEXITCODE) { throw "the build ended with $LASTEXITCODE" }
+
+      - name: The program names no folder of a person
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
+          $bytes = [IO.File]::ReadAllBytes((Get-Item "$target/release/murmur.exe").FullName)
+          # as letters of one byte, and as letters of two bytes that begin at even or odd places
+          $wide = [Text.Encoding]::Unicode
+          $all = @([Text.Encoding]::GetEncoding(28591).GetString($bytes), $wide.GetString($bytes),
+            $wide.GetString($bytes, 1, $bytes.Length - 1))
+          $slash = '[\\/]+'
+          $wrong = @("[a-z]:${slash}Users$slash", '/home/', '/Users/', [regex]::Escape("$PWD"),
+            ($slash + [regex]::Escape($env:USERNAME) + $slash),
+            ('\b' + [regex]::Escape($env:COMPUTERNAME) + '\b'))
+          foreach ($text in $all) {
+            foreach ($one in $wrong) {
+              $found = [regex]::Match($text, "(?i)$one.{0,60}")
+              if ($found.Success) { throw "murmur.exe names a folder or a computer: $($found.Value)" }
+            }
+          }
+          # otherwise this check would look for the places in a wrong form
+          if (-not $all[0].Contains('crates\murmur\src')) { throw 'no place of a source file was found' }
 
       - name: Pack
         run: |
