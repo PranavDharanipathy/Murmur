@@ -1,297 +1,188 @@
-[![CI](https://github.com/SYSTRAN/faster-whisper/workflows/CI/badge.svg)](https://github.com/SYSTRAN/faster-whisper/actions?query=workflow%3ACI) [![PyPI version](https://badge.fury.io/py/faster-whisper.svg)](https://badge.fury.io/py/faster-whisper)
+# Murmur
 
-# Faster Whisper transcription with CTranslate2
+[![CI](https://github.com/PranavDharanipathy/Murmur/actions/workflows/ci.yml/badge.svg)](https://github.com/PranavDharanipathy/Murmur/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/PranavDharanipathy/Murmur?filter=v*)](https://github.com/PranavDharanipathy/Murmur/releases)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-**faster-whisper** is a reimplementation of OpenAI's Whisper model using [CTranslate2](https://github.com/OpenNMT/CTranslate2/), which is a fast inference engine for Transformer models.
+**Speech to text on your own computer.** Murmur writes down what you say, and what is said in sound
+files. It is free and open source, and your sound and text never leave the computer.
 
-This implementation is up to 4 times faster than [openai/whisper](https://github.com/openai/whisper) for the same accuracy while using less memory. The efficiency can be further improved with 8-bit quantization on both CPU and GPU.
+**You need** Windows 11 and an NVIDIA RTX card of the 30, 40 or 50 series. So far it has been tested
+on one computer only, a laptop with an RTX 5070. It writes English.
 
-## Benchmark
+Paste these into PowerShell, one after the other:
 
-### Whisper
-
-For reference, here's the time and memory usage that are required to transcribe [**13 minutes**](https://www.youtube.com/watch?v=0u7tTptBo9I) of audio using different implementations:
-
-* [openai/whisper](https://github.com/openai/whisper)@[v20240930](https://github.com/openai/whisper/tree/v20240930)
-* [whisper.cpp](https://github.com/ggerganov/whisper.cpp)@[v1.7.2](https://github.com/ggerganov/whisper.cpp/tree/v1.7.2)
-* [transformers](https://github.com/huggingface/transformers)@[v4.46.3](https://github.com/huggingface/transformers/tree/v4.46.3)
-* [faster-whisper](https://github.com/SYSTRAN/faster-whisper)@[v1.1.0](https://github.com/SYSTRAN/faster-whisper/tree/v1.1.0)
-
-### Large-v2 model on GPU
-
-| Implementation | Precision | Beam size | Time | VRAM Usage |
-| --- | --- | --- | --- | --- |
-| openai/whisper | fp16 | 5 | 2m23s | 4708MB |
-| whisper.cpp (Flash Attention) | fp16 | 5 | 1m05s | 4127MB |
-| transformers (SDPA)[^1] | fp16 | 5 | 1m52s | 4960MB |
-| faster-whisper | fp16 | 5 | 1m03s | 4525MB |
-| faster-whisper (`batch_size=8`) | fp16 | 5 | 17s | 6090MB |
-| faster-whisper | int8 | 5 | 59s | 2926MB |
-| faster-whisper (`batch_size=8`) | int8 | 5 | 16s | 4500MB |
-
-### distil-whisper-large-v3 model on GPU
-
-| Implementation | Precision | Beam size | Time | YT Commons WER |
-| --- | --- | --- | --- | --- |
-| transformers (SDPA) (`batch_size=16`) | fp16 | 5 | 46m12s | 14.801 |
-| faster-whisper (`batch_size=16`) | fp16 | 5 | 25m50s | 13.527 |
-
-*GPU Benchmarks are Executed with CUDA 12.4 on a NVIDIA RTX 3070 Ti 8GB.*
-[^1]: transformers OOM for any batch size > 1
-
-### Small model on CPU
-
-| Implementation | Precision | Beam size | Time | RAM Usage |
-| --- | --- | --- | --- | --- |
-| openai/whisper | fp32 | 5 | 6m58s | 2335MB |
-| whisper.cpp | fp32 | 5 | 2m05s | 1049MB |
-| whisper.cpp (OpenVINO) | fp32 | 5 | 1m45s | 1642MB |
-| faster-whisper | fp32 | 5 | 2m37s | 2257MB |
-| faster-whisper (`batch_size=8`) | fp32 | 5 | 1m06s | 4230MB |
-| faster-whisper | int8 | 5 | 1m42s | 1477MB |
-| faster-whisper (`batch_size=8`) | int8 | 5 | 51s | 3608MB |
-
-*Executed with 8 threads on an Intel Core i7-12700K.*
-
-
-## Requirements
-
-* Python 3.9 or greater
-
-Unlike openai-whisper, FFmpeg does **not** need to be installed on the system. The audio is decoded with the Python library [PyAV](https://github.com/PyAV-Org/PyAV) which bundles the FFmpeg libraries in its package.
-
-### GPU
-
-GPU execution requires the following NVIDIA libraries to be installed:
-
-* [cuBLAS for CUDA 12](https://developer.nvidia.com/cublas)
-* [cuDNN 9 for CUDA 12](https://developer.nvidia.com/cudnn)
-
-**Note**: The latest versions of `ctranslate2` only support CUDA 12 and cuDNN 9. For CUDA 11 and cuDNN 8, the current workaround is downgrading to the `3.24.0` version of `ctranslate2`, for CUDA 12 and cuDNN 8, downgrade to the `4.4.0` version of `ctranslate2`, (This can be done with `pip install --force-reinstall ctranslate2==4.4.0` or specifying the version in a `requirements.txt`).
-
-There are multiple ways to install the NVIDIA libraries mentioned above. The recommended way is described in the official NVIDIA documentation, but we also suggest other installation methods below. 
-
-<details>
-<summary>Other installation methods (click to expand)</summary>
-
-
-**Note:** For all these methods below, keep in mind the above note regarding CUDA versions. Depending on your setup, you may need to install the _CUDA 11_ versions of libraries that correspond to the CUDA 12 libraries listed in the instructions below.
-
-#### Use Docker
-
-The libraries (cuBLAS, cuDNN) are installed in this official NVIDIA CUDA Docker images: `nvidia/cuda:12.3.2-cudnn9-runtime-ubuntu22.04`.
-
-#### Install with `pip` (Linux only)
-
-On Linux these libraries can be installed with `pip`. Note that `LD_LIBRARY_PATH` must be set before launching Python.
-
-```bash
-pip install nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*
-
-export LD_LIBRARY_PATH=$(python3 -c 'import os, nvidia.cublas, nvidia.cudnn; print(os.path.dirname(nvidia.cublas.__path__[0]) + "/cublas/lib:" + os.path.dirname(nvidia.cudnn.__path__[0]) + "/cudnn/lib")')
+```powershell
+irm https://pranavdharanipathy.github.io/Murmur/install.ps1 | iex
+murmur setup
+murmur transcribe FILE
 ```
 
-#### Download the libraries from Purfview's repository (Windows & Linux)
+1. The first line installs one small program for your user account, without administrator rights.
+   [Read the script](docs/install.ps1) before you run it, if you like.
+2. `murmur setup` gets the speech model and NVIDIA's kernel compiler, about 1 GB. It says so first,
+   and asks.
+3. Put the name of a recording in place of `FILE`. For 11 seconds of a speech of 1961 Murmur writes:
 
-Purfview's [whisper-standalone-win](https://github.com/Purfview/whisper-standalone-win) provides the required NVIDIA libraries for Windows & Linux in a [single archive](https://github.com/Purfview/whisper-standalone-win/releases/tag/libs). Decompress the archive and place the libraries in a directory included in the `PATH`.
-
-</details>
-
-## Installation
-
-The module can be installed from [PyPI](https://pypi.org/project/faster-whisper/):
-
-```bash
-pip install faster-whisper
+```
+And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.
 ```
 
-<details>
-<summary>Other installation methods (click to expand)</summary>
+Something wrong? `murmur doctor` checks everything and names the next step.
+[Every step explained](docs/install.md), also by hand and without the script.
 
-### Install the master branch
+**For your AI agent:** give it this, and it can install Murmur for you.
 
-```bash
-pip install --force-reinstall "faster-whisper @ https://github.com/SYSTRAN/faster-whisper/archive/refs/heads/master.tar.gz"
+```
+Install Murmur on this computer. Fetch https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/docs/install.md, read all of it, and follow it. Ask me before you download anything or use the microphone.
 ```
 
-### Install a specific commit
+![Murmur: speech to text on your own computer. Lines of sound flow together into written words.](docs/card.png)
 
-```bash
-pip install --force-reinstall "faster-whisper @ https://github.com/SYSTRAN/faster-whisper/archive/a4f1cc8f11433e454c3934442b5e1a4ed5e865c3.tar.gz"
+## What you can do
+
+**Write down a recording** of any length. WAV files are read directly; mp3, m4a, aac, flac, wma and
+the sound of mp4 through Windows.
+
+```powershell
+murmur transcribe talk.mp3
+murmur transcribe talk.mp3 --output talk.txt
 ```
 
-</details>
+**Dictate.** `murmur dictate` writes in the console window while you speak. The microphone is off
+until you press Enter, and off again after the next Enter.
 
-## Usage
+**Get names right.** Write the names you expect into a text file, one on each line, and how a name is
+said if that is not plain:
 
-### Faster-whisper
-
-```python
-from faster_whisper import WhisperModel
-
-model_size = "large-v3"
-
-# Run on GPU with FP16
-model = WhisperModel(model_size, device="cuda", compute_type="float16")
-
-# or run on GPU with INT8
-# model = WhisperModel(model_size, device="cuda", compute_type="int8_float16")
-# or run on CPU with INT8
-# model = WhisperModel(model_size, device="cpu", compute_type="int8")
-
-segments, info = model.transcribe("audio.mp3", beam_size=5)
-
-print("Detected language '%s' with probability %f" % (info.language, info.language_probability))
-
-for segment in segments:
-    print("[%.2fs -> %.2fs] %s" % (segment.start, segment.end, segment.text))
+```
+Kaliko
+Caoimhe = kweeva
 ```
 
-**Warning:** `segments` is a *generator* so the transcription only starts when you iterate over it. The transcription can be run to completion by gathering the segments in a list or a `for` loop:
-
-```python
-segments, _ = model.transcribe("audio.mp3")
-segments = list(segments)  # The transcription will actually run here.
+```powershell
+murmur transcribe talk.mp3 --names names.txt
+murmur dictate --names names.txt
 ```
 
-### Batched Transcription
-The following code snippet illustrates how to run batched transcription on an example audio file. `BatchedInferencePipeline.transcribe` is a drop-in replacement for `WhisperModel.transcribe`
+**Use it from a program.** `--json` gives one JSON object on each line: every piece of the text with
+its start and end in seconds, then the whole file. Messages go to standard error, and the exit codes
+are fixed.
 
-```python
-from faster_whisper import WhisperModel, BatchedInferencePipeline
-
-model = WhisperModel("turbo", device="cuda", compute_type="float16")
-batched_model = BatchedInferencePipeline(model=model)
-segments, info = batched_model.transcribe("audio.mp3", batch_size=16)
-
-for segment in segments:
-    print("[%.2fs -> %.2fs] %s" % (segment.start, segment.end, segment.text))
+```json
+{"end":11.0,"file":"speech.wav","schema":1,"start":0.35,"text":"And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.","type":"segment"}
 ```
 
-### Faster Distil-Whisper
+All commands, options, JSON fields and exit codes: [docs/commands.md](docs/commands.md).
 
-The Distil-Whisper checkpoints are compatible with the Faster-Whisper package. In particular, the latest [distil-large-v3](https://huggingface.co/distil-whisper/distil-large-v3)
-checkpoint is intrinsically designed to work with the Faster-Whisper transcription algorithm. The following code snippet 
-demonstrates how to run inference with distil-large-v3 on a specified audio file:
+## How fast, and how right
 
-```python
-from faster_whisper import WhisperModel
+Measured on one laptop (RTX 5070 Laptop with 8 GB, Ryzen AI 9 HX 370, Windows 11), one short phrase at
+a time, in turns with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and its model
+large-v3-turbo:
 
-model_size = "distil-large-v3"
+| | | faster-whisper | Murmur |
+|---|---|---|---|
+| **Business calls**, 331 phrases | typical | 211.4 ms | 4.7 ms |
+| | slowest 5% | 280.8 ms | 7.5 ms |
+| | wrong words, of 4990 | 695 | 518 |
+| **Books read aloud**, 368 phrases | typical | 208.7 ms | 4.4 ms |
+| | slowest 5% | 259.0 ms | 6.7 ms |
+| | wrong words, of 4540 | 198 | 138 |
+| **New speakers**, 390 phrases | typical | 210.1 ms | 4.3 ms |
+| | slowest 5% | 254.1 ms | 6.2 ms |
+| | wrong words, of 4927 | 124 | 102 |
+| **First text on the screen**, 32 phrases | typical | 627.7 ms | 4.8 ms |
+| | slowest 5% | 725.2 ms | 9.0 ms |
 
-model = WhisperModel(model_size, device="cuda", compute_type="float16")
-segments, info = model.transcribe("audio.mp3", beam_size=5, language="en", condition_on_previous_text=False)
+In the worst of 3267 single runs on phrases, Murmur was 26.8 times as fast.
 
-for segment in segments:
-    print("[%.2fs -> %.2fs] %s" % (segment.start, segment.end, segment.text))
+Please read this with care. It holds for short phrases with the engine already loaded, on that laptop.
+For whole files the two were not compared. Murmur uses another, smaller model, and that it gets fewer
+words wrong is mostly the merit of that model. Much of the gain in the first text comes from writing
+while somebody still talks. [How it was measured, and what the numbers do not
+show](docs/benchmarks.md).
+
+For a feeling: a 77-minute mp3 took between 13.7 and 18.8 seconds on the same laptop.
+
+## What it cannot do yet
+
+- **Other computers.** It needs an NVIDIA card. RTX 20 and older lack an instruction that Murmur uses.
+  There is nothing yet for AMD, Intel, Mac, Linux, or a computer without a graphics card.
+- **Untested ground.** RTX 30, RTX 40 and all other RTX 50 cards should work, but nobody has tried.
+  Nobody has tried Windows 10 either.
+- **Other languages.** English only.
+- **Every word right.** In the test above about one word in ten was wrong in business calls, and one
+  in 33 in books. Please check what matters.
+- **Typing into other programs.** Dictation writes in its own console window.
+- **Telling speakers apart.** The text does not say who spoke.
+- **Some kinds of file.** Windows refused .ogg, .opus and .aiff files on the test laptop. A WAV copy
+  works.
+- **A signed program.** Murmur has no Windows certificate, so Windows may warn you.
+  [What to do then](docs/install.md#if-windows-warns-you).
+
+## Privacy
+
+Murmur has no server, no account and no statistics. The network is used twice, both times because you
+asked: the installer gets the program from GitHub, and `murmur setup` gets the speech model from GitHub
+and NVIDIA's compiler from PyPI. While Murmur transcribes, dictates or checks itself, it does not use
+the network at all. What you dictate stays in memory until its phrase is written, and is not saved.
+[The details](docs/privacy.md).
+
+## Remove it
+
+```powershell
+murmur uninstall
+& ([scriptblock]::Create((irm https://pranavdharanipathy.github.io/Murmur/install.ps1))) -Uninstall
 ```
 
-For more information about the distil-large-v3 model, refer to the original [model card](https://huggingface.co/distil-whisper/distil-large-v3).
+The first line deletes what setup got, about 1 GB. The second deletes the program and its entry in
+your PATH. [More about it](docs/install.md#remove-murmur).
 
-### Word-level timestamps
+## Help
 
-```python
-segments, _ = model.transcribe("audio.mp3", word_timestamps=True)
+Run `murmur doctor`, then look at [docs/troubleshooting.md](docs/troubleshooting.md). For questions
+there are the [discussions](https://github.com/PranavDharanipathy/Murmur/discussions), and for faults
+the [issues](https://github.com/PranavDharanipathy/Murmur/issues/new/choose). Security problems go
+[here, in private](SECURITY.md).
 
-for segment in segments:
-    for word in segment.words:
-        print("[%.2fs -> %.2fs] %s" % (word.start, word.end, word.word))
-```
+## Come and help
 
-### VAD filter
+Murmur has run on one computer. Help it onto yours! You do not need to know how speech recognition
+works.
 
-The library integrates the [Silero VAD](https://github.com/snakers4/silero-vad) model to filter out parts of the audio without speech:
+- **You have an RTX 30, 40 or 50 card?** Run Murmur and
+  [tell us how it went](https://github.com/PranavDharanipathy/Murmur/issues/new/choose). "It does not
+  start" is a good report too.
+- **You use Linux with an NVIDIA card?** The code that loads the driver is written, but has never
+  seen a card. [Start with one test](docs/porting.md#1-linux-with-an-nvidia-card).
+- **You know AMD, Intel or Apple graphics?** [The porting guide](docs/porting.md) says what the engine
+  asks of a card, and which tests prove it.
+- **You have no such card?** Names, numbers, pauses and these pages need none, and neither do their
+  tests.
 
-```python
-segments, _ = model.transcribe("audio.mp3", vad_filter=True)
-```
+Pull requests are welcome, small ones too, and so are forks that try something else.
+[CONTRIBUTING.md](CONTRIBUTING.md) shows how to begin, and [ROADMAP.md](ROADMAP.md) where Murmur could
+go.
 
-The default behavior is conservative and only removes silence longer than 2 seconds. See the available VAD parameters and default values in the [source code](https://github.com/SYSTRAN/faster-whisper/blob/master/faster_whisper/vad.py). They can be customized with the dictionary argument `vad_parameters`:
+## Licence and thanks
 
-```python
-segments, _ = model.transcribe(
-    "audio.mp3",
-    vad_filter=True,
-    vad_parameters=dict(min_silence_duration_ms=500),
-)
-```
-Vad filter is enabled by default for batched transcription.
+Made by [PranavDharanipathy](https://github.com/PranavDharanipathy).
 
-### Logging
+- Murmur's code is under the [MIT License](LICENSE).
+- The speech model is a separate download. It is a changed version of
+  [Cohere Transcribe 2.0 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere
+  and Cohere Labs. Cohere's material is under Apache 2.0, and Murmur's changes are under
+  CC BY-SA 4.0. It was trained further on
+  [Earnings-22](https://github.com/revdotcom/speech-datasets/tree/main/earnings22) by Rev and
+  [LibriSpeech](https://www.openslr.org/12) by V. Panayotov, G. Chen, D. Povey and S. Khudanpur.
+- NVIDIA's kernel compiler is under NVIDIA's own terms. `murmur setup` gets it from NVIDIA's package;
+  it is not part of Murmur.
+- Murmur began from [faster-whisper](https://github.com/SYSTRAN/faster-whisper) by SYSTRAN (MIT). Its
+  files are in [legacy/faster-whisper](legacy/faster-whisper/README.md). The engine in `crates/` is
+  new.
+- It finds speech with [Silero VAD](https://github.com/snakers4/silero-vad) and uses text rules from
+  OpenAI's [Whisper](https://github.com/openai/whisper).
 
-The library logging level can be configured like this:
-
-```python
-import logging
-
-logging.basicConfig()
-logging.getLogger("faster_whisper").setLevel(logging.DEBUG)
-```
-
-### Going further
-
-See more model and transcription options in the [`WhisperModel`](https://github.com/SYSTRAN/faster-whisper/blob/master/faster_whisper/transcribe.py) class implementation.
-
-## Community integrations
-
-Here is a non exhaustive list of open-source projects using faster-whisper. Feel free to add your project to the list!
-
-
-* [speaches](https://github.com/speaches-ai/speaches) is an OpenAI compatible server using `faster-whisper`. It's easily deployable with Docker, works with OpenAI SDKs/CLI, supports streaming, and live transcription.
-* [WhisperX](https://github.com/m-bain/whisperX) is an award-winning Python library that offers speaker diarization and accurate word-level timestamps using wav2vec2 alignment
-* [whisper-ctranslate2](https://github.com/Softcatala/whisper-ctranslate2) is a command line client based on faster-whisper and compatible with the original client from openai/whisper.
-* [whisper-diarize](https://github.com/MahmoudAshraf97/whisper-diarization) is a speaker diarization tool that is based on faster-whisper and NVIDIA NeMo.
-* [whisper-standalone-win](https://github.com/Purfview/whisper-standalone-win) Standalone CLI executables of faster-whisper for Windows, Linux & macOS. 
-* [asr-sd-pipeline](https://github.com/hedrergudene/asr-sd-pipeline) provides a scalable, modular, end to end multi-speaker speech to text solution implemented using AzureML pipelines.
-* [Open-Lyrics](https://github.com/zh-plus/Open-Lyrics) is a Python library that transcribes voice files using faster-whisper, and translates/polishes the resulting text into `.lrc` files in the desired language using OpenAI-GPT.
-* [wscribe](https://github.com/geekodour/wscribe) is a flexible transcript generation tool supporting faster-whisper, it can export word level transcript and the exported transcript then can be edited with [wscribe-editor](https://github.com/geekodour/wscribe-editor)
-* [aTrain](https://github.com/BANDAS-Center/aTrain) is a graphical user interface implementation of faster-whisper developed at the BANDAS-Center at the University of Graz for transcription and diarization in Windows ([Windows Store App](https://apps.microsoft.com/detail/atrain/9N15Q44SZNS2)) and Linux.
-* [Whisper-Streaming](https://github.com/ufal/whisper_streaming) implements real-time mode for offline Whisper-like speech-to-text models with faster-whisper as the most recommended back-end. It implements a streaming policy with self-adaptive latency based on the actual source complexity, and demonstrates the state of the art.
-* [WhisperLive](https://github.com/collabora/WhisperLive) is a nearly-live implementation of OpenAI's Whisper which uses faster-whisper as the backend to transcribe audio in real-time.
-* [Faster-Whisper-Transcriber](https://github.com/BBC-Esq/ctranslate2-faster-whisper-transcriber) is a simple but reliable voice transcriber that provides a user-friendly interface.
-* [Open-dubbing](https://github.com/softcatala/open-dubbing) is open dubbing is an AI dubbing system which uses machine learning models to automatically translate and synchronize audio dialogue into different languages.
-* [Whisper-FastAPI](https://github.com/heimoshuiyu/whisper-fastapi) whisper-fastapi is a very simple script that provides an API backend compatible with OpenAI, HomeAssistant, and Konele (Android voice typing) formats.
-
-## Model conversion
-
-When loading a model from its size such as `WhisperModel("large-v3")`, the corresponding CTranslate2 model is automatically downloaded from the [Hugging Face Hub](https://huggingface.co/Systran).
-
-We also provide a script to convert any Whisper models compatible with the Transformers library. They could be the original OpenAI models or user fine-tuned models.
-
-For example the command below converts the [original "large-v3" Whisper model](https://huggingface.co/openai/whisper-large-v3) and saves the weights in FP16:
-
-```bash
-pip install "transformers[torch]>=4.23"
-
-ct2-transformers-converter --model openai/whisper-large-v3 --output_dir whisper-large-v3-ct2 \
-  --copy_files tokenizer.json preprocessor_config.json --quantization float16
-```
-
-* The option `--model` accepts a model name on the Hub or a path to a model directory.
-* If the option `--copy_files tokenizer.json` is not used, the tokenizer configuration is automatically downloaded when the model is loaded later.
-
-Models can also be converted from the code. See the [conversion API](https://opennmt.net/CTranslate2/python/ctranslate2.converters.TransformersConverter.html).
-
-### Load a converted model
-
-1. Directly load the model from a local directory:
-```python
-model = faster_whisper.WhisperModel("whisper-large-v3-ct2")
-```
-
-2. [Upload your model to the Hugging Face Hub](https://huggingface.co/docs/transformers/model_sharing#upload-with-the-web-interface) and load it from its name:
-```python
-model = faster_whisper.WhisperModel("username/whisper-large-v3-ct2")
-```
-
-## Comparing performance against other implementations
-
-If you are comparing the performance against other Whisper implementations, you should make sure to run the comparison with similar settings. In particular:
-
-* Verify that the same transcription options are used, especially the same beam size. For example in openai/whisper, `model.transcribe` uses a default beam size of 1 but here we use a default beam size of 5.
-* Transcription speed is closely affected by the number of words in the transcript, so ensure that other implementations have a similar WER (Word Error Rate) to this one.
-* When running on CPU, make sure to set the same number of threads. Many frameworks will read the environment variable `OMP_NUM_THREADS`, which can be set when running your script:
-
-```bash
-OMP_NUM_THREADS=4 python3 my_script.py
-```
+The whole list is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). None of those named here made,
+sponsored or endorsed Murmur. Murmur claims no rights in the text you make with it.
