@@ -1,2 +1,4 @@
 # The Rust code reads its data files as they are.
 crates/** text=auto eol=lf
+# Windows PowerShell and `irm` get it as it is.
+docs/install.ps1 text eol=lf
