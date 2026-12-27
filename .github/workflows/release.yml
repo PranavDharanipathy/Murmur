@@ -1,0 +1,150 @@
+# Builds the download of Murmur.
+#
+# A tag such as v0.1.0 makes a DRAFT of a release: a person tries the zip on a computer with a card
+# and publishes it by hand. Started by hand, it is a rehearsal: the same build and the same zip, kept
+# as a file of the run, and no release. AGENTS.md says which checks need a card; none of them run
+# here.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Rust, in the version of rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: The tag, the version and the change log agree
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $all = cargo metadata --no-deps --locked --format-version 1 | ConvertFrom-Json
+          $version = ($all.packages | Where-Object name -eq 'murmur').version
+          if (-not $version) { throw 'there is no crate murmur' }
+          $heading = '## [' + $version + ']'
+          $notes = @()
+          $inside = $false
+          foreach ($line in Get-Content CHANGELOG.md) {
+            if ($line.StartsWith('## [')) { $inside = $line.StartsWith($heading); continue }
+            if ($inside -and $line -notmatch '^\[[^\]]+\]: ') { $notes += $line }
+          }
+          $text = ($notes -join "`n").Trim()
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -ne "v$version") {
+              throw "the tag is $env:GITHUB_REF_NAME, but crates/murmur has version $version"
+            }
+            if (-not $text) { throw "CHANGELOG.md has nothing under $heading" }
+            git merge-base --is-ancestor HEAD origin/main
+            if ($LASTEXITCODE) { throw 'the tagged commit is not on main' }
+          }
+          New-Item -ItemType Directory notes | Out-Null
+          Set-Content notes/notes.md $text -Encoding utf8NoBOM
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Tests that need no card
+        run: cargo test --workspace --locked
+      - name: Build
+        run: cargo build --release --locked -p murmur
+
+      - name: Pack
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = "murmur-$env:VERSION-x86_64-pc-windows-msvc"
+          $to = "pack/$name"
+          New-Item -ItemType Directory "$to/licenses", dist | Out-Null
+          Copy-Item target/release/murmur.exe, LICENSE, THIRD_PARTY_NOTICES.md $to
+          $rust = Join-Path (rustc --print sysroot) 'share/doc/rust/COPYRIGHT-library.html'
+          Copy-Item $rust "$to/licenses/RUST-STD-COPYRIGHT.html"
+          if (Test-Path skills/murmur) {
+            New-Item -ItemType Directory "$to/skills" | Out-Null
+            Copy-Item -Recurse skills/murmur "$to/skills/murmur"
+          }
+          Compress-Archive $to "dist/$name.zip"
+          $sums = Get-ChildItem dist -File | ForEach-Object {
+            (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() + '  ' + $_.Name + "`n"
+          }
+          [IO.File]::WriteAllText("$PWD/dist/SHA256SUMS.txt", -join $sums)
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Try what was packed
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $away = Join-Path $env:RUNNER_TEMP 'a new place'
+          Expand-Archive (Get-Item dist/*.zip) $away
+          $murmur = (Get-Item "$away/*/murmur.exe").FullName
+          $env:MURMUR_HOME = Join-Path $env:RUNNER_TEMP 'murmur home'
+          Set-Location $env:RUNNER_TEMP
+          $said = & $murmur --version
+          if ($LASTEXITCODE -or "$said" -notmatch [regex]::Escape($env:VERSION)) { throw "--version: $said" }
+          & $murmur --help
+          if ($LASTEXITCODE) { throw "--help ended with $LASTEXITCODE" }
+          & $murmur doctor
+          # 3: no card. 4: no model. There is neither here, and anything else would be wrong.
+          if ($LASTEXITCODE -notin 3, 4) { throw "doctor ended with $LASTEXITCODE" }
+          exit 0
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes/notes.md
+          if-no-files-found: error
+
+  draft:
+    name: Draft
+    # Only for a pushed tag, never for a rehearsal
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The only job that may write, and it runs no code of the project
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: notes
+      - name: The files are as they were built
+        run: cd dist && sha256sum --check --strict SHA256SUMS.txt
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Draft of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag
+          --title "Murmur $GITHUB_REF_NAME" --notes-file notes/notes.md
