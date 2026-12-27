@@ -181,6 +181,18 @@ pub mod tests {
     impl Drop for Folder {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
+            // the last one takes the folder of all tests with it
+            let _ = self.0.parent().map(std::fs::remove_dir);
+        }
+    }
+
+    /// Deletes what tests left that were stopped an hour ago or earlier.
+    fn clear(all: &Path) {
+        for entry in std::fs::read_dir(all).into_iter().flatten().flatten() {
+            let age = entry.metadata().and_then(|m| m.modified()).ok().map(|t| t.elapsed());
+            if age.is_some_and(|a| a.is_ok_and(|a| a.as_secs() > 3600)) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
         }
     }
 
@@ -188,10 +200,12 @@ pub mod tests {
         use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
         static COUNT: AtomicUsize = AtomicUsize::new(0);
         let (program, count) = (std::process::id(), COUNT.fetch_add(1, Relaxed));
-        let name = format!("murmur-test-{program}-{count}-{name} \u{e9}\u{4e2d}");
-        let path = std::env::temp_dir().join(name);
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let all = std::env::temp_dir().join("murmur-tests");
+        static FIRST: std::sync::Once = std::sync::Once::new();
+        FIRST.call_once(|| clear(&all));
+        let path = all.join(format!("{program}-{count}-{name} \u{e9}\u{4e2d}"));
+        // another test may just have deleted the folder of all
+        assert!((0..100).any(|_| std::fs::create_dir_all(&path).is_ok()), "{}", path.display());
         Folder(path)
     }
 

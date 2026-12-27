@@ -285,13 +285,20 @@ fn reads_the_log_of_the_python_version() {
 fn appends_in_the_same_form() {
     let path = std::env::temp_dir().join(format!("bench-log-{}.jsonl", std::process::id()));
     let _ = std::fs::remove_file(&path);
+    /// Deletes the file, also if the test fails.
+    struct Gone<'a>(&'a std::path::Path);
+    impl Drop for Gone<'_> {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(self.0);
+        }
+    }
+    let _gone = Gone(&path);
     let log = Log(path.clone());
     assert_eq!(log.read().unwrap(), Vec::<Value>::new());
     log.append(vec![("event", json!("aborted")), ("round", json!(3)), ("reason", json!("é"))])
         .unwrap();
     log.append(vec![("event", json!("summary")), ("round", json!(3))]).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
-    std::fs::remove_file(&path).unwrap();
     let start = "{\"event\": \"aborted\", \"round\": 3, \"reason\": \"é\", \"time\": \"20";
     assert!(text.starts_with(start) && text.contains("+00:00\"}\n{"), "{text}");
 }

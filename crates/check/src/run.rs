@@ -613,6 +613,14 @@ mod tests {
     #[test]
     fn nothing_runs_if_a_file_cannot_be_hidden() {
         let dir = std::env::temp_dir().join(format!("curtain-{}", std::process::id()));
+        /// Deletes the folder, also if the test fails.
+        struct Gone<'a>(&'a Path);
+        impl Drop for Gone<'_> {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(self.0);
+            }
+        }
+        let _gone = Gone(&dir);
         let (root, away) = (dir.join("tree"), dir.join("hidden"));
         fs::create_dir_all(&root).unwrap();
         ["a", "b", "c"].iter().for_each(|f| fs::write(root.join(f), f).unwrap());
@@ -626,6 +634,5 @@ mod tests {
         assert_eq!(seen, reads);
         drop(curtain);
         assert_eq!((files(&root).len(), files(&away).len()), (3, 0));
-        fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -122,13 +122,22 @@ mod tests {
         assert_eq!(put_again("", &names), "");
     }
 
+    /// A file that goes with this, also if the test fails.
+    struct Gone(std::path::PathBuf);
+    impl Drop for Gone {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
     #[test]
     fn text_files_in_their_usual_forms() {
         let file =
             std::env::temp_dir().join(format!("murmur-live-text-{}.txt", std::process::id()));
+        let file = Gone(file);
         let read = |bytes: &[u8]| {
-            std::fs::write(&file, bytes).unwrap();
-            read_text(&file)
+            std::fs::write(&file.0, bytes).unwrap();
+            read_text(&file.0)
         };
         let text = "Zo\u{eb}\r\nCaoimhe = kweeva\r\n\u{1f600}";
         let wide = |of: fn(u16) -> [u8; 2]| -> Vec<u8> {
@@ -146,8 +155,8 @@ mod tests {
         assert_eq!(read_names(&read(b"\xef\xbb\xbfAnn\n").unwrap()).0, ["Ann"]);
         assert!(read(b"Ann\nZo\xeb\n").unwrap_err().starts_with("line 2 "));
         assert!(read(&wide(u16::to_le_bytes)[2..]).is_err());
-        std::fs::remove_file(&file).unwrap();
-        assert!(read_text(&file).is_err());
+        std::fs::remove_file(&file.0).unwrap();
+        assert!(read_text(&file.0).is_err());
     }
 
     #[test]
