@@ -30,7 +30,8 @@ use std::sync::OnceLock;
 use std::{env, fs};
 
 /// The text of this program. Another version may judge differently, so its proofs are its own.
-pub const SOURCES: [(&str, &str); 11] = [
+pub const SOURCES: [(&str, &str); 12] = [
+    ("app.rs", include_str!("app.rs")),
     ("cargo.rs", include_str!("cargo.rs")),
     ("main.rs", include_str!("main.rs")),
     ("pattern.rs", include_str!("pattern.rs")),

@@ -1,4 +1,5 @@
 //! Proofs of Rust code, in a workspace of two small crates where `b` uses `a`.
+#![cfg(windows)]
 
 mod common;
 

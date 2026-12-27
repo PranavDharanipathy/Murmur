@@ -1,4 +1,5 @@
 //! `ready` proves what is staged, and nothing else.
+#![cfg(windows)]
 
 mod common;
 

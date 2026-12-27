@@ -1,13 +1,13 @@
 //! Runs checks: cargo builds once, and programs that don't disturb each other run side by side.
 
+use crate::app::Options;
 use crate::cargo::{Built, Toolchain, built};
-use crate::plan::{Plan, Rule, Test, Unit, Work, program_key, tool_name, variable};
+use crate::plan::{self, Plan, Rule, Test, Unit, Work, program_key, tool_name, variable};
 use crate::process::{Ended, benchmark_runs, command, run, run_and_read};
 use crate::proofs::{Lock, Store};
 use crate::sha::Id;
 use crate::times::{BUILD, LINT};
 use crate::tree::Folder;
-use crate::{Options, plan};
 use std::collections::{BTreeSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};

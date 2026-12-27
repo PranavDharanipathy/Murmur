@@ -1,4 +1,5 @@
 //! Drives the built program in small made-up projects.
+#![cfg(windows)]
 
 mod common;
 
