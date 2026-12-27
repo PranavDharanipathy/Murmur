@@ -50,6 +50,7 @@ mod windows {
         fn GetConsoleProcessList(list: *mut u32, room: u32) -> u32;
         fn LoadLibraryExW(name: *const u16, file: Handle, flags: u32) -> Handle;
         fn GetProcAddress(library: Handle, name: *const c_char) -> *mut c_void;
+        fn SetDefaultDllDirectories(flags: u32) -> i32;
     }
 
     pub fn wide(text: &std::ffi::OsStr) -> Vec<u16> {
@@ -102,9 +103,18 @@ mod windows {
         unsafe { GetConsoleProcessList(list.as_mut_ptr(), 2) == 1 }
     }
 
+    const SYSTEM_FOLDER: u32 = 0x800;
+
+    /// Libraries that are loaded by their name alone, also by other libraries, come from Windows' own
+    /// folder and never from the folder of the program, the current one or PATH. For those that the
+    /// program itself names, build.rs says the same.
+    pub fn only_windows_own_libraries() {
+        // SAFETY: only changes where Windows looks.
+        unsafe { SetDefaultDllDirectories(SYSTEM_FOLDER) };
+    }
+
     /// A function of a library in Windows' own folder.
     pub fn find(library: &str, name: &CStr) -> Option<*mut c_void> {
-        const SYSTEM_FOLDER: u32 = 0x800;
         let library: Vec<u16> = library.encode_utf16().chain([0]).collect();
         // SAFETY: both names end with 0. The library stays loaded.
         unsafe {
@@ -148,6 +158,7 @@ mod other {
         None
     }
     pub fn end_on_ctrl_c() {}
+    pub fn only_windows_own_libraries() {}
     pub fn has_own_window() -> bool {
         false
     }

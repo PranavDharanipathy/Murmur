@@ -61,11 +61,13 @@ mod library {
     }
 
     const ONLY_SYSTEM_FOLDER: u32 = 0x800;
-    const ITS_OWN_FOLDER_FIRST: u32 = 0x8;
+    const ITS_OWN_FOLDER: u32 = 0x100;
 
+    /// Looks in no other folders, such as the current one: somebody else may write there.
+    /// A library that is not of the system needs its full path.
     pub fn open(name: &OsStr, system: bool) -> Option<*mut c_void> {
         let wide: Vec<u16> = name.encode_wide().chain([0]).collect();
-        let flags = if system { ONLY_SYSTEM_FOLDER } else { ITS_OWN_FOLDER_FIRST };
+        let flags = if system { 0 } else { ITS_OWN_FOLDER } | ONLY_SYSTEM_FOLDER;
         // SAFETY: the name ends in a zero, and the reserved argument is null.
         let library = unsafe { LoadLibraryExW(wide.as_ptr(), null_mut(), flags) };
         (!library.is_null()).then_some(library)

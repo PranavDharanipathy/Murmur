@@ -52,6 +52,7 @@ fn explain_the_console() {
 }
 
 fn main() -> ExitCode {
+    system::only_windows_own_libraries();
     system::end_on_ctrl_c();
     let line: Vec<OsString> = std::env::args_os().skip(1).collect();
     // another program that asked for JSON also gets its errors that way

@@ -45,6 +45,26 @@ fn help_and_version_go_to_the_standard_output() {
     assert!(code == Some(0) && out.starts_with("usage: murmur setup"));
 }
 
+/// People start the program from their Downloads folder, where a website may have put anything.
+#[cfg(windows)]
+#[test]
+fn libraries_beside_the_program_are_not_loaded() {
+    let home = Home::new("planted");
+    let program = home.0.join("murmur.exe");
+    std::fs::copy(env!("CARGO_BIN_EXE_murmur"), &program).unwrap();
+    // a library of Windows that has none of the functions which these names promise
+    let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
+    for folder in [home.0.clone(), home.0.join("murmur.exe.local")] {
+        std::fs::create_dir_all(&folder).unwrap();
+        for name in ["winhttp", "winmm", "bcryptprimitives", "nvcuda", "nvml", "mfplat"] {
+            let to = folder.join(format!("{name}.dll"));
+            std::fs::copy(system.join("shfolder.dll"), to).unwrap();
+        }
+        let run = Command::new(&program).arg("--version").current_dir(&home.0).output().unwrap();
+        assert_eq!(run.status.code(), Some(0), "{}", folder.display());
+    }
+}
+
 #[test]
 fn mistakes_have_their_numbers_and_the_next_command() {
     let home = Home::new("mistakes");
