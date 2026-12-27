@@ -1,0 +1,55 @@
+name: Murmur on my hardware
+description: Tell how Murmur runs on your card, also if it does not run at all
+labels: [hardware]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Murmur was made and tested on one computer: a laptop with an NVIDIA RTX 5070 (8 GB) and
+        Windows 11. Every report from another one helps, and "it does not start" is a good report.
+        **This page is public**: please do not attach private recordings, and take your user name
+        out of folder paths.
+  - type: input
+    id: card
+    attributes:
+      label: Graphics card and its memory
+      placeholder: NVIDIA GeForce RTX 3060, 12 GB, desktop
+    validations:
+      required: true
+  - type: input
+    id: driver
+    attributes:
+      label: Driver version
+      description: "`nvidia-smi` shows it in its first line."
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and processor
+      placeholder: Windows 11 25H2, Ryzen 5 5600
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: What does `murmur doctor` say?
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: speed
+    attributes:
+      label: How long does a test file take?
+      description: |
+        Save this recording from the repository, 203 seconds of speech:
+        https://github.com/PranavDharanipathy/Murmur/raw/main/crates/nano/tests/data/physicsworks.wav
+        Then run this line in PowerShell three times and paste all three results:
+        `Measure-Command { murmur transcribe physicsworks.wav --output physicsworks.txt } | Select-Object TotalSeconds`
+        The time includes loading the model, so it is no measure for single phrases.
+      render: text
+  - type: textarea
+    id: right
+    attributes:
+      label: Is the text right? Anything else?
+      description: Also tell whether other programs used the card, and whether a laptop was plugged in.

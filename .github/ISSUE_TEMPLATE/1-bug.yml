@@ -1,0 +1,46 @@
+name: Something does not work
+description: An error, a crash, a wrong text, or Murmur is slower than it should be
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us. **This page is public.** Please do not attach recordings of people
+        or private texts, and take your user name out of folder paths.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: If a text is wrong, write what was said and what Murmur wrote, as far as it is not private.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can somebody else see it?
+      description: The commands you typed, and the whole error message.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: What does `murmur doctor` say?
+      description: Run `murmur doctor` and paste all of it. It downloads nothing and does not open the microphone. If Murmur does not start at all, write that here.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `murmur --version` says, or the commit you built.
+    validations:
+      required: true
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: There is no private recording, private text or personal data in this report.
+          required: true

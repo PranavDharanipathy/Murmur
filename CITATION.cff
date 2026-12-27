@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use Murmur in your work, please cite it like this."
+type: software
+title: "Murmur"
+abstract: "Speech to text on your own computer, with a speech engine written for NVIDIA graphics cards."
+authors:
+  - alias: PranavDharanipathy
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/PranavDharanipathy/Murmur"
+url: "https://pranavdharanipathy.github.io/Murmur/"
+keywords:
+  - speech recognition
+  - speech to text
+  - CUDA
+  - Rust
