@@ -3,6 +3,10 @@
 //! The driver (nvcuda.dll) and the kernel compiler (NVRTC) are loaded at run time and called through
 //! the few functions declared here. Compiled kernels are kept in a cache file, so the compiler
 //! is only needed when the kernels, the options or the driver change.
+//!
+//! This file is the boundary to the graphics system: no other file calls the driver. What the rest
+//! of the engine uses is `Gpu` with `Buffer`, `Pinned`, `Module`, `Kernel`, `Recording` and `Arg`.
+//! docs/porting.md lists what each of them promises, and what a card needs beyond that.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -47,6 +51,15 @@ mod library {
         fn GetProcAddress(library: *mut c_void, name: *const c_char) -> *mut c_void;
     }
 
+    pub const DRIVER: &str = "nvcuda.dll";
+    pub const HELP: &str =
+        "set MURMUR_NVRTC to the folder with nvrtc64_*.dll (PyTorch's torch/lib has it)";
+
+    /// Whether a file, by its name in small letters, belongs to the compiler.
+    pub fn is_compiler(name: &str) -> bool {
+        name.starts_with("nvrtc") && name.ends_with(".dll")
+    }
+
     const ONLY_SYSTEM_FOLDER: u32 = 0x800;
     const ITS_OWN_FOLDER_FIRST: u32 = 0x8;
 
@@ -64,9 +77,55 @@ mod library {
     }
 }
 
-#[cfg(not(windows))]
+/// Written from the manuals and NEVER RUN ON A CARD: see docs/porting.md.
+#[cfg(target_os = "linux")]
 mod library {
     use super::*;
+    use std::os::unix::ffi::OsStrExt;
+
+    #[link(name = "dl")] // since version 2.34 part of the C library, which still takes the name
+    unsafe extern "C" {
+        fn dlopen(name: *const c_char, flags: c_int) -> *mut c_void;
+        fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
+    }
+
+    pub const DRIVER: &str = "libcuda.so.1";
+    pub const HELP: &str = "set MURMUR_NVRTC to the folder with libnvrtc.so.12 and \
+        libnvrtc-builtins.so.12.* (NVIDIA's package nvidia-cuda-nvrtc-cu12 has them)";
+
+    /// They end in version numbers, and may be there under several names.
+    pub fn is_compiler(name: &str) -> bool {
+        name.starts_with("libnvrtc") && name.contains(".so") && !name.ends_with(".part")
+    }
+
+    const ALL_NOW: c_int = 2;
+
+    /// The system's own search finds the driver. The compiler comes with its full path; it finds
+    /// its helper library because that one is loaded already.
+    pub fn open(name: &OsStr, _system: bool) -> Option<*mut c_void> {
+        let name = CString::new(name.as_bytes()).ok()?;
+        // SAFETY: the name ends in a zero.
+        let library = unsafe { dlopen(name.as_ptr(), ALL_NOW) };
+        (!library.is_null()).then_some(library)
+    }
+
+    pub fn find(library: *mut c_void, name: &CStr) -> *mut c_void {
+        // SAFETY: the library is loaded and never unloaded.
+        unsafe { dlsym(library, name.as_ptr()) }
+    }
+}
+
+/// Systems without an NVIDIA driver, so there is nothing to load.
+#[cfg(not(any(windows, target_os = "linux")))]
+mod library {
+    use super::*;
+
+    pub const DRIVER: &str = "there is none for this system";
+    pub const HELP: &str = "there is none for this system";
+
+    pub fn is_compiler(_: &str) -> bool {
+        false
+    }
 
     pub fn open(_: &OsStr, _: bool) -> Option<*mut c_void> {
         None
@@ -338,8 +397,8 @@ impl From<f32> for Arg {
 
 impl Gpu {
     pub fn open() -> Result<Gpu> {
-        let Some(library) = library::open(OsStr::new("nvcuda.dll"), true) else {
-            return fail("no NVIDIA driver on this computer (nvcuda.dll)");
+        let Some(library) = library::open(OsStr::new(library::DRIVER), true) else {
+            return fail(format!("no NVIDIA driver on this computer ({})", library::DRIVER));
         };
         let d = Driver::find(library)?;
         let (mut version, mut device, mut major, mut minor) = (0, 0, 0, 0);
@@ -559,7 +618,7 @@ fn compiler_files(folder: &Path) -> Vec<PathBuf> {
         .filter_map(|e| Some(e.ok()?.path()))
         .filter(|p| {
             let name = p.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
-            name.starts_with("nvrtc") && name.ends_with(".dll") && !name.contains(".alt")
+            library::is_compiler(&name) && !name.contains(".alt")
         })
         .collect();
     files.sort_by_key(|p| !p.to_string_lossy().contains("builtins"));
@@ -567,11 +626,11 @@ fn compiler_files(folder: &Path) -> Vec<PathBuf> {
 }
 
 fn compile(source: &str, options: &[String], folder: Option<&Path>) -> Result<Vec<u8>> {
-    let help = "set MURMUR_NVRTC to the folder with nvrtc64_*.dll (PyTorch's torch/lib has it)";
+    let help = library::HELP;
     let Some(folder) = folder else {
         return fail(format!("the kernels must be compiled once: {help}"));
     };
-    // Windows looks for the helper library beside the compiler only if the path is absolute
+    // The helper library is looked for beside the compiler only if the path is absolute
     let files = compiler_files(&std::path::absolute(folder)?);
     let mut library = None;
     for f in &files {
