@@ -144,7 +144,7 @@ If nobody speaks in a file, there is no text, a `note:` on standard error, and e
 
 ### A file with names
 
-Plain text in UTF-8, one name on each line. If it is not plain how a name is said, write that after
+Plain text as Notepad saves it (UTF-8, or "Unicode"), one name on each line. If it is not plain how a name is said, write that after
 `=`, with commas between several ways:
 
 ```
@@ -205,8 +205,9 @@ ok     test         11 s of speech written in 32 ms, after 1.6 s to load
 Murmur works.
 ```
 
-You can paste the report into an issue: it shows `%LOCALAPPDATA%` and `%USERPROFILE%` in place of your
-own folders. If you moved Murmur's folders elsewhere, look at their names before you paste.
+You can paste the report into an issue: it shows `%LOCALAPPDATA%`, `%USERPROFILE%` or `%USERNAME%` in place
+of your own folders and your user name. If you moved Murmur's folders elsewhere, look at their names before
+you paste.
 
 The last line is one of:
 

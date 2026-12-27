@@ -13,7 +13,8 @@ counts or reports what you do.
 
 As with every download, those servers see your internet address, the time and what was asked for. The
 script calls itself `murmur-install` and the program `murmur/0.1.0`; they send nothing else about you or
-your computer. If Windows is set to use a proxy, `setup` uses it too. With `MURMUR_DOWNLOADS` it asks the
+your computer. Getting the script itself with `irm` is PowerShell's own work, and PowerShell tells the server
+its version and that of Windows. If Windows is set to use a proxy, `setup` uses it too. With `MURMUR_DOWNLOADS` it asks the
 address that you gave instead.
 
 `transcribe`, `dictate`, `doctor` and `uninstall` do not use the network. Murmur does not look for new
@@ -43,7 +44,7 @@ Enter closes it. Another program cannot start it by feeding text to Murmur.
 ## When you report something
 
 Issues and discussions on GitHub are public. The report of `murmur doctor` is made to be pasted there: it
-puts `%LOCALAPPDATA%` or `%USERPROFILE%` in place of your own folders. Other output can have file names and
+puts `%LOCALAPPDATA%`, `%USERPROFILE%` or `%USERNAME%` in place of your folders and your name. Other output can have file names and
 text in it. Please look before you paste, and never attach recordings of people.
 
 ## The website
