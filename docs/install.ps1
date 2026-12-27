@@ -211,6 +211,7 @@ function Install-Murmur {
         try {
             $answer = (Invoke-WebRequest @how).BaseResponse
             if ($answer.PSObject.Properties['ResponseUri']) { $last = $answer.ResponseUri }
+            elseif ($answer.PSObject.Properties['RequestMessage']) { $last = $answer.RequestMessage.RequestUri }
         } catch {
             throw "$address could not be downloaded: $(Get-Reason $_) Nothing was changed."
         }
@@ -227,7 +228,9 @@ function Install-Murmur {
     # The newest release whose tag is v and a version. Releases of the speech model have other tags
     function Find-Newest([string] $list, [string] $temporary) {
         $file = Join-Path $temporary 'releases.json'
-        Get-File $list $file
+        try { Get-File $list $file } catch {
+            throw "$($_.Exception.Message) That was only the list of versions, and GitHub answers a limited number of questions in an hour. Try again later, or name the version with -Version X.Y.Z."
+        }
         $all = [IO.File]::ReadAllText($file) | ConvertFrom-Json
         $versions = foreach ($one in $all) {
             if (-not $one.draft -and -not $one.prerelease -and $one.tag_name -cmatch '^v(\d{1,9}\.\d{1,9}\.\d{1,9})$') {
