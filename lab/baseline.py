@@ -15,6 +15,8 @@ import types
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The faster-whisper that is measured is the one in this repository, whatever is installed.
+LEGACY = os.path.join(ROOT, "legacy", "faster-whisper")
 
 
 class FasterWhisper:
@@ -23,6 +25,7 @@ class FasterWhisper:
         for part in ("cublas", "cudnn"):
             folder = os.path.join(nvidia, part, "bin")
             os.environ["PATH"] = folder + os.pathsep + os.environ["PATH"]
+        sys.path.insert(0, LEGACY)
         from faster_whisper import WhisperModel
 
         self.m = WhisperModel(

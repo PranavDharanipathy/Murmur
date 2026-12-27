@@ -1,13 +1,12 @@
 # The checks of crates/check, which finds the Rust ones itself. The forms of the lines are told in
-# crates/check/src/plan.rs. How to use it: CLAUDE.md
+# crates/check/src/plan.rs. How to use it: AGENTS.md
 
-# What cargo does not know: files outside its folder that a crate includes, and what tests need.
-@files nano | faster_whisper/assets/silero_vad_v6.onnx
+# What cargo does not know: what tests need, and what they read.
 @need model | MURMUR_MODEL | ../models/nano
 @need replies | MURMUR_REPLIES | ../speech/replies
 @need compiler | MURMUR_NVRTC | ../venv-oa/Lib/site-packages/torch/lib/nvrtc*.dll
-@test nano/engine | card model compiler | tests/data/physicsworks.wav
-@test nano/honest | card model compiler replies | tests/data/physicsworks.wav
+@test nano/engine | card model compiler |
+@test nano/honest | card model compiler replies |
 @test nano/tokenizer | model |
 @test words/names | | lab/murmur/*.json
 @test words/python | | lab/murmur/*.json
@@ -22,7 +21,7 @@
 # The tests of faster-whisper itself, on the processor: on the card two of them fail with the
 # rounding of this card, also without any change of ours. All files are taken, so that a new one
 # cannot be forgotten; only test_utils.py is apart, because it downloads a model.
-tests/test_*.py !tests/test_utils.py | CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=3 ../venv-fw/Scripts/python.exe -m pytest -q -p no:cacheprovider -c setup.cfg --rootdir . {*} | +imports faster_whisper/** tests/data/** **/conftest.py setup.cfg setup.py tox.ini pyproject.toml pytest.ini .pytest.ini pytest.toml .pytest.toml | late
-tests/test_utils.py | ../venv-fw/Scripts/python.exe -m pytest -q -p no:cacheprovider -c setup.cfg --rootdir . {*} | +imports faster_whisper/** **/conftest.py setup.cfg setup.py tox.ini pyproject.toml pytest.ini .pytest.ini pytest.toml .pytest.toml | online
+legacy/faster-whisper/tests/test_*.py !legacy/faster-whisper/tests/test_utils.py | PYTHONPATH=legacy/faster-whisper CUDA_VISIBLE_DEVICES=-1 OMP_NUM_THREADS=3 ../venv-fw/Scripts/python.exe -m pytest -q -p no:cacheprovider -c legacy/faster-whisper/setup.cfg --rootdir legacy/faster-whisper {*} | +imports legacy/faster-whisper/faster_whisper/** legacy/faster-whisper/tests/data/** crates/nano/tests/data/physicsworks.wav **/conftest.py legacy/faster-whisper/setup.cfg legacy/faster-whisper/setup.py tox.ini pyproject.toml pytest.ini .pytest.ini pytest.toml .pytest.toml | late
+legacy/faster-whisper/tests/test_utils.py | PYTHONPATH=legacy/faster-whisper ../venv-fw/Scripts/python.exe -m pytest -q -p no:cacheprovider -c legacy/faster-whisper/setup.cfg --rootdir legacy/faster-whisper {*} | +imports legacy/faster-whisper/faster_whisper/** **/conftest.py legacy/faster-whisper/setup.cfg legacy/faster-whisper/setup.py tox.ini pyproject.toml pytest.ini .pytest.ini pytest.toml .pytest.toml | online
 lab/*.py crates/live/children/*.py | ../venv-fw/Scripts/python.exe -m black -q --workers 1 --check {*} | pyproject.toml .gitignore
-lab/*.py crates/live/children/*.py | ../venv-fw/Scripts/python.exe -m flake8 -j 1 {*} | setup.cfg tox.ini .flake8
+lab/*.py crates/live/children/*.py | ../venv-fw/Scripts/python.exe -m flake8 --config legacy/faster-whisper/setup.cfg -j 1 {*} | legacy/faster-whisper/setup.cfg

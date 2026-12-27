@@ -20,6 +20,7 @@ import numpy as np
 RATE = 16000
 LENGTHS = (1, 2, 3, 4, 5, 6, 7, 10, 15)  # seconds, to warm up with
 REPOSITORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+LEGACY = os.path.join(REPOSITORY, "legacy", "faster-whisper")
 
 
 def above_normal():
@@ -54,7 +55,7 @@ class FasterWhisper:
         for part in ("cublas", "cudnn"):
             folder = os.path.join(nvidia, part, "bin")
             os.environ["PATH"] = folder + os.pathsep + os.environ["PATH"]
-        sys.path.insert(0, REPOSITORY)
+        sys.path.insert(0, LEGACY)
         from faster_whisper import WhisperModel
 
         self.model = WhisperModel(

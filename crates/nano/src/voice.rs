@@ -1,7 +1,8 @@
-//! Is this block of sound speech? The Silero speech detector (MIT licence) that comes with
-//! faster-whisper, so phrases begin and end where they did in the Python programs.
+//! Is this block of sound speech? The Silero speech detector, version 6.2 (MIT licence, in
+//! data/LICENSE-SILERO). It is the file that faster-whisper has, so phrases begin and end where
+//! they did in the Python programs.
 
-static MODEL: &[u8] = include_bytes!("../../../faster_whisper/assets/silero_vad_v6.onnx");
+static MODEL: &[u8] = include_bytes!("../data/silero_vad_v6.onnx");
 /// The detector works on blocks of 32 ms.
 pub const BLOCK: usize = 512;
 /// Samples of the block before that are heard again.
