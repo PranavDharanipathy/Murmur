@@ -75,6 +75,10 @@ If the change is about speed, or could cost some, also measure it:
   `start` counts samples in `audio.bin`, and the places of the phrases count from there.
 - `WHISPER_TOKENIZER` is the `tokenizer.json` of a Whisper model. It only decides which names count
   as rare.
+- `MODEL_FOLDER` is the folder in `$env:MURMUR_MODEL`. Its path has a space in it if your user name
+  has one, and `bench` may not understand that. A second name for the folder helps, and is not a
+  copy: `New-Item -ItemType Junction -Path target/model -Target $env:MURMUR_MODEL`. Then write
+  `target/model`.
 - Run it before and after your change, on the same computer, each time with its own build. Take
   turns, more than once: a card slows down when it gets warm.
 - The results hold what was said, so the program refuses to write them into the repository.

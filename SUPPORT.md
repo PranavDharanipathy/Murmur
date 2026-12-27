@@ -2,7 +2,8 @@
 
 1. Run `murmur doctor`. It says what is missing and which command comes next. It downloads nothing
    and does not open the microphone.
-2. Read [docs/install.md](docs/install.md).
+2. Look at [docs/troubleshooting.md](docs/troubleshooting.md), and at
+   [docs/install.md](docs/install.md) for the steps.
 3. Ask in the [discussions](https://github.com/PranavDharanipathy/Murmur/discussions). No question
    is too small. Say what you typed and what Murmur answered.
 4. If something is broken, open an

@@ -26,7 +26,7 @@ a translation of `whisper/normalizers/english.py`. Both are under this license:
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
-`unicode.txt`: facts from the Unicode Character Database 15.0 (Copyright 1991-2022 Unicode, Inc.; the
+`unicode.txt`: facts from the Unicode Character Database 15.0 (Copyright 1991-2023 Unicode, Inc.; the
 license is in `LICENSE-UNICODE`), written from Python 3.12's `unicodedata`.
 All numbers are hexadecimal, and every entry is `first.count.value`:
 

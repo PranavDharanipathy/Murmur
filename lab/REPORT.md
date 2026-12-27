@@ -441,7 +441,7 @@ Results: `lab/results/guess-benchmark.csv` and `guess-live.csv`, times only.
 
 ## 21. Drafts from several guesses, December 27
 
-Goal: every phrase at least 25 times as fast as faster-whisper, and every first text 30 times as soon. Met below on this laptop, with trained files that are not in this repository. **The code here with the public model does not give these numbers:** neither the speed nor the word errors.
+Goal: every phrase at least 25 times as fast as faster-whisper, and every first text 30 times as soon. Met below on this laptop, with trained files that are not in this repository. **The code here with the public model does not give these numbers:** neither the speed nor the word errors. (Later: these trained files are in the release `model-1`, and `murmur setup` gets them.)
 
 **Fewer rounds.** `forecast.rs` keeps several likely ways to go on from what the guess layer heard, checks them side by side in one step, and learns within the phrase from the model's own answers. A table of pieces that usually follow each other is made once from the model and kept in the cache folder. After each check the rest of the draft is mended. The model needs about 1.9 rounds for a phrase of a call and 1.6 for one of a book.
 

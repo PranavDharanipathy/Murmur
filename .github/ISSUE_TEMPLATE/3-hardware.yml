@@ -42,10 +42,11 @@ body:
     attributes:
       label: How long does a test file take?
       description: |
-        Save this recording from the repository, 203 seconds of speech:
-        https://github.com/PranavDharanipathy/Murmur/raw/main/crates/nano/tests/data/physicsworks.wav
-        Then run this line in PowerShell three times and paste all three results:
-        `Measure-Command { murmur transcribe physicsworks.wav --output physicsworks.txt } | Select-Object TotalSeconds`
+        The line `test` of `murmur doctor` already tells how long 11 seconds of speech take. If you
+        also have a longer recording in English, best a WAV file of some minutes, run this line in
+        PowerShell three times, with its name in place of talk.wav:
+        `Measure-Command { murmur transcribe talk.wav --output talk.txt } | Select-Object TotalSeconds`
+        Paste all three results and say how long the recording is. Please do not attach it.
         The time includes loading the model, so it is no measure for single phrases.
       render: text
   - type: textarea
