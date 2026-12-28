@@ -15,7 +15,7 @@ pub fn run(options: Vec<String>) -> Result<()> {
     let wrong = |e: String| Stop::arguments(e, "dictate");
     let args = Args::read(options.into_iter()).map_err(wrong)?;
     if let Some(plain) = args.plain.first() {
-        return Err(wrong(format!("dictate takes no {plain}")));
+        return Err(wrong(format!("dictate does not take the argument {plain}")));
     }
     let (names, keep_common) =
         (names(args.get("--names").map(Path::new))?, args.keep_common().map_err(wrong)?);
@@ -23,7 +23,8 @@ pub fn run(options: Vec<String>) -> Result<()> {
         Trouble::Use(e) => wrong(e),
         Trouble::Engine(e) => why.unwrap_or_else(|| Stop::odd(e)),
         Trouble::Microphone(e) => {
-            let next = "look at Windows' settings: System, Sound, Input, and Privacy, Microphone";
+            let next =
+                "check Windows' settings: System, Sound, Input, and Privacy & security, Microphone";
             Stop::new(Code::Microphone, e, next)
         }
     };

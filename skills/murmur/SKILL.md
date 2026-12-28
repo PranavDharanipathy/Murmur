@@ -59,7 +59,7 @@ has `file`, `seconds`, `segments`, `text` (the whole transcript) and `took_secon
 
 | code | meaning |
 |---|---|
-| 0 | success. No text means that nobody speaks in the file |
+| 0 | success. No text means that no speech was found |
 | 1 | unexpected error |
 | 2 | wrong arguments, or `--yes` is missing |
 | 3 | no suitable NVIDIA card or driver, or not enough free memory on the card |

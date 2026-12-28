@@ -75,9 +75,9 @@ pub fn of_file(what: &str, path: &std::path::Path, e: &std::io::Error) -> Stop {
     if e.kind() == std::io::ErrorKind::StorageFull {
         return Stop::new(
             Code::Unexpected,
-            format!("the disk is full, while {what} {path}"),
-            "make room on the disk, then run the same command again",
+            format!("the disk is full ({what} {path})"),
+            "free some disk space, then run the same command again",
         );
     }
-    Stop::odd(format!("{what} {path}: {e}"))
+    Stop::odd(format!("{what} {path} failed: {e}"))
 }

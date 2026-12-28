@@ -30,78 +30,79 @@ pub enum Command {
 }
 
 pub const HELP: &str = "\
-Murmur writes what is said, on your own computer.
+Murmur turns speech into text on your own computer.
 
 usage: murmur COMMAND [options]
 
-  setup        gets the speech model and prepares the graphics card. Do this once
-  transcribe   writes the text of sound files
-  dictate      writes what you say into the microphone
-  doctor       checks whether everything works, and says what to do if not
-  uninstall    deletes what setup made
+  setup        downloads the speech model and prepares the graphics card. Run this once
+  transcribe   transcribes sound files
+  dictate      transcribes what you say into the microphone
+  doctor       checks that everything works, and says what to do if it does not
+  uninstall    deletes the files that setup downloaded and created
 
-murmur COMMAND --help tells more, murmur --version the version.
+Run murmur COMMAND --help for details, or murmur --version for the version.
 
-Files are kept in %LOCALAPPDATA%\\Murmur. Variables that change that:
+Files are kept in %LOCALAPPDATA%\\Murmur. These variables change that:
   MURMUR_HOME    another folder for all of them
   MURMUR_MODEL   a folder with the speech model
   MURMUR_NVRTC   a folder with NVIDIA's compiler (nvrtc64_*.dll)
   MURMUR_CACHE   a folder for the prepared kernels
 
-exit codes: 0 all is well, 1 something unexpected, 2 wrong arguments, 3 no suitable NVIDIA card or
-driver, 4 model or compiler missing or damaged, 5 sound missing or unreadable, 6 network,
+exit codes: 0 success, 1 unexpected error, 2 wrong arguments, 3 no suitable NVIDIA card or driver,
+4 model or compiler missing or damaged, 5 sound file missing or unreadable, 6 network,
 7 microphone, 130 stopped with Ctrl-C";
 
 const SETUP: &str = "\
 usage: murmur setup [--yes] [--json]
 
-Gets the speech model (from Murmur's releases on GitHub) and NVIDIA's kernel compiler (from NVIDIA's
-package on PyPI), checks both, and prepares the graphics card. It says first how much it will
-download, and asks. After a break it goes on where it was. If all is there, it does nothing.
+Downloads the speech model (from Murmur's releases on GitHub) and NVIDIA's kernel compiler (from
+NVIDIA's package on PyPI), checks both, and prepares the graphics card. It first shows how much it
+will download, and asks. If it is interrupted, run it again and it continues where it stopped. If
+nothing is missing, it only checks that everything works.
 
-  --yes    does not ask. Needed if no person sits at the console
-  --json   one JSON object on each line
-  MURMUR_DOWNLOADS=ADDRESS   takes all files from ADDRESS/NAME instead, such as from a mirror";
+  --yes    does not ask for confirmation. Needed in scripts
+  --json   prints one JSON object per line
+  MURMUR_DOWNLOADS=ADDRESS   downloads all files from ADDRESS/NAME instead, such as from a mirror";
 
 const TRANSCRIBE: &str = "\
 usage: murmur transcribe FILE... [--json] [--output FILE] [--names FILE]
 
-Writes the text of sound files, one line for each piece between pauses. WAV files are read directly,
-and mp3, m4a, flac, aac, wma, mp4 and whatever else Windows can play through Windows. Any length.
-English only. `*` and `?` in the name of a file stand for other letters: *.mp3
+Transcribes sound files in English, of any length. It writes one line for each piece of speech
+between pauses. WAV files are read directly. mp3, m4a, flac, aac, wma, mp4 and other formats are
+read through Windows, if it can play them. `*` and `?` in a file name are wildcards: *.mp3
 
-  --json          one JSON object on each line: every piece with its start and end in seconds, then
-                  the whole file. Plain ASCII, so that every program reads it right
-  --output FILE   writes to this file instead of the screen. If the work breaks off, the text that
-                  was written stays beside it, and a line `kept:` says where
-  --names FILE    names to expect, one per line, with how they are said: Caoimhe = kweeva
+  --json          prints one JSON object per line: each piece with its start and end in seconds,
+                  then the whole file. Plain ASCII, so that every program reads it correctly
+  --output FILE   writes to this file instead of the screen. If the work is interrupted, the text
+                  written so far is kept in a file next to it, and a line `kept:` says where
+  --names FILE    names to expect, one per line, with the pronunciation if needed: Caoimhe = kweeva
 
-The text is UTF-8. Windows PowerShell 5.1 spoils letters such as \u{e9} if it passes the text on, with
-`>`, `|` or `$text = murmur ...`. So keep the text with --output FILE.
+The text is UTF-8. Windows PowerShell 5.1 can garble letters such as \u{e9} when you use `>`, `|` or
+`$text = murmur ...`, so use --output FILE there.
 If the end of a file seems to be missing, a note says so, but not for every kind of file.";
 
 const DICTATE: &str = "\
 usage: murmur dictate [options]
 
 Speak, and see the text a moment after you stop. The microphone is off until you press Enter, and
-off again after the next Enter. Sound stays in memory until its phrase is written. Nothing is saved
-or sent.
+off again when you press Enter a second time. Sound stays in memory until its phrase has been
+transcribed. Nothing is saved or sent.
 ";
 
 const DOCTOR: &str = "\
 usage: murmur doctor [--json]
 
 Checks Windows, the graphics card, its driver and free memory, the speech model and the compiler,
-and writes a short built-in recording. Never downloads anything and never opens the microphone.";
+and transcribes a short built-in recording. It downloads nothing and never opens the microphone.";
 
 const UNINSTALL: &str = "\
 usage: murmur uninstall [--yes] [--keep-model] [--dry-run]
 
-Deletes the files that Murmur made in its own folder, and nothing else.
+Deletes the files that Murmur created in its own folder, and nothing else.
 
-  --yes          does not ask. Needed if no person sits at the console
-  --keep-model   leaves the speech model, which is the largest part
-  --dry-run      only says what it would delete";
+  --yes          does not ask for confirmation. Needed in scripts
+  --keep-model   keeps the speech model, which is the largest part
+  --dry-run      only shows what would be deleted";
 
 /// The arguments of one command, sorted.
 struct Args {
@@ -142,7 +143,7 @@ impl Args {
                     .ok_or_else(|| Stop::arguments(format!("{name} needs a value"), command))?;
                 out.values.push((value, given));
             } else {
-                return Err(Stop::arguments(format!("there is no option {text}"), command));
+                return Err(Stop::arguments(format!("unknown option {text}"), command));
             }
         }
         Ok(out)
@@ -159,7 +160,8 @@ impl Args {
     fn no_more(self) -> Result<Args> {
         match self.plain.first() {
             Some(x) => {
-                let what = format!("{} takes no {}", self.command, x.to_string_lossy());
+                let what =
+                    format!("{} does not take the argument {}", self.command, x.to_string_lossy());
                 Err(Stop::arguments(what, self.command))
             }
             None => Ok(self),
@@ -169,7 +171,7 @@ impl Args {
 
 pub fn read(args: &[OsString]) -> Result<Command> {
     let Some((command, rest)) = args.split_first() else {
-        return Err(Stop::arguments("no command", ""));
+        return Err(Stop::arguments("no command was given", ""));
     };
     let command = command.to_string_lossy();
     let help = rest.iter().take_while(|a| *a != "--").any(|a| a == "--help" || a == "-h");
@@ -227,7 +229,7 @@ pub fn read(args: &[OsString]) -> Result<Command> {
             };
             Command::Compile(rest.iter().map(number).collect::<Result<_>>()?)
         }
-        other => return Err(Stop::arguments(format!("there is no command {other}"), "")),
+        other => return Err(Stop::arguments(format!("unknown command {other}"), "")),
     })
 }
 

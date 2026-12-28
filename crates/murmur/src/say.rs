@@ -47,10 +47,10 @@ pub fn json(value: &Value) -> String {
 /// A mistake in Murmur itself also ends with one of the promised numbers.
 pub fn mistakes_end_with_1(as_json: bool) {
     std::panic::set_hook(Box::new(move |about| {
-        let text = about.payload_as_str().unwrap_or("no reason is known");
+        let text = about.payload_as_str().unwrap_or("unknown reason");
         let place = about.location().map(|l| format!(" ({}:{})", l.file(), l.line()));
-        let what = format!("a mistake in Murmur: {text}{}", place.unwrap_or_default());
-        let next = "tell us: https://github.com/PranavDharanipathy/Murmur/issues";
+        let what = format!("internal error: {text}{}", place.unwrap_or_default());
+        let next = "please report it: https://github.com/PranavDharanipathy/Murmur/issues";
         let stop = Stop::new(crate::end::Code::Unexpected, what, next);
         if as_json {
             out(json(&stop.json()));

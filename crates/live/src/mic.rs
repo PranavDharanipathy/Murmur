@@ -70,7 +70,7 @@ pub fn listen(
     _send: impl FnMut(Vec<f32>, f64),
     _lost: impl FnMut(),
 ) -> Result<(), String> {
-    Err("the microphone is only read on Windows".into())
+    Err("the microphone only works on Windows".into())
 }
 
 #[cfg(windows)]
@@ -139,9 +139,9 @@ mod windows {
     fn check(code: u32) -> Result<(), String> {
         match code {
             0 => Ok(()),
-            2 | 6 => Err("no microphone".into()),
+            2 | 6 => Err("no microphone was found".into()),
             4 => Err("the microphone is in use, or Windows does not allow it".into()),
-            32 => Err("the microphone can't give 16 kHz sound".into()),
+            32 => Err("the microphone cannot record at 16 kHz".into()),
             _ => Err(format!("the microphone failed with code {code}")),
         }
     }
@@ -159,7 +159,7 @@ mod windows {
             // SAFETY: an event without a name, closed in `drop`.
             let event = unsafe { CreateEventW(std::ptr::null(), 0, 0, std::ptr::null()) };
             if event.is_null() {
-                return Err("Windows gives no event".into());
+                return Err("Windows could not create an event".into());
             }
             let rate = RATE as u32;
             let format = Format {
@@ -265,7 +265,7 @@ mod windows {
             if take.taken > before {
                 heard = now;
             } else if now - heard > 3.0 {
-                return Err("the microphone gives no sound any more".into());
+                return Err("the microphone stopped sending audio".into());
             }
         }
         Ok(())

@@ -100,13 +100,14 @@ murmur setup
 Setup first lists the downloads and where they come from:
 
 ```
-Murmur for the NVIDIA GeForce RTX 5070 Laptop GPU. This will be downloaded:
+Graphics card: NVIDIA GeForce RTX 5070 Laptop GPU
+Murmur needs to download:
   the speech model, 922 MB, from https://github.com/PranavDharanipathy/Murmur/releases/download/model-1
-    by Cohere (Apache License 2.0), changed by Murmur (CC BY-SA 4.0); see NOTICE.txt beside it
+    by Cohere (Apache License 2.0), modified by Murmur (CC BY-SA 4.0); see NOTICE.txt next to it
   NVIDIA's kernel compiler, 76 MB, from https://files.pythonhosted.org/packages/...
-    NVIDIA's terms cover it, and only an adult may accept them: https://docs.nvidia.com/cuda/eula/
-It goes into %LOCALAPPDATA%\Murmur.
-Do you accept NVIDIA's terms, and shall Murmur go on? [y/N]
+    covered by NVIDIA's terms, which only an adult may accept: https://docs.nvidia.com/cuda/eula/
+The files will be stored in %LOCALAPPDATA%\Murmur.
+Do you accept NVIDIA's terms and want to continue? [y/N]
 ```
 
 Answer `y` to continue. This also accepts NVIDIA's terms for the compiler, and you must be an adult to accept
@@ -129,9 +130,9 @@ ok     murmur       0.1.0
 ok     windows      Windows 11, build 26300
 ok     card         NVIDIA GeForce RTX 5070 Laptop GPU, 8123 MB, sm_120, driver 617.42 (CUDA 13.4)
 ok     card memory  7013 MB free, Murmur needs 1300
-ok     model        all files are right, in %LOCALAPPDATA%\Murmur\model
-ok     compiler     NVRTC 12.9, all files are right
-ok     test         11 s of speech written in 32 ms, after 1.6 s to load
+ok     model        all files are correct, in %LOCALAPPDATA%\Murmur\model
+ok     compiler     NVRTC 12.9, all files are correct
+ok     test         transcribed 11 s of speech in 32 ms, after loading for 1.6 s
 Murmur works.
 ```
 
@@ -173,8 +174,8 @@ Open a new console window (Windows Terminal works best) and type:
 murmur dictate
 ```
 
-When it says that Enter starts the microphone, press Enter and speak. Press Enter again to stop. `q` and Enter
-ends the program. The text appears only in this window, so select it there and copy it.
+When it says `Press Enter to start it`, press Enter and speak. Press Enter again to stop. `q` and Enter ends
+the program. The text appears only in this window, so select it there and copy it.
 
 If Murmur hears nothing, open Windows' settings, go to Privacy & security, then Microphone, and check that
 desktop apps may use it.

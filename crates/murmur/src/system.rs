@@ -37,8 +37,8 @@ fn leave(file: &Unfinished) -> Option<Stop> {
         let _ = std::fs::remove_file(&file.path);
         return None;
     }
-    let what = "stopped with Ctrl-C. The text that was written is kept";
-    let stop = Stop::new(Code::Stopped, what, "run the command again for the whole text");
+    let what = "stopped with Ctrl-C. The text written so far was kept";
+    let stop = Stop::new(Code::Stopped, what, "run the command again to get the whole text");
     Some(Stop { kept: std::path::absolute(&file.path).ok(), ..stop })
 }
 

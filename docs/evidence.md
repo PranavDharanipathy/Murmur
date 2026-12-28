@@ -158,14 +158,14 @@ possible**, because the words of those calls are not published here, only the co
 ## Three quick tests
 
 **A file that is not audio.** Murmur should refuse it with exit code 5 (see `$LASTEXITCODE`) and say
-`Windows does not know this kind of file, or it is no sound`:
+`Windows cannot read this type of file, or it is not a sound file`:
 
 ```powershell
-"this is no sound" > trap.wav
+"this is not a sound file" > trap.wav
 murmur transcribe trap.wav
 ```
 
-**Silence.** A recording of a silent room should give no text, only the note `nobody speaks in ...`. Thirty
+**Silence.** A recording of a silent room should give no text, only the note `no speech found in ...`. Thirty
 seconds of digital silence did that on the test laptop. With background noise, Murmur can still write words
 that nobody said. Please report it if you see that.
 

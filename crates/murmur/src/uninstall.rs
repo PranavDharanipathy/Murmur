@@ -72,19 +72,23 @@ pub fn run(yes: bool, keep_model: bool, dry_run: bool) -> Result<()> {
         (&folders.kernels, "MURMUR_CACHE"),
     ] {
         if !place.own {
-            say::err(format!("note:  {} stays: {name} names it", shown(&place.at)));
+            say::err(format!(
+                "note:  {} is kept, because you chose it with {name}",
+                shown(&place.at)
+            ));
         }
     }
     let first = plan(home, keep_model);
     if first.files.is_empty() && first.folders.is_empty() {
-        say::err(format!("There is nothing of Murmur's in {}.", shown(home)));
+        say::err(format!("There are no Murmur files in {}.", shown(home)));
         return Ok(());
     }
     say::err(format!(
-        "From {} go {} files, {}:",
-        shown(home),
+        "This {} delete {} files ({}) from {}:",
+        if dry_run { "would" } else { "will" },
         first.files.len(),
-        size(first.bytes)
+        size(first.bytes),
+        shown(home)
     ));
     for path in first.files.iter().chain(&first.folders) {
         say::err(format!("  {}", shown(path)));
@@ -99,25 +103,29 @@ pub fn run(yes: bool, keep_model: bool, dry_run: bool) -> Result<()> {
         return Ok(());
     }
     let Some(lock) = Lock::take(home)? else {
-        let what = "a `murmur setup` is at work in this folder";
-        return Err(Stop::new(Code::Unexpected, what, "wait for it, then `murmur uninstall`"));
+        let what = "`murmur setup` or `murmur uninstall` is running for this folder";
+        return Err(Stop::new(
+            Code::Unexpected,
+            what,
+            "wait until it has finished, then run `murmur uninstall`",
+        ));
     };
     let left = delete(home, plan(home, keep_model), lock);
     if let Some((path, e)) = left.first() {
         let what =
             format!("{} files could not be deleted, such as {}: {e}", left.len(), shown(path));
-        let next = "end all programs that use Murmur, then `murmur uninstall`";
+        let next = "close all programs that use Murmur, then run `murmur uninstall` again";
         return Err(Stop::new(Code::Unexpected, what, next));
     }
     say::err("Done.");
     if home.is_dir() && !keep_model {
         say::err(format!(
-            "{} stays: something else is in it, or it was there before.",
+            "{} was kept: it contains other files, or it existed before.",
             shown(home)
         ));
     }
     if let Ok(program) = std::env::current_exe() {
-        say::err(format!("The program itself is {}. Delete it if you want.", shown(&program)));
+        say::err(format!("The program itself is {}. You can delete it.", shown(&program)));
     }
     Ok(())
 }

@@ -114,7 +114,7 @@ Setup needs about 1.1 GB. To use another disk, run this first and then open a ne
 [Environment]::SetEnvironmentVariable('MURMUR_HOME', 'D:\Murmur', 'User')
 ```
 
-### A file is not Murmur's
+### "... is not Murmur's file"
 
 Murmur's folder contains a file with a name that Murmur needs, but Murmur did not create it. Murmur never
 replaces such a file. Move it somewhere else and run `murmur setup` again.
@@ -136,7 +136,7 @@ as path", and paste that after the command, with the quotation marks:
 murmur transcribe "D:\Talks\My talk.mp3"
 ```
 
-### Windows does not know this kind of file
+### Windows cannot read this type of file
 
 The test laptop could not read .ogg, .opus and .aiff files. The N editions of Windows may not read mp3 and
 other formats either, until you add the Media Feature Pack in Windows' optional features. WAV files always
@@ -153,7 +153,7 @@ longer than about 250 characters, copy the file to a folder with a shorter path.
 
 ### There is no text
 
-If Murmur heard no speech, it says `nobody speaks in ...`. Play the file and check that someone is speaking
+If Murmur heard no speech, it says `no speech found in ...`. Play the file and check that someone is speaking
 English.
 
 ## The text

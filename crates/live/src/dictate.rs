@@ -20,23 +20,23 @@ use std::sync::{Arc, OnceLock};
 
 /// How the options of `dictate` are explained, without a heading.
 pub const OPTIONS: &str = "\
-\x20 --names FILE       expected names, one per line, with how they are said: Caoimhe = kweeva
-  --keep-common      a common name that was heard, such as Miller, only gives way to an expected
-                     one if the sound is clear. Fewer false names if expected ones sound like
-                     common ones, but a few right ones less. Off without this
-  --awake SECONDS    longest time without work for the graphics card while listening (0.1);
+\x20 --names FILE       names to expect, one per line, with the pronunciation if needed:
+                     Caoimhe = kweeva
+  --keep-common      replaces a common name, such as Miller, with an expected one only if the
+                     sound is clear. This gives fewer false names if your list has names that
+                     sound like common ones, but misses a few correct ones
+  --awake SECONDS    longest time the graphics card is left without work while listening (0.1);
                      0: lets it sleep
   --rest SECONDS     lets the card sleep after this long without any sound (never; 120 when
                      dictating on battery)
   --deadline MS      shows an unfinished text after this time
   --first-after N    quiet blocks of 32 ms before the first text (1)
-  --pad N            lets the first text hear N more blocks like the last quiet one (0)
+  --pad N            adds N more quiet blocks to the sound used for the first text (0)
   --captions 0       shows no text while you talk, only when you pause, to save power
                      (1, but 0 on battery)
   --instant N        shows a draft at once if at most N blocks of sound follow it (2), and then
                      checks it; 0: never
-  --normal           does not raise this program, and an engine in another one, above others
-                     when the computer is busy";
+  --normal           does not raise Murmur's priority when the computer is busy";
 
 /// Why dictation ended, other than by the person's wish.
 #[derive(Debug, PartialEq)]
@@ -105,11 +105,11 @@ impl Args {
 
     pub fn number(&self, name: &str) -> Result<Option<f64>, String> {
         let read = |v: &str| v.parse().ok().filter(|x: &f64| x.is_finite() && *x >= 0.0);
-        self.get(name).map(|v| read(v).ok_or(format!("{name}: {v} is no number"))).transpose()
+        self.get(name).map(|v| read(v).ok_or(format!("{name}: {v} is not a number"))).transpose()
     }
 
     pub fn count(&self, name: &str, usual: usize) -> Result<usize, String> {
-        let read = |v: &str| v.parse().map_err(|_| format!("{name}: {v} is no whole number"));
+        let read = |v: &str| v.parse().map_err(|_| format!("{name}: {v} is not a whole number"));
         self.get(name).map_or(Ok(usual), read)
     }
 
@@ -209,7 +209,7 @@ pub fn dictate(args: &Args, open: Open) -> Result<(), Trouble> {
     let mut microphone = Microphone::default();
     loop {
         keys.ask();
-        say("The microphone is off. Enter starts it; q and Enter ends the program.\n");
+        say("The microphone is off. Press Enter to start it, or q and Enter to quit.\n");
         match lines.recv() {
             Ok(line) if line.trim().is_empty() => {}
             Ok(line) if line.trim() != "q" => continue,
@@ -258,10 +258,12 @@ fn hear(
             let tell = |m| drop(sender.send(m));
             let started = || {
                 let _ = microphone.worked.set(());
-                say("Listening. The sound is not saved. Enter stops.\n\n");
+                say("Listening. The sound is not saved. Press Enter to stop.\n\n");
             };
             let send = |block, at| tell(Message::Sound(block, at));
-            let lost = || tell(Message::Trouble("too busy: some sound may be missing".into()));
+            let lost = || {
+                tell(Message::Trouble("the computer is too busy: some audio may be missing".into()))
+            };
             if let Err(e) = mic::listen(stop, clock, started, send, lost) {
                 tell(Message::Trouble(format!("{e}. The microphone is off.")));
                 let _ = microphone.failed.set(e);

@@ -49,7 +49,7 @@ pub struct Media;
 #[cfg(not(windows))]
 impl Media {
     pub fn open(_: &std::path::Path) -> Result<Media, String> {
-        Err("this is no WAV file with plain sound, the only kind that is read here".into())
+        Err("this is not an uncompressed WAV file, the only format supported here".into())
     }
 }
 
@@ -117,12 +117,12 @@ mod windows {
         }
         Err(match code as u32 {
             0xc00d_36c4 | 0xc00d_36bb | 0xc00d_36e5 => {
-                "Windows does not know this kind of file, or it is no sound".into()
+                "Windows cannot read this type of file, or it is not a sound file".into()
             }
             0xc00d_36b3 => "there is no sound in this file".into(),
             0xc00d_5212 | 0xc00d_36b4 => "Windows has no decoder for this kind of sound".into(),
             0x8007_0020 => "another program has the file open".into(),
-            0x8007_0005 => "Windows does not allow to read this file".into(),
+            0x8007_0005 => "Windows denied access to this file".into(),
             code => format!("Windows cannot read this file (error {code:08x})"),
         })
     }
@@ -159,8 +159,8 @@ mod windows {
             type NewType = unsafe extern "system" fn(*mut Any) -> Code;
             type NewReader = unsafe extern "system" fn(Any, Any, *mut Any) -> Code;
             type Prepare = unsafe extern "system" fn(Any, u32) -> Code;
-            const NO_MEDIA: &str = "this is no WAV file, and this Windows has no Media Foundation \
-                to read others (the Media Feature Pack in Windows' optional features)";
+            const NO_MEDIA: &str = "this is not a WAV file, and this Windows cannot read other \
+                formats without the Media Feature Pack (see Windows' optional features)";
             let (version, small, threads) = (0x0002_0070, 1, 0);
             let (to_read, must_exist) = (1, 0);
             // the plain form of the path: Media Foundation does not know the one with \\?\
@@ -231,7 +231,7 @@ mod windows {
                 check(number(now.0, &CHANNELS, &mut channels))?;
             }
             if !(1000..=768_000).contains(&rate) || channels == 0 {
-                return Err("this sound has a form that cannot be".into());
+                return Err("this file has an invalid audio format".into());
             }
             if rate != self.rate {
                 self.since = self.now();
@@ -345,7 +345,7 @@ mod windows {
             let short = self.ended && promised - came > 1.0f64.max(0.02 * promised);
             short.then(|| {
                 format!(
-                    "only {came:.0} of {promised:.0} seconds have sound. If there should be more, \
+                    "only {came:.0} of {promised:.0} seconds contain sound. If there should be more, \
                      the file is cut off or damaged"
                 )
             })

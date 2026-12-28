@@ -42,7 +42,11 @@ pub fn part_of(path: &Path) -> PathBuf {
 }
 
 fn network(what: String) -> Stop {
-    Stop::new(Code::Network, what, "check the connection, then `murmur setup`, which goes on")
+    Stop::new(
+        Code::Network,
+        what,
+        "check your connection, then run `murmur setup` again to continue",
+    )
 }
 
 impl Download<'_> {
@@ -70,19 +74,18 @@ impl Download<'_> {
             if std::mem::replace(&mut again, true) {
                 drop(to);
                 let _ = std::fs::remove_file(&aside);
-                let what =
-                    format!("{} from {} is not the file that belongs there", file.name, url.host);
+                let what = format!("{} from {} is not the expected file", file.name, url.host);
                 return Err(Stop::new(
                     Code::Network,
                     what,
-                    "`murmur setup` later. If it stays so, get the newest version of Murmur",
+                    "run `murmur setup` again later. If that does not help, get the newest version of Murmur",
                 ));
             }
-            (self.trouble)(&format!("{} was damaged on its way", file.name));
+            (self.trouble)(&format!("{} was damaged during the download", file.name));
         }
         to.sync_all().map_err(|e| of_file("writing", &aside, &e))?;
         drop(to); // Windows renames no open file
-        std::fs::rename(&aside, &path).map_err(|e| of_file("naming", &path, &e))
+        std::fs::rename(&aside, &path).map_err(|e| of_file("renaming", &path, &e))
     }
 
     /// Makes the file as long as it must be.
@@ -108,10 +111,10 @@ impl Download<'_> {
                 tries = 0;
             }
             let Some(&seconds) = WAITS.get(tries) else {
-                return Err(network(format!("{} did not arrive: {why}", file.name)));
+                return Err(network(format!("{} could not be downloaded: {why}", file.name)));
             };
             tries += 1;
-            (self.trouble)(&format!("{why}. The next try is in {seconds} s"));
+            (self.trouble)(&format!("{why}. Trying again in {seconds} s"));
             (self.wait)(Duration::from_secs(seconds));
         }
     }
@@ -124,10 +127,10 @@ impl Download<'_> {
             if !matches!(reply.status, 301 | 302 | 303 | 307 | 308) {
                 return Ok(reply);
             }
-            let next = reply.location.as_deref().ok_or("the server names no address".into());
+            let next = reply.location.as_deref().ok_or("the server gave no address".into());
             url = next.and_then(|l| url.follow(l)).map_err(|e: String| Broke::Never(network(e)))?;
         }
-        Err(Broke::Never(network(format!("{} sends us round in circles", url.host))))
+        Err(Broke::Never(network(format!("{} redirected too many times", url.host))))
     }
 
     /// One request, whose answer goes to the end of the file. What is there already, up to a
@@ -146,12 +149,12 @@ impl Download<'_> {
         let from = if whole { 0 } else { have };
         let mut reply = self.ask(url, from)?;
         let strange = || {
-            let what = format!("{} sent something else than {}", url.host, file.name);
+            let what = format!("{} sent something other than {}", url.host, file.name);
             Err(Broke::Strange(what))
         };
         let another_size = || {
-            let what = format!("{} at {} has another size", file.name, url.host);
-            let next = "`murmur setup` later, or get the newest version of Murmur";
+            let what = format!("{} from {} has the wrong size", file.name, url.host);
+            let next = "run `murmur setup` again later, or get the newest version of Murmur";
             Err(Broke::Never(Stop::new(Code::Network, what, next)))
         };
         let of_length = |all: u64| reply.length.is_none_or(|l| l == all);
@@ -169,8 +172,8 @@ impl Download<'_> {
                 return Err(Broke::Again(format!("the server is busy ({})", reply.status)));
             }
             (status, _) => {
-                let what = format!("{} answers {status} for {}", url.host, file.name);
-                let next = "`murmur setup` later, or get the newest version of Murmur";
+                let what = format!("{} answered {status} for {}", url.host, file.name);
+                let next = "run `murmur setup` again later, or get the newest version of Murmur";
                 return Err(Broke::Never(Stop::new(Code::Network, what, next)));
             }
         };
@@ -179,7 +182,7 @@ impl Download<'_> {
         let mut there = vec![0; if at < have { part.len() } else { 0 }];
         if at < have {
             // that brings nothing new for a while
-            let what = format!("{} sends all of it again; what is there is compared", url.host);
+            let what = format!("{} is sending the whole file again", url.host);
             (self.trouble)(&what);
         }
         loop {
@@ -190,7 +193,7 @@ impl Download<'_> {
                     to.set_len(have).map_err(write)?;
                     return strange();
                 }
-                Ok(0) => return Err(Broke::Again("the connection broke off".into())),
+                Ok(0) => return Err(Broke::Again("the connection was interrupted".into())),
                 Ok(count) => count,
                 Err(e) => return Err(Broke::Again(e.to_string())),
             };

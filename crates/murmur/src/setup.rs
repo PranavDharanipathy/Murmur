@@ -82,7 +82,7 @@ pub fn agrees(question: &str, yes: bool, command: &str, next: &str) -> Result<bo
         return Ok(true);
     }
     if !std::io::stdin().is_terminal() {
-        let what = format!("nobody is here to agree: {command} without a console needs --yes");
+        let what = format!("{command} cannot ask for confirmation without a console: use --yes");
         return Err(Stop::new(Code::Arguments, what, next));
     }
     say::err_open(format!("{question} [y/N] "));
@@ -104,8 +104,14 @@ fn look<'a>(folders: &Folders, list: &'a List, made: &Made) -> Result<Need<'a>> 
         let state = file.check(&place.at)?;
         if state == State::Wrong && !made.has(&format!("{folder}/{}", file.name)) {
             let path = shown(&place.at.join(&file.name));
-            let what = format!("{path} is not the file that belongs there, and not Murmur's");
-            return Err(Stop::new(Code::Files, what, "move that file away, then `murmur setup`"));
+            let what = format!(
+                "{path} is not the file that Murmur needs there, and Murmur did not create it"
+            );
+            return Err(Stop::new(
+                Code::Files,
+                what,
+                "move that file away, then run `murmur setup`",
+            ));
         }
         Ok(state != State::Right)
     };
@@ -113,8 +119,15 @@ fn look<'a>(folders: &Folders, list: &'a List, made: &Made) -> Result<Need<'a>> 
     let foreign = |place: &Place, folder: &str, name: &str| -> Result<()> {
         let path = place.at.join(name);
         if std::fs::symlink_metadata(&path).is_ok() && !made.has(&format!("{folder}/{name}")) {
-            let what = format!("{} is in the way, and not Murmur's", shown(&path));
-            return Err(Stop::new(Code::Files, what, "move that file away, then `murmur setup`"));
+            let what = format!(
+                "{} is not Murmur's file, but it has a name that Murmur needs",
+                shown(&path)
+            );
+            return Err(Stop::new(
+                Code::Files,
+                what,
+                "move that file away, then run `murmur setup`",
+            ));
         }
         Ok(())
     };
@@ -160,10 +173,11 @@ pub fn run(yes: bool, json: bool) -> Result<()> {
 /// The address that takes the place of all others, from the variable MURMUR_DOWNLOADS.
 fn mirror(variable: Option<OsString>) -> Result<Option<String>> {
     let Some(text) = variable.filter(|v| !v.is_empty()) else { return Ok(None) };
-    let read = text.to_str().ok_or("it has letters that no address has".to_string());
+    let read = text.to_str().ok_or("it contains characters that no address can have".to_string());
     let read = read.and_then(|t| Url::read(t).map(|_| t.trim_end_matches('/').to_string()));
     read.map(Some).map_err(|e| {
-        let what = format!("MURMUR_DOWNLOADS is no address for downloads: {}", without_names(&e));
+        let what =
+            format!("MURMUR_DOWNLOADS is not a valid download address: {}", without_names(&e));
         Stop::new(Code::Arguments, what, "correct MURMUR_DOWNLOADS, or remove that variable")
     })
 }
@@ -199,22 +213,22 @@ fn files(
         Some(mirror) => format!("{mirror}/{}", package_name(list)),
         None => package.name.clone(),
     };
-    says.line(&format!("Murmur for the {}. This will be downloaded:", card.name));
+    says.line(&format!("Graphics card: {}\nMurmur needs to download:", card.name));
     if model > 0 {
         says.line(&format!(
-            "  the speech model, {}, from {base}\n    by Cohere (Apache License 2.0), changed by \
-             Murmur (CC BY-SA 4.0); see NOTICE.txt beside it",
+            "  the speech model, {}, from {base}\n    by Cohere (Apache License 2.0), modified by \
+             Murmur (CC BY-SA 4.0); see NOTICE.txt next to it",
             size(model)
         ));
     }
     if need.compiler {
         says.line(&format!(
-            "  NVIDIA's kernel compiler, {}, from {address}\n    NVIDIA's terms cover it, and only \
-             an adult may accept them: {TERMS}",
+            "  NVIDIA's kernel compiler, {}, from {address}\n    covered by NVIDIA's terms, which only \
+             an adult may accept: {TERMS}",
             size(compiler)
         ));
     }
-    says.line(&format!("It goes into {}.", shown(&folders.home)));
+    says.line(&format!("The files will be stored in {}.", shown(&folders.home)));
     let names: Vec<&str> = need.model.iter().map(|f| &*f.name).collect();
     says.event(
         "plan",
@@ -230,22 +244,22 @@ fn files(
     let room = model + if need.compiler { compiler + unpacked } else { 0 } + 20_000_000;
     if let Some(free) = system::free_space(&folders.home).filter(|free| *free < room) {
         let what = format!(
-            "the disk has {} free, and {} are needed in {}",
+            "not enough disk space for {}: {} free, {} needed",
+            shown(&folders.home),
             size(free),
-            size(room),
-            shown(&folders.home)
+            size(room)
         );
-        let next = "make room, or set MURMUR_HOME to a folder on another disk";
+        let next = "free some disk space, or set MURMUR_HOME to a folder on another disk";
         return Err(Stop::new(Code::Unexpected, what, next));
     }
     let (question, next) = if need.compiler {
         (
-            "Do you accept NVIDIA's terms, and shall Murmur go on?",
+            "Do you accept NVIDIA's terms and want to continue?",
             "ask the person whether they agree to the download and to NVIDIA's terms, then: \
              murmur setup --yes",
         )
     } else {
-        ("Go on?", "ask the person whether they agree to the download, then: murmur setup --yes")
+        ("Continue?", "ask the person whether they agree to the download, then: murmur setup --yes")
     };
     if !agrees(question, yes, "setup", next)? {
         return Ok(None);
@@ -276,7 +290,7 @@ fn lock(home: &Path, says: &mut Says) -> Result<Lock> {
             return Ok(lock);
         }
         if !std::mem::replace(&mut told, true) {
-            says.line("Another `murmur setup` is at work. Waiting for it.");
+            says.line("Another `murmur setup` is running. Waiting for it to finish.");
         }
         std::thread::sleep(Duration::from_millis(500));
     }
@@ -337,11 +351,10 @@ fn take_out(list: &List, package: &Path, folder: &Path, made: &mut Made) -> Resu
         drop(to);
         let there = Wanted { name: format!("{}.part", file.file.name), ..file.file.clone() };
         if there.check(folder)? != State::Right {
-            let what =
-                format!("{} in NVIDIA's package is not the one that belongs there", there.name);
+            let what = format!("{} in NVIDIA's package is not the expected file", there.name);
             return Err(Stop::new(Code::Files, what, "get the newest version of Murmur"));
         }
-        std::fs::rename(&aside, &path).map_err(|e| of_file("naming", &path, &e))?;
+        std::fs::rename(&aside, &path).map_err(|e| of_file("renaming", &path, &e))?;
     }
     std::fs::remove_file(package).map_err(|e| of_file("deleting", package, &e))
 }
@@ -355,7 +368,7 @@ fn alive<T>(says: &mut Says, every: Duration, work: impl FnOnce() -> T) -> T {
             let began = Instant::now();
             while wait.recv_timeout(every) == Err(RecvTimeoutError::Timeout) {
                 let seconds = began.elapsed().as_secs();
-                says.line(&format!("  still at work, {seconds} s"));
+                says.line(&format!("  still working, {seconds} s"));
                 says.event("prepare", json!({"seconds": seconds}));
             }
         });
@@ -377,7 +390,11 @@ fn prepare(folders: &Folders, says: &mut Says, got: Option<bool>) -> Result<()> 
     let began = Instant::now();
     alive(says, Duration::from_secs(10), || doctor::writes_right(folders))?;
     let took = began.elapsed().as_secs_f64();
-    says.line(if new { "Murmur is ready. Try:" } else { "All is there and works. Try:" });
+    says.line(if new {
+        "Murmur is ready. Try:"
+    } else {
+        "Everything is installed and working. Try:"
+    });
     says.line("  murmur transcribe FILE\n  murmur dictate");
     let took = (took * 10.0).round() / 10.0;
     says.event("done", json!({"downloaded": new, "prepare_seconds": took}));

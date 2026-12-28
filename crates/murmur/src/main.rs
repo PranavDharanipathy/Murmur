@@ -46,7 +46,7 @@ fn run(command: Command) -> Result<u8> {
 fn explain_the_console() {
     if std::io::stdin().is_terminal() && system::has_own_window() {
         say::err(
-            "\nMurmur works in a console. Open Windows Terminal in this folder (right click, \"Open \
+            "\nMurmur works in a console. Open Windows Terminal in this folder (right-click, \"Open \
              in Terminal\")\nand type: .\\murmur setup\n\nEnter closes this window.",
         );
         let _ = std::io::stdin().read_line(&mut String::new());

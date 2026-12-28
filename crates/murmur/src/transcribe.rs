@@ -97,7 +97,12 @@ pub fn transcribe(
                     return Ok(Done { seconds: samples as f64 / RATE as f64, note });
                 }
                 Ok(Message::Failed(stop)) => return Err(stop),
-                Err(_) => return Err(Stop::odd(format!("reading {} ended", shown_file(path)))),
+                Err(_) => {
+                    return Err(Stop::odd(format!(
+                        "reading {} stopped unexpectedly",
+                        shown_file(path)
+                    )));
+                }
             }
         }
     })
@@ -203,7 +208,7 @@ impl Output {
             self.to.write_all(format!("{line}\n").as_bytes()).and_then(|()| self.to.flush());
         write.map_err(|e| match &self.file {
             Some((_, file)) => of_file("writing", file, &e),
-            None => Stop::odd(format!("nobody takes the text any more: {e}")),
+            None => Stop::odd(format!("the program reading the output has closed: {e}")),
         })
     }
 
@@ -233,13 +238,13 @@ impl Output {
         }
         std::fs::rename(&aside, &file).map_err(|e| {
             if !aside.exists() {
-                let what = format!("the text is lost: {} is gone", shown_file(&aside));
+                let what = format!("the text is lost: {} no longer exists", shown_file(&aside));
                 return Stop::new(Code::Unexpected, what, "run the same command again");
             }
             let why = replaceable(&file).err().map_or(e.to_string(), String::from);
             let file = shown_file(&file);
             let what = format!("the text is complete, but {file} cannot be replaced: {why}");
-            let stop = Stop::new(Code::Unexpected, what, "give the kept file another name");
+            let stop = Stop::new(Code::Unexpected, what, "rename the kept file");
             Stop { kept: std::path::absolute(&aside).ok(), ..stop }
         })
     }
@@ -254,10 +259,14 @@ impl Output {
         let Some((aside, _)) = self.file.take() else { return stop };
         unfinished(None);
         if !aside.exists() {
-            let what = format!("{}. {} is gone, with the text", stop.what, shown_file(&aside));
+            let what = format!(
+                "{}. {} no longer exists, so the text is lost",
+                stop.what,
+                shown_file(&aside)
+            );
             return Stop { what, ..stop };
         }
-        let what = format!("{}. The text that was written is kept", stop.what);
+        let what = format!("{}. The text written so far was kept", stop.what);
         Stop { what, kept: std::path::absolute(&aside).ok(), ..stop }
     }
 }
@@ -282,7 +291,7 @@ pub fn names(file: Option<&Path>) -> Result<Names> {
         let next = if file.exists() {
             "save it as plain text in UTF-8, with a name on each line"
         } else {
-            "give the whole path, in quotation marks if it has spaces"
+            "use the full path, in quotation marks if it contains spaces"
         };
         Stop::new(Code::Arguments, what, next)
     })?;
@@ -302,7 +311,7 @@ pub fn run(options: &Options) -> Result<()> {
     if let Some(output) = &options.output {
         if files.iter().chain(&options.names).any(|f| same(f, output)) {
             return Err(Stop::arguments(
-                "--output would replace a file that is read",
+                "--output would replace a file that Murmur has to read",
                 "transcribe",
             ));
         }
@@ -373,7 +382,7 @@ fn write_all(
                         });
                         output.line(&say::json(&line))?;
                     } else if count == 0 {
-                        say::err(format!("note:  nobody speaks in {}", shown_file(path)));
+                        say::err(format!("note:  no speech found in {}", shown_file(path)));
                     }
                     output.done = true;
                 }
@@ -404,7 +413,7 @@ fn tell(
             line["file"] = json!(path.display().to_string());
             output.line(&say::json(&line))?;
         }
-        let what = format!("not all files could be read, the first one was: {}", stop.what);
+        let what = format!("not all files could be read. The first problem: {}", stop.what);
         trouble.get_or_insert(Stop { what, ..stop });
     } else {
         *trouble = Some(stop);

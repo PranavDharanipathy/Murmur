@@ -42,7 +42,7 @@ The meaning of these numbers will not change.
 
 | code | meaning | what to do |
 |---|---|---|
-| 0 | success. This includes a file in which nobody speaks | |
+| 0 | success. This includes a file without speech | |
 | 1 | something unexpected, such as a full disk. Also: the transcript is complete, but the output file could not be replaced (the message says where the text is), or you answered no to `setup` | read the message, then run `murmur doctor` |
 | 2 | wrong arguments, a names file or output file that cannot be used, a bad address in `MURMUR_DOWNLOADS`, or no console and no `--yes` | read the `next:` line, or run `murmur COMMAND --help` |
 | 3 | no suitable NVIDIA card or driver, or not enough free memory on the card | install the newest driver, or close other programs that use the card |
@@ -62,7 +62,7 @@ With `--json`, an error is also written to standard output as an object, in addi
 error:
 
 ```json
-{"code":5,"message":"there is no file no.wav","next":"give the whole path, in quotation marks if it has spaces","schema":1,"type":"error"}
+{"code":5,"message":"there is no file no.wav","next":"use the full path, in quotation marks if it contains spaces","schema":1,"type":"error"}
 ```
 
 `code` is the exit code, `message` says what is wrong, and `next` is a command or a piece of advice. The field
@@ -157,7 +157,7 @@ transcript is complete but the older file cannot be replaced. If there was no te
 
 ### Notes on standard error
 
-If nobody speaks in a file, there is no text and the exit code is 0. A line starting with `note:` says so.
+If a file contains no speech, there is no text and the exit code is 0. A line starting with `note:` says so.
 With `--json` there is no note, but `segments` is 0.
 
 Another `note:` warns you if the end of a file seems to be missing. This only works for files that state their
@@ -223,9 +223,9 @@ ok     murmur       0.1.0
 ok     windows      Windows 11, build 26300
 ok     card         NVIDIA GeForce RTX 5070 Laptop GPU, 8123 MB, sm_120, driver 617.42 (CUDA 13.4)
 ok     card memory  7013 MB free, Murmur needs 1300
-ok     model        all files are right, in %LOCALAPPDATA%\Murmur\model
-ok     compiler     NVRTC 12.9, all files are right
-ok     test         11 s of speech written in 32 ms, after 1.6 s to load
+ok     model        all files are correct, in %LOCALAPPDATA%\Murmur\model
+ok     compiler     NVRTC 12.9, all files are correct
+ok     test         transcribed 11 s of speech in 32 ms, after loading for 1.6 s
 Murmur works.
 ```
 
@@ -235,9 +235,9 @@ your own folders and user name. If you moved Murmur's folders, check their names
 The last line is one of these:
 
 - `Murmur works.`
-- `Murmur works, but not all is as it should be.` For example, the compiler is missing, but the prepared
+- `Murmur works, but there is a problem (see above).` For example, the compiler is missing, but the prepared
   kernels are still there.
-- `Murmur does not work yet.`
+- `Murmur is not working yet.`
 
 | JSON type | fields |
 |---|---|

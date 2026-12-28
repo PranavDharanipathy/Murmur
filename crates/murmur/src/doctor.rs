@@ -60,7 +60,7 @@ fn windows() -> Result<String> {
         }
         _ => Err(Stop::new(
             Code::Unexpected,
-            "this system is not known. Murmur is made for Windows 10 and 11",
+            "this system is not supported. Murmur is made for Windows 10 and 11",
             "use a computer with Windows 11",
         )),
     }
@@ -79,7 +79,7 @@ fn model(folders: &Folders, list: &List) -> Result<String> {
             }
         }
     }
-    let kind = if right { "all files are right" } else { "not the model of this version" };
+    let kind = if right { "all files are correct" } else { "not the model of this version" };
     Ok(format!("{kind}, in {}", shown(&place.at)))
 }
 
@@ -96,7 +96,7 @@ fn compiler(folders: &Folders, list: &List) -> Result<String> {
                 format!("NVIDIA's compiler {how}: {}", shown(&place.at.join(&file.file.name)));
             return Err(Stop::new(Code::Files, what, "murmur setup"));
         }
-        return Ok("NVRTC 12.9, all files are right".into());
+        return Ok("NVRTC 12.9, all files are correct".into());
     }
     let is_one = |name: &str| name.starts_with("nvrtc64_") && name.ends_with(".dll");
     let mut names = std::fs::read_dir(&place.at).into_iter().flatten().flatten();
@@ -147,12 +147,12 @@ pub fn writes_right(folders: &Folders) -> Result<String> {
     let text = segments.iter().map(|s| &*s.text).collect::<Vec<_>>().join(" ");
     let wrong = differs(&text);
     if wrong > MOST_WRONG {
-        let what = format!("{wrong} words of the built-in recording came out wrong: {text}");
-        let next = "tell us, with this report: https://github.com/PranavDharanipathy/Murmur/issues";
+        let what = format!("{wrong} words of the built-in recording were wrong: {text}");
+        let next = "please report it, with this output: https://github.com/PranavDharanipathy/Murmur/issues";
         return Err(Stop::new(Code::Unexpected, what, next));
     }
     Ok(format!(
-        "11 s of speech written in {} ms, after {:.1} s to load",
+        "transcribed 11 s of speech in {} ms, after loading for {:.1} s",
         took.as_millis(),
         loaded.as_secs_f64()
     ))
@@ -197,8 +197,8 @@ pub fn run(json: bool) -> Result<u8> {
     } else {
         let all = match (code, writes) {
             (0, _) => "Murmur works.",
-            (_, true) => "Murmur works, but not all is as it should be.",
-            _ => "Murmur does not work yet.",
+            (_, true) => "Murmur works, but there is a problem (see above).",
+            _ => "Murmur is not working yet.",
         };
         say::out(all);
     }

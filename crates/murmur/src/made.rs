@@ -52,7 +52,10 @@ impl Made {
         }
         let path = self.home.join(NOTES);
         if std::fs::read_to_string(&path).is_ok_and(|t| !t.is_empty() && !t.starts_with(TITLE)) {
-            let what = format!("{} is not Murmur's own file", shown(&path));
+            let what = format!(
+                "{} is not Murmur's file, but it has a name that Murmur needs",
+                shown(&path)
+            );
             return Err(Stop::new(Code::Unexpected, what, "move it away, or set MURMUR_HOME"));
         }
         let write = || {
@@ -73,7 +76,7 @@ impl Made {
         if home.is_dir() {
             return Ok(Made::read(home));
         }
-        std::fs::create_dir_all(home).map_err(|e| of_file("making", home, &e))?;
+        std::fs::create_dir_all(home).map_err(|e| of_file("creating", home, &e))?;
         let mut made = Made::read(home);
         made.note(".")?;
         Ok(made)
@@ -86,7 +89,7 @@ impl Made {
             self.note(name)?;
             std::fs::create_dir(&path)
                 .or_else(|e| if path.is_dir() { Ok(()) } else { Err(e) })
-                .map_err(|e| of_file("making", &path, &e))?;
+                .map_err(|e| of_file("creating", &path, &e))?;
         }
         Ok(path)
     }
@@ -132,8 +135,15 @@ impl Lock {
         let path = home.join(LOCK);
         // the lock is always empty, and goes with the program
         if std::fs::metadata(&path).is_ok_and(|m| m.len() > 0 || m.is_dir()) {
-            let what = format!("{} is in the way, and not Murmur's", shown(&path));
-            return Err(Stop::new(Code::Files, what, "move it away, then run the same again"));
+            let what = format!(
+                "{} is not Murmur's file, but it has a name that Murmur needs",
+                shown(&path)
+            );
+            return Err(Stop::new(
+                Code::Files,
+                what,
+                "move it away, then run the same command again",
+            ));
         }
         let mut open = OpenOptions::new();
         open.write(true).create(true).truncate(false);
@@ -158,7 +168,7 @@ impl Lock {
                     tries += 1;
                     std::thread::sleep(std::time::Duration::from_millis(50));
                 }
-                _ => return Err(of_file("making", &path, &e)),
+                _ => return Err(of_file("creating", &path, &e)),
             }
         }
     }

@@ -41,17 +41,17 @@ impl Url {
         let rest = rest.split('#').next().unwrap_or_default();
         let (host, path) = rest.split_at(rest.find(['/', '?']).unwrap_or(rest.len()));
         if text.contains(|c: char| c.is_control() || c.is_whitespace()) || host.contains('@') {
-            return wrong("this is no address that Murmur can use");
+            return wrong("this is not an address that Murmur can use");
         }
         let (host, port) = match host.rsplit_once(':') {
             Some((host, port)) => match port.parse() {
                 Ok(port) => (host, port),
-                Err(_) => return wrong("this port is no number"),
+                Err(_) => return wrong("the port is not a number"),
             },
             None => (host, if secure { 443 } else { 80 }),
         };
         if host.is_empty() {
-            return wrong("this address names no server");
+            return wrong("the address has no server name");
         }
         let here = ["127.0.0.1", "localhost"].iter().any(|h| host.eq_ignore_ascii_case(h));
         if !secure && !here {
@@ -68,7 +68,7 @@ impl Url {
         }
         let next = Url::read(location)?;
         if self.secure && !next.secure {
-            return Err(format!("{location}: the server sends us to an address without https"));
+            return Err(format!("{location}: the server redirected to this address without https"));
         }
         Ok(next)
     }
@@ -87,7 +87,7 @@ pub struct System;
 #[cfg(not(windows))]
 impl Web for System {
     fn get(&self, _: &Url, _: u64) -> Result<Reply, String> {
-        Err("this version of Murmur only downloads on Windows".into())
+        Err("Murmur can only download files on Windows".into())
     }
 }
 
@@ -157,11 +157,11 @@ mod windows {
             12002 => "the server does not answer".into(),
             12007 => "the server was not found (is this computer online?)".into(),
             12029 => "no connection to the server".into(),
-            12030 => "the connection broke off".into(),
+            12030 => "the connection was interrupted".into(),
             12044 | 12045 | 12037 | 12038 | 12169 | 12170 | 12175 | 12179 => {
-                "the server could not prove who it is (certificate)".into()
+                "the server's certificate could not be verified".into()
             }
-            code => format!("the network failed with Windows' error {code}"),
+            code => format!("the network failed with Windows error {code}"),
         }
     }
 

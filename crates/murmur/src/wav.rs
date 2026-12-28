@@ -61,7 +61,9 @@ impl Wav {
                 }
                 b"data" => {
                     let Some((kind, channels, rate, frame)) = format else {
-                        return Err(NotOurs::Broken("this WAV file does not tell its form".into()));
+                        return Err(NotOurs::Broken(
+                            "this WAV file does not state its audio format".into(),
+                        ));
                     };
                     let left = (size != u32::MAX && size != 0).then_some(u64::from(size));
                     return Ok(Wav { file, kind, channels, rate, frame, left, cut: false });
@@ -77,7 +79,7 @@ impl Wav {
 
 fn read_format(all: &[u8]) -> Result<(Kind, usize, u32, usize), NotOurs> {
     if all.len() < 16 {
-        return Err(NotOurs::Broken("this WAV file does not tell its form".into()));
+        return Err(NotOurs::Broken("this WAV file does not state its audio format".into()));
     }
     let short = |at: usize| u16::from_le_bytes([all[at], all[at + 1]]);
     let rate = u32::from_le_bytes([all[4], all[5], all[6], all[7]]);
@@ -102,7 +104,7 @@ fn read_format(all: &[u8]) -> Result<(Kind, usize, u32, usize), NotOurs> {
         Kind::Real64 => 8,
     };
     if channels == 0 || frame != channels * size || !(1000..=768_000).contains(&rate) {
-        return Err(NotOurs::Broken("this WAV file has a form that cannot be".into()));
+        return Err(NotOurs::Broken("this WAV file has an invalid audio format".into()));
     }
     Ok((kind, channels, rate, frame))
 }

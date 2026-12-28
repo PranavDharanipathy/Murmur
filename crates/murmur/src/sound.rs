@@ -28,7 +28,7 @@ pub struct Sound {
 }
 
 fn unreadable(what: String) -> Stop {
-    let next = "try the file in a media player, or make a WAV file of it, such as with \
+    let next = "try to play the file in a media player, or convert it to WAV, for example with \
         `ffmpeg -i FILE -ar 16000 -ac 1 new.wav`";
     Stop::new(Code::Sound, what, next)
 }
@@ -101,7 +101,7 @@ impl Sound {
             std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidFilename => Stop::new(
                 Code::Sound,
                 format!("there is no file {name}"),
-                "give the whole path, in quotation marks if it has spaces",
+                "use the full path, in quotation marks if it contains spaces",
             ),
             _ => look(format!("{name}: {e}")),
         })?;
@@ -117,8 +117,12 @@ impl Sound {
             Err(NotOurs::Other) => match Media::open(path) {
                 Ok(media) => Box::new(media),
                 Err(_) if is_long(path) => {
-                    let what = format!("{name}: this path is too long for the reader of Windows");
-                    return Err(Stop::new(Code::Sound, what, "move the file to a shorter folder"));
+                    let what = format!("{name}: the path is too long for Windows' media reader");
+                    return Err(Stop::new(
+                        Code::Sound,
+                        what,
+                        "move the file to a folder with a shorter path",
+                    ));
                 }
                 Err(e) => return Err(unreadable(format!("{name}: {e}"))),
             },

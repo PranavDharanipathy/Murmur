@@ -30,7 +30,7 @@ fn wrong_arguments_are_explained_and_never_start_the_microphone() {
         (&["dictate", "model"][..], "only works in a console"),
         (&["replay", "set"], "no such"),
         (&["replay", "set", "--rule", "x"], "unknown rule"),
-        (&["replay", "set", "--awake", "x"], "no number"),
+        (&["replay", "set", "--awake", "x"], "not a number"),
         (&["replay", "set", "--awkae", "1"], "unknown option"),
         (&["replay", "set", "--count"], "needs a value"),
         (&["replay"], "usage"),
