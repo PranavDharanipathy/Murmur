@@ -1,74 +1,54 @@
-# Install Murmur
+# Installing Murmur
 
-**Installing it yourself?** Open the Start menu, type `PowerShell`, press Enter, and go to
-[step 1](#1-check-the-card). Agents and helpers: read [your part](#if-you-install-it-for-somebody-else)
-first. No command here needs administrator rights.
+This page explains each step in detail. The [README](../README.md#install) has the short version. No command
+here needs administrator rights.
 
-**Goal:** `murmur doctor` ends with exit code 0 and its last line is `Murmur works.`
+If you are an AI agent, or are installing Murmur on someone else's computer, please read [this
+section](#for-agents-and-helpers) first.
+
+## Requirements
 
 | | |
 |---|---|
-| Computer | 64-bit Windows 11 with an Intel or AMD processor. Windows 10 may work, but nobody has tried |
-| Card | NVIDIA RTX 30, 40 or 50 series, or a workstation card of those generations, with about 1.3 GB of its memory free. **Tested only on an RTX 5070 Laptop.** RTX 20 and older cannot work |
-| Driver | NVIDIA's, version 525 or newer. Only 617.42 was tested, so the newest is the best choice |
-| Disk | about 1.1 GB free, of which 1.03 GB stay in use |
-| Downloads | the program (a few MB), the speech model (922 MB), and NVIDIA's kernel compiler (76 MB), a tool that prepares Murmur for your card |
-| Language | English |
-
-## If you install it for somebody else
-
-This part is for agents and helpers. **Ask the person once, before step 2:**
-
-> Murmur needs about 1 GB of downloads: the program and its speech model from GitHub, and NVIDIA's
-> kernel compiler from PyPI. It goes into your own user folder, without administrator rights, and its
-> program folder is added to your PATH. NVIDIA's terms apply to the compiler, and they say that only
-> an adult may accept them: https://docs.nvidia.com/cuda/eula/ . Do you agree, and may I install it?
-
-A plain yes to this whole question is enough. No to the PATH: add `-NoPath` in step 2. No to the
-downloads or to NVIDIA's terms, or the person is not an adult: stop, and install nothing.
-
-- Never start `murmur dictate` yourself. It opens the microphone after a press of Enter, and only the
-  person decides that. It works in a real console window only. Tell the person how to start it.
-- Never turn off Windows' protection or a virus scanner, never change PowerShell's execution policy
-  for the computer, and never run Murmur as administrator.
-- Do not install or change graphics drivers without asking.
-- Do not build Murmur from its source for this. You do not need Rust or Python.
-- Use the full path of the program, `& "$env:LOCALAPPDATA\Programs\Murmur\murmur.exe"`, wherever these
-  pages say `murmur`. A console that is open already does not know the new PATH.
-- `setup` can take many minutes. Allow 30, or run it in the background. If it is stopped, run it again:
-  it goes on where it was.
+| Computer | 64-bit Windows 11 with an Intel or AMD processor. Windows 10 may work, but nobody has tried it |
+| Graphics card | NVIDIA RTX 30, 40 or 50 series, or a workstation card of the same generations, with about 1.3 GB of free memory. **Only the RTX 5070 Laptop has been tested.** RTX 20 and older do not work |
+| Driver | NVIDIA driver 525 or newer. Only 617.42 has been tested, so the newest one is the best choice |
+| Disk space | about 1.1 GB during setup, 1.03 GB afterwards |
+| Downloads | the program (a few MB), the speech model (922 MB), and NVIDIA's kernel compiler (76 MB), which prepares Murmur for your card |
+| Language | English speech |
 
 ## 1. Check the card
+
+You can skip this step, because `murmur setup` also checks the card before it downloads anything.
 
 ```powershell
 nvidia-smi --query-gpu=name,compute_cap,driver_version,memory.free --format=csv
 ```
 
-On the test laptop:
+On the test laptop this prints:
 
 ```
 name, compute_cap, driver_version, memory.free [MiB]
 NVIDIA GeForce RTX 5070 Laptop GPU, 12.0, 617.42, 7062 MiB
 ```
 
-- `compute_cap` is 8.0 or more, and the driver 525 or newer: go on. If the memory is under 1300 MiB, close
-  other programs that use the card.
-- `compute_cap` is less than 8.0: stop here. The card is too old, and Murmur cannot run on it.
-- An old driver may not know `compute_cap`. Then leave that word out and go by the name: RTX 30, 40 or 50.
-- The command is not found or fails: there is no NVIDIA card, or no driver. If the computer does have
-  such a card, its owner can get the driver from <https://www.nvidia.com/drivers>.
-
-You can also skip this step: `murmur setup` checks the card before it downloads anything.
+- If `compute_cap` is 8.0 or higher and the driver is 525 or newer, continue. If less than 1300 MiB of memory
+  is free, close other programs that use the card.
+- If `compute_cap` is below 8.0, the card is too old for Murmur.
+- An old driver may not know `compute_cap`. Leave it out of the command and go by the name: RTX 30, 40 or 50.
+- If the command is not found or fails, there is no NVIDIA card or no driver. You can get the driver from
+  <https://www.nvidia.com/drivers>.
 
 ## 2. Install the program
 
-**The short way**, for a person at the keyboard:
+The short way:
 
 ```powershell
 irm https://pranavdharanipathy.github.io/Murmur/install.ps1 | iex
 ```
 
-**With a look at the script first**, and for agents, because this way gives an exit code:
+If you want to read the script before you run it, download it first. Agents should use this way too, because
+it returns an exit code:
 
 ```powershell
 curl.exe -fsSLo install-murmur.ps1 https://pranavdharanipathy.github.io/Murmur/install.ps1
@@ -76,52 +56,48 @@ Get-Content install-murmur.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File install-murmur.ps1
 ```
 
-`-ExecutionPolicy Bypass` holds for this one command only and changes no setting.
+`-ExecutionPolicy Bypass` applies only to this one command. It does not change any setting.
 
-The script gets the newest release from GitHub, compares its checksum, puts it into
-`%LOCALAPPDATA%\Programs\Murmur` and adds that folder to the PATH of your user account. If anything is
-in doubt it stops, says why, and ends with 1. It does not run `murmur setup`. It ends like this:
+The script downloads the newest release from GitHub, verifies its checksum, puts it in
+`%LOCALAPPDATA%\Programs\Murmur` and adds that folder to your user PATH. If anything looks wrong, it stops,
+explains why, and returns exit code 1. It does not run `murmur setup`. At the end it prints:
 
 ```
 Murmur 0.1.0 is installed: ...\AppData\Local\Programs\Murmur\murmur.exe
-Its folder was added to the PATH of your user account. New windows know the command murmur.
+Its folder was added to your user PATH. New windows will find the command murmur.
 
-Next. This says what it will download, about 1 GB, and asks first:
+Next, run this. It shows what it will download, about 1 GB, and asks first:
   murmur setup
 ```
 
-After the short way, the same window knows the command `murmur`. After the second one, open a new
-window, or use the full path.
+After the short way, `murmur` works in the same window. After the second way, open a new window or use the
+full path.
 
-Its options:
+The script has these options:
 
 | option | what it does |
 |---|---|
 | `-Version X.Y.Z` | installs this version instead of the newest |
-| `-To FOLDER` | puts the program there. Give the same folder to update or uninstall |
+| `-To FOLDER` | installs to this folder. Use the same folder again to update or uninstall |
 | `-NoPath` | leaves your PATH alone |
-| `-Uninstall` | deletes what the script put there, and its entry in your PATH |
-| `-From ADDRESS` | takes the files from another address, for tests and mirrors |
+| `-Uninstall` | deletes what the script installed, and its entry in your PATH |
+| `-From ADDRESS` | downloads from another address, for tests and mirrors |
 
-With the short way, options go like this:
+To use an option with the short way, write it like this:
 
 ```powershell
 & ([scriptblock]::Create((irm https://pranavdharanipathy.github.io/Murmur/install.ps1))) -NoPath
 ```
 
-Is your PowerShell restricted by your employer or school? Then use [the way by
-hand](#by-hand-without-the-script).
+If your employer or school restricts PowerShell, you can [install by hand](#by-hand-without-the-script).
 
-## 3. Get the model and prepare the card
-
-A person types this and answers the question with `y`. That is also the yes to NVIDIA's terms for its
-compiler, which only an adult may accept:
+## 3. Download the model
 
 ```powershell
 murmur setup
 ```
 
-It says first what comes from where:
+Setup first lists the downloads and where they come from:
 
 ```
 Murmur for the NVIDIA GeForce RTX 5070 Laptop GPU. This will be downloaded:
@@ -133,16 +109,12 @@ It goes into %LOCALAPPDATA%\Murmur.
 Do you accept NVIDIA's terms, and shall Murmur go on? [y/N]
 ```
 
-An agent, **after the person's yes**, because nobody can answer a question there:
+Answer `y` to continue. This also accepts NVIDIA's terms for the compiler, and you must be an adult to accept
+them.
 
-```powershell
-& "$env:LOCALAPPDATA\Programs\Murmur\murmur.exe" setup --yes
-```
-
-(Add `--json` for progress as JSON.) Then every file is checked and the card is prepared.
-That usually took 5 to 15 seconds on the test laptop, and over a minute when it was busy. Nothing is shown
-meanwhile. At the end it says `Murmur is ready.` and the exit code is 0. If
-everything is there already, `setup` downloads nothing.
+Setup then verifies every file and prepares Murmur for your card. On the test laptop the preparation usually
+took 5 to 15 seconds, and more than a minute when the laptop was busy. When it says `Murmur is ready.`, you
+are done. If you run setup again later, it only checks the files and downloads nothing.
 
 ## 4. Check that it works
 
@@ -150,7 +122,7 @@ everything is there already, `setup` downloads nothing.
 murmur doctor
 ```
 
-It downloads nothing and does not open the microphone. It should look like this, with exit code 0:
+This downloads nothing and does not use the microphone. The output should look like this:
 
 ```
 ok     murmur       0.1.0
@@ -163,26 +135,20 @@ ok     test         11 s of speech written in 32 ms, after 1.6 s to load
 Murmur works.
 ```
 
-A line with `WRONG` has a line `next:` below it. Do what that says, then run `murmur doctor` again.
-Agents:
+If a line says `WRONG`, the line below it starts with `next:` and tells you what to do. Do that, then run
+`murmur doctor` again.
 
-```powershell
-& "$env:LOCALAPPDATA\Programs\Murmur\murmur.exe" doctor --json
-```
+## 5. Transcribe something
 
-The last line has `"type":"result"`, and there `"ok"` must be `true`. `doctor` writes a test recording itself,
-so you can leave out step 5.
-
-## 5. The first text
-
-Right-click a recording of yours, choose "Copy as path", and paste that after `murmur transcribe`, with its
-quotation marks:
+Right-click a recording, choose "Copy as path", and paste it after `murmur transcribe`. Keep the quotation
+marks:
 
 ```powershell
 murmur transcribe "D:\Talks\My talk.mp3"
 ```
 
-There is none at hand? This one has 11 seconds of President Kennedy's speech of 1961 (352 kB):
+If you have no recording at hand, you can use this 11-second clip from President Kennedy's 1961 inaugural
+address (352 kB):
 
 ```powershell
 curl.exe -fsSLo speech.wav https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/crates/murmur/data/check.wav
@@ -193,64 +159,53 @@ murmur transcribe speech.wav
 And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.
 ```
 
-To keep the text, add `--output text.txt`. That is also the safe way for letters such as é in Windows
-PowerShell: `>` can spoil them.
+This only tests the installation. The clip is famous and easy, so it says little about how well Murmur does on
+your recordings.
+
+To save the text, add `--output text.txt`. In Windows PowerShell this is safer than `>`, which can garble
+letters such as é.
 
 ## 6. Dictate
 
-Open a new console window (Windows Terminal is best) and type:
+Open a new console window (Windows Terminal works best) and type:
 
 ```powershell
 murmur dictate
 ```
 
-Wait until it says that Enter starts the microphone, press Enter, and speak. Enter stops it, and `q` with
-Enter ends the program. The words appear in this window only: mark and copy them from there. If it hears
-nothing, look at Windows' settings under Privacy & security, Microphone: desktop apps must be allowed to use
-it.
+When it says that Enter starts the microphone, press Enter and speak. Press Enter again to stop. `q` and Enter
+ends the program. The text appears only in this window, so select it there and copy it.
 
-**Agents, tell the person at the end:** the version and folder, that `murmur dictate` is theirs to
-start in a new window, and how to [remove Murmur](#remove-murmur). Then delete `install-murmur.ps1`.
+If Murmur hears nothing, open Windows' settings, go to Privacy & security, then Microphone, and check that
+desktop apps may use it.
 
 ## If something goes wrong
 
-Every error of `murmur` has two lines, `error:` and `next:`, and a third, `kept:`, if a text was kept. Agents: ask the person before you run
-`murmur setup`, also if `next:` names it. A message without these lines is not from Murmur but from
-PowerShell, for example because the path is wrong. The exit code says what kind it is:
+When a command fails, Murmur prints a line starting with `error:` and a line starting with `next:`, which says
+what to do. If part of a transcript was saved, a third line, `kept:`, says where. The [exit
+codes](commands.md#exit-codes) tell programs what kind of error it was. An error without these lines comes
+from PowerShell, not from Murmur, for example because the path is wrong.
 
-| code | meaning | next step |
-|---|---|---|
-| 0 | all is well | |
-| 1 | something unexpected, for example a full disk, or the answer to `setup` was no | read `error:`, then `murmur doctor` |
-| 2 | wrong arguments, a wrong address in `MURMUR_DOWNLOADS`, or nobody could be asked | read `next:`. For `setup` in a program: `--yes`, after the person agreed |
-| 3 | no suitable NVIDIA card or driver, or too little free memory on the card | newest driver, or close other programs that use the card. An older card cannot work |
-| 4 | the model or the compiler is missing or damaged | `murmur setup`; agents, after asking |
-| 5 | a sound file is missing or cannot be read | check the name; make a WAV copy |
-| 6 | the network, or a server gave a wrong file | check the connection, then `murmur setup` again, which goes on where it was |
-| 7 | the microphone does not work | Windows' settings: System, Sound, Input; and Privacy, Microphone |
-| 130 | stopped with Ctrl-C | run the command again |
-
-Longer answers: [troubleshooting.md](troubleshooting.md). Still stuck? Ask in the
+[Troubleshooting](troubleshooting.md) covers the common problems. If you are still stuck, ask in the
 [discussions](https://github.com/PranavDharanipathy/Murmur/discussions).
 
 ## If Windows warns you
 
-Murmur is not signed yet. A certificate for Windows costs money, or a project must first have made a
-name for itself, and Murmur is new. So Windows may say **"Windows protected your PC"**, above all for a zip that a
-browser downloaded.
+Murmur is not signed yet. A certificate costs money, or requires a project that is already well known, and
+Murmur is new. So Windows may say **"Windows protected your PC"**, especially for a zip file downloaded with a
+browser.
 
-1. [Check the download](#by-hand-without-the-script) first. If the checksum is wrong, stop and delete
-   the file.
-2. If it is right: "More info", then "Run anyway".
+1. [Verify the download](#by-hand-without-the-script) first. If the checksum is wrong, delete the file.
+2. If the checksum is right, choose "More info" and then "Run anyway".
 
-If **Smart App Control** is on, Windows may block Murmur entirely, and it knows no exception for one
-program. Please do not turn protection off for Murmur. If a virus scanner reports it, check the
-checksum and [tell us](https://github.com/PranavDharanipathy/Murmur/issues/new/choose).
+If **Smart App Control** is turned on, Windows may block Murmur completely, and there is no way to allow a
+single program. Please do not turn off protection for Murmur. If a virus scanner reports Murmur, verify the
+checksum and [open an issue](https://github.com/PranavDharanipathy/Murmur/issues/new/choose).
 
 ## By hand, without the script
 
-From the [releases](https://github.com/PranavDharanipathy/Murmur/releases) take the newest one whose
-tag begins with **v** (`model-1` is only the speech model), and put its number in the first line:
+Open the [releases](https://github.com/PranavDharanipathy/Murmur/releases) and find the newest one whose tag
+starts with **v** (`model-1` contains only the speech model). Put its number in the first line:
 
 ```powershell
 $version = '0.1.0'
@@ -262,17 +217,17 @@ Get-Content SHA256SUMS.txt
 (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
 ```
 
-**The last line must be the number that stands before the name of the zip.** If not, delete both files
-and stop.
+**The last line must match the checksum next to the name of the zip.** If it does not, delete both files and
+stop.
 
-That finds a damaged download. If you also want proof that GitHub built the file from this repository,
-and have [GitHub's program](https://cli.github.com) and an account there:
+A checksum only detects a damaged download. If you also want proof that GitHub built the file from this
+repository, and you have the [GitHub CLI](https://cli.github.com) and a GitHub account:
 
 ```powershell
 gh attestation verify "$name.zip" --repo PranavDharanipathy/Murmur
 ```
 
-Then unpack it, to a folder that you like, and go on with step 3:
+Then unpack the zip to any folder and continue with step 3:
 
 ```powershell
 Expand-Archive "$name.zip" "$HOME\Murmur"
@@ -281,43 +236,89 @@ $murmur = "$HOME\Murmur\$name\murmur.exe"
 & $murmur setup
 ```
 
-It prints `murmur 0.1.0`. This way nothing is added to your PATH, so write `& $murmur` or the whole
-path wherever these pages say `murmur`.
+The third line prints `murmur 0.1.0`. This way does not change your PATH, so use `& $murmur` or the full path
+wherever these pages say `murmur`.
 
 ## Update
 
-Close Murmur and run the installer again, with the same options as the first time. It replaces the
-program. Then run `murmur setup`: if the new version needs other model files it says so, and otherwise
-it downloads nothing.
+Close Murmur and run the installer again, with the same options as the first time. Then run `murmur setup`. If
+the new version needs different model files, setup will say so. Otherwise it downloads nothing.
 
-By hand: unpack the new version beside the old one, try it, and delete the old folder.
+If you installed by hand, unpack the new version next to the old one, try it, and then delete the old folder.
 
-## Remove Murmur
+## Uninstall
 
-In this order, because the first step needs the program:
+Run these in this order, because the first one needs the program:
 
 ```powershell
 murmur uninstall
 & ([scriptblock]::Create((irm https://pranavdharanipathy.github.io/Murmur/install.ps1))) -Uninstall
 ```
 
-1. `murmur uninstall` shows the files that Murmur made in `%LOCALAPPDATA%\Murmur`, about 1 GB, and asks.
-   It deletes only those. `--dry-run` only shows them, and `--keep-model` leaves the model.
+1. `murmur uninstall` lists the files that setup downloaded or created in `%LOCALAPPDATA%\Murmur`, about 1 GB,
+   and asks before it deletes them. It leaves all other files alone. `--dry-run` only shows the list, and
+   `--keep-model` keeps the speech model.
 2. The installer's `-Uninstall` deletes the program and its entry in your PATH. If you installed with
-   `-To FOLDER`, give that here too. A saved script does the same:
-   `powershell -NoProfile -ExecutionPolicy Bypass -File install-murmur.ps1 -Uninstall`. If it says
-   "There is no program of Murmur's", nothing was removed, though the exit code is 0: look for the folder
-   that was given with `-To`.
+   `-To FOLDER`, add that here too. If it says "Murmur is not installed in", nothing was deleted, even though
+   the exit code is 0: check which folder you chose with `-To`.
 
-**Agents:** show the person what this lists, ask, and only then use `uninstall --yes`. The model would have
-to be downloaded again, so also offer `--keep-model`.
+If you still have the script, this does the same as step 2:
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\Murmur\murmur.exe" uninstall --dry-run
+powershell -NoProfile -ExecutionPolicy Bypass -File install-murmur.ps1 -Uninstall
 ```
 
-Unpacked by hand? Then delete that folder instead of step 2.
+If you unpacked Murmur by hand, delete that folder instead of step 2.
 
-Murmur writes nothing into the registry, except that the installer adds its folder to your PATH, and it
-starts nothing with Windows. Texts that you saved with `--output` stay where they are. Did you set
-variables such as `MURMUR_MODEL` yourself? The folders they name are yours, and stay.
+Transcripts that you saved with `--output` stay where they are. So do folders that you chose yourself with
+variables such as `MURMUR_MODEL`. Apart from the PATH entry, Murmur writes nothing to the registry.
+
+## Install with an AI agent
+
+If you use an AI agent that can run commands on your computer, you can give it this:
+
+```
+Install Murmur on this computer. Fetch https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/docs/install.md, read all of it, and follow it. Ask me before you download anything or use the microphone.
+```
+
+### For agents and helpers
+
+The goal is that `murmur doctor --json` returns exit code 0. **Ask the person once, before step 2:**
+
+> Murmur needs to download about 1 GB: the program and its speech model from GitHub, and NVIDIA's kernel
+> compiler from PyPI. It installs into your user folder, without administrator rights, and adds its program
+> folder to your PATH. NVIDIA's terms apply to the compiler, and you must be an adult to accept them:
+> https://docs.nvidia.com/cuda/eula/ . Do you accept these terms, and may I install Murmur?
+
+A clear yes to the whole question is enough. If they do not want the PATH changed, use `-NoPath` in step 2. If
+they decline the downloads or NVIDIA's terms, or are not an adult, stop and install nothing.
+
+1. Install the program with the second way in step 2.
+2. Use the full path of the program from then on, because an open console does not see the new PATH. After the
+   person has agreed, run setup with `--yes`, because nobody can answer the question there:
+
+   ```powershell
+   & "$env:LOCALAPPDATA\Programs\Murmur\murmur.exe" setup --yes
+   ```
+
+   This can take many minutes, so allow 30 or run it in the background. If it is interrupted, run it again and
+   it will continue where it stopped. `--json` reports progress as JSON.
+3. Check the result. The last line must have `"type":"result"` and `"ok":true`:
+
+   ```powershell
+   & "$env:LOCALAPPDATA\Programs\Murmur\murmur.exe" doctor --json
+   ```
+
+4. Tell the person which version you installed and where, that they can start `murmur dictate` in a new
+   window, and [how to uninstall it](#uninstall). Then delete `install-murmur.ps1`.
+
+Please also follow these rules:
+
+- Never start `murmur dictate`. It uses the microphone, and only the person should decide that.
+- Do not turn off Windows' protection or a virus scanner, do not change PowerShell's execution policy for the
+  computer, and do not run Murmur as administrator.
+- Do not install or change graphics drivers without asking.
+- Do not build Murmur from source for this. Rust and Python are not needed.
+- Ask before you run `murmur setup` again, even if a `next:` line suggests it.
+- Before you uninstall, show the person the output of `murmur uninstall --dry-run` and ask. Only then use
+  `uninstall --yes`. Offer `--keep-model`, because the model is a large download.
