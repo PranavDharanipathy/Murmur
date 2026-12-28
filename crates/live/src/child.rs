@@ -1,5 +1,5 @@
-//! An engine in another program, so that faster-whisper and the Python Murmur can be measured by
-//! the same replay as the Rust engine. `children/child.py` is the other side for both.
+//! An engine in another program, so that faster-whisper can be measured by the same replay as
+//! Murmur. `children/child.py` is the other side.
 //!
 //! The child writes `ready` once it can work. Then it reads requests on its standard input: one
 //! byte for what to do, the number of samples (4 bytes, little-endian), and the samples (f32).

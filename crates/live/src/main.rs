@@ -27,8 +27,8 @@ Nothing is saved or sent.
 
 replay: plays recorded speech at normal speed, without the microphone, and measures each phrase.
   --name NAME        the engine's name in the results (murmur)
-  --rule RULE        when texts are shown: early (default), python (the old Python Murmur's
-                     rule) or pause (for engines that need the whole pause)
+  --rule RULE        when texts are shown: early (default), or pause (for engines that need the
+                     whole pause, as faster-whisper does)
   --child PROGRAM    measures an engine in another program; everything after it belongs to it
   --count N          only the first N recordings
   --runs N           plays the set N times (1)
@@ -75,7 +75,6 @@ fn replay(args: &Args) -> Result<(), String> {
     let [folder] = &args.plain[..] else { return Err(help()) };
     let (name, rules) = match args.get("--rule").unwrap_or("early") {
         "early" => ("murmur", Rules::murmur()),
-        "python" => ("murmur-python", Rules::python()),
         "pause" => ("other", Rules::pause()),
         other => return Err(format!("unknown rule {other}")),
     };

@@ -2,12 +2,12 @@
 //!
 //! A set is a folder with `audio.bin` (all recordings one after another, little-endian f32,
 //! 16 kHz mono) and `set.json`, which says where each recording begins and what was said. A
-//! second of silence follows every recording, as in the Python replays.
+//! second of silence follows every recording.
 //!
 //! The phrases in `set.json` are not used: they have 0.2 s of room around them, and counted from
 //! there every text would seem that much sooner. The last sound is where the speech detector
-//! last hears speech, as in all earlier measurements. It is found before anything is played, so
-//! every engine and every run has the same phrases.
+//! last hears speech. It is found before anything is played, so every engine and every run has the
+//! same phrases.
 
 use crate::hear::Detector;
 use crate::path::{BLOCK, BLOCK_S, RATE, SPEECH, Show, Shown, quiet_after};
@@ -212,7 +212,7 @@ pub fn rows(set: &Set, plan: &Plan, shown: &[Shown], began: f64) -> Vec<Row> {
 }
 
 /// Word errors of these recordings together: of the first text that heard all of each phrase, which
-/// is the one that `rows` times, and of the final ones. Counted as in score_live.py.
+/// is the one that `rows` times, and of the final ones.
 pub fn errors(set: &Set, plan: &Plan, shown: &[Shown], which: Range<usize>) -> [WordErrors; 2] {
     let mut pairs = [vec![], vec![]];
     for k in which {

@@ -249,7 +249,7 @@ fn all(words: std::ops::Range<usize>) -> String {
     words.map(name).collect::<Vec<_>>().join(" ")
 }
 
-// From test_murmur_live.py
+// Quick and slow engines
 
 #[test]
 fn quick_passes_answer_soon_after_the_last_sound() {
@@ -309,7 +309,7 @@ fn a_timely_text_is_never_fixed() {
     assert!(p.texts(Show::Fixed).is_empty() && p.texts(Show::Late).is_empty());
 }
 
-// From test_corrector.py
+// Texts that are put right
 
 #[test]
 fn quick_early_work_waits_for_the_pause() {
@@ -367,7 +367,7 @@ fn a_person_may_repeat_a_word() {
     assert_eq!(p.texts(Show::Final), ["no no no no"]);
 }
 
-// From test_draft.py
+// Drafts
 
 #[test]
 fn long_phrases_come_out_whole() {
@@ -402,7 +402,7 @@ fn a_long_phrase_survives_failing_calls() {
     }
 }
 
-// From test_live.py: tiny work
+// Tiny work that keeps the card awake
 
 #[test]
 fn tiny_work_only_when_there_was_no_other() {
@@ -613,8 +613,7 @@ fn stopping_in_the_middle_of_a_phrase_writes_it() {
     }
 }
 
-// Other engines, each with its own rule. From test_early.py: values in the middle continue a
-// pause but do not start one
+// Engines that need the whole pause. Values in the middle continue a pause but do not start one
 
 #[test]
 fn an_engine_that_needs_the_pause_gets_it() {
@@ -643,17 +642,6 @@ fn middle_values_continue_a_pause_but_do_not_start_one() {
         |_, _| {},
     );
     assert_eq!(p.shown.len(), 1);
-}
-
-#[test]
-fn the_old_python_rules_accept_a_draft_of_the_fading_voice() {
-    let p = play_with(costs(0.02), Rules::python(), say(4).values(&[0.6]).quiet(PAUSE), |_, _| {});
-    assert_eq!(p.kinds()[0], (Show::First, 32));
-    assert!(p.calls("first").is_empty() && p.calls("awake").is_empty());
-    // It is still being written when the voice stops
-    let p = play_with(costs(0.05), Rules::python(), say(4).values(&[0.6]).quiet(PAUSE), |_, _| {});
-    assert_eq!(p.kinds()[0].0, Show::First);
-    assert!(p.kinds()[0].1 <= 95 && p.calls("first").is_empty());
 }
 
 /// Talk nobody chose: phrases of any length, pauses of any length, and calls of any length.

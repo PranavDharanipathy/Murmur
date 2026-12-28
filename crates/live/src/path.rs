@@ -36,9 +36,8 @@ pub struct Rules {
     pub early: bool,
     /// Show every draft while the person talks, and write one after every block of sound.
     pub captions: bool,
-    /// Seconds between two drafts, and before the first one, without captions.
+    /// Seconds between two drafts, without captions.
     pub every: f64,
-    pub start: f64,
     /// The largest share of the time that drafts may take.
     pub share: f64,
     /// A draft is also written when the detector's value falls below this.
@@ -48,8 +47,6 @@ pub struct Rules {
     /// The first text hears this many more blocks, made from the last quiet one. A model may lose
     /// the last word when the sound stops dead.
     pub pad: usize,
-    /// Such a draft counts as the first text if at most this many blocks follow it. 0: never.
-    pub accept: usize,
     /// The newest draft is shown at the first quiet block if at most this many blocks follow
     /// it, and is then checked and put right like a late text. 0: never.
     pub instant: usize,
@@ -65,18 +62,16 @@ pub struct Rules {
 }
 
 impl Rules {
-    /// The Rust engine: 8 to 12 ms per call.
+    /// Murmur itself: a call takes a few milliseconds.
     pub fn murmur() -> Rules {
         Rules {
             early: true,
             captions: true,
             every: 0.2,
-            start: 0.0,
             share: 0.25,
             fade: 0.7,
             first: 1,
             pad: 0,
-            accept: 0,
             instant: 2,
             deadline: 0.07,
             pause: 10,
@@ -84,22 +79,6 @@ impl Rules {
             keep: 6,
             longest: 15.0,
             awake: Some(AwakeRules::default()),
-        }
-    }
-
-    /// The old Python Murmur, as in murmur_live.py.
-    pub fn python() -> Rules {
-        let start = 0.35 - LEAD as f64 * BLOCK_S;
-        let murmur = Rules::murmur();
-        Rules {
-            start,
-            captions: false,
-            accept: 2,
-            instant: 0,
-            deadline: 0.095,
-            settle: 10,
-            awake: None,
-            ..murmur
         }
     }
 
@@ -222,9 +201,6 @@ struct Phrase {
     turn: u64,
     high: bool,
     fading: bool,
-    /// Samples that the draft of the fading voice hears.
-    faded: Option<usize>,
-    accept: bool,
     due: f64,
     /// Samples given to the newest draft, when the last of them arrived, and samples heard by the
     /// one that is written.
@@ -257,7 +233,7 @@ impl Phrase {
     fn turn_back(&mut self) {
         self.turn += 1;
         (self.first, self.settle, self.settled, self.tries) = (Step::No, Step::No, None, 0);
-        (self.shown, self.open, self.accept) = (None, false, false);
+        (self.shown, self.open) = (None, false);
     }
 
     /// The samples that the final text hears.
@@ -271,7 +247,7 @@ impl Phrase {
         let share = at as f64 / self.heard.max(at) as f64;
         let draft = std::mem::take(&mut self.draft);
         self.cut = Some(Cut { sound, draft, share, step: Step::Wanted, tries: 0 });
-        (self.asked, self.heard, self.faded, self.due) = (0, 0, None, 0.0);
+        (self.asked, self.heard, self.due) = (0, 0, 0.0);
     }
 
     fn show(
@@ -393,18 +369,6 @@ impl Path {
         let mut shown = None;
         if p.quiet == rules.first && rules.early {
             p.first = Step::Wanted;
-            // a draft of the fading voice heard the end
-            let near = |n: usize| p.sound.len() - n <= rules.accept * BLOCK;
-            if rules.accept > 0 && p.faded.is_some_and(near) {
-                (p.first, p.accept) = (Step::Asked, true);
-                if p.faded == Some(p.heard) {
-                    p.first = Step::Done;
-                    let text = p.with(&p.draft);
-                    let shown = p.show(Show::First, text, true, at, 0.0);
-                    self.events.extend(shown);
-                    return;
-                }
-            }
             shown = p.show_instantly(rules.instant, at);
         }
         if p.quiet >= rules.settle.min(rules.pause) && p.settle == Step::No {
@@ -434,9 +398,7 @@ impl Path {
             turn: 0,
             high: true,
             fading: false,
-            faded: None,
-            accept: false,
-            due: at + self.rules.start,
+            due: at,
             asked: 0,
             asked_at: at,
             heard: 0,
@@ -538,7 +500,6 @@ impl Path {
             && (p.fading || now >= p.due)
         {
             (p.asked, p.asked_at) = (p.sound.len(), p.last);
-            p.faded = if p.fading { Some(p.asked) } else { p.faded };
             p.fading = false;
             self.counts.drafts += 1;
             return self.phrases.back().map(|p| job(p, Kind::Ahead, &p.sound));
@@ -586,18 +547,12 @@ impl Path {
                     (cut.draft, cut.share) = (text.clone(), part as f64 / a.heard.max(part) as f64);
                 } else if let Some(text) = good {
                     (p.draft, p.heard) = (text, a.heard);
-                } else if p.accept && p.faded == Some(a.heard) {
-                    (p.first, p.accept) = (Step::Wanted, false);
                 }
                 if rules.captions && p.quiet == 0 && p.cut.is_none() && p.heard == a.heard {
                     shown = p.caption(a.ended, rested);
                 }
                 if p.first == Step::Wanted {
                     shown = p.show_instantly(rules.instant, a.ended); // it ended just before
-                }
-                if p.accept && p.faded == Some(a.heard) && p.first == Step::Asked {
-                    p.first = Step::Done;
-                    shown = p.show(Show::First, p.with(&p.draft), true, a.ended, rested);
                 }
             }
             Kind::First if a.turn == p.turn && p.first == Step::Asked => match text {
