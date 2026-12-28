@@ -8,34 +8,28 @@ pub fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Says that something was not tested. Written past the test's captured output, so that it is
-/// seen, and the check tool does not count the test as passed.
+/// Says that a part of a test was left out. Written past the test's captured output, so that it is
+/// seen, and `check` does not count the test as passed.
 pub fn skipped(why: &str) {
     let _ = writeln!(std::io::stderr(), "\nskipped: {why}");
 }
 
-/// The engine, or a word about why it cannot be tested here.
-pub fn open() -> Option<Engine> {
+/// The folder of the model: MURMUR_MODEL, or `models/nano` beside the repository.
+pub fn model() -> PathBuf {
     let other = std::env::var_os("MURMUR_MODEL").map(PathBuf::from);
     let model = other.unwrap_or_else(|| repository().join("../models/nano"));
-    if !model.join("model.safetensors").exists() {
-        skipped("no model in ../models/nano or MURMUR_MODEL");
-        return None;
-    }
-    let mut files = Files::of(&model);
-    files.cache = repository().join("target/kernels");
-    match Engine::open(&files) {
-        Ok(e) => Some(e),
-        // Without a card, or without the compiler for changed kernels, there is nothing to test
-        Err(e) if e.0.contains("NVIDIA driver") || e.0.contains("must be compiled") => {
-            skipped(&e.to_string());
-            None
-        }
-        Err(e) => panic!("{e}"),
-    }
+    let found = model.join("model.safetensors").exists();
+    assert!(found, "no model in ../models/nano or in the folder that MURMUR_MODEL names");
+    model
 }
 
-/// Speech from this crate's test data (see data/README.md there): 16-bit samples at 16 kHz, one channel.
+pub fn open() -> Engine {
+    let mut files = Files::of(&model());
+    files.cache = repository().join("target/kernels");
+    Engine::open(&files).unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// 41 seconds of speech, see data/README.md: 16-bit samples at 16 kHz, one channel.
 pub fn speech() -> Vec<f32> {
     let bytes =
         std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/librispeech.wav"))

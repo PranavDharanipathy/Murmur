@@ -1,5 +1,5 @@
-# What can be checked without a graphics card and without the model. The tests that need them say
-# "skipped" here, so a green run says nothing about the engine on a card: see CONTRIBUTING.md.
+# What can be checked without a graphics card and without the model. The tests that need them show as
+# "ignored" here, so a green run says nothing about the engine on a card: see CONTRIBUTING.md.
 #
 # It runs code from strangers' pull requests, so it gets a token that can only read, no secrets,
 # and no cache that a later run would trust. Never use pull_request_target here.

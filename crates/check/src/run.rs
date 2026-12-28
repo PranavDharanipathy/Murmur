@@ -193,6 +193,9 @@ impl<'a> Place<'a> {
         let mut c = command(program);
         let dir = self.folder.root.join(&test.dir);
         c.arg("--show-output").current_dir(&dir).env("CARGO_MANIFEST_DIR", &dir);
+        if !test.needs.is_empty() && self.missing(test).is_empty() {
+            c.arg("--include-ignored");
+        }
         for need in test.needs.iter().map(|n| &self.plan.needs[n]) {
             if let Some(place) = need.place.as_ref().filter(|_| !need.variable.is_empty()) {
                 c.env(&need.variable, place);
@@ -200,6 +203,15 @@ impl<'a> Place<'a> {
         }
         c.env("RUST_TEST_THREADS", self.options.jobs.to_string());
         c
+    }
+
+    /// The needs of a test that are not there. Whether there is a card shows when it runs.
+    fn missing<'t>(&self, test: &'t Test) -> Vec<&'t str> {
+        let is_missing = |name: &&String| {
+            let need = &self.plan.needs[*name];
+            need.place.is_none() && !need.variable.is_empty()
+        };
+        test.needs.iter().filter(is_missing).map(String::as_str).collect()
     }
 
     fn tell(&self, name: &str, ms: u128, result: &Result<(), (End, String)>) {
@@ -245,9 +257,18 @@ impl<'a> Place<'a> {
 
     pub fn do_test(&self, unit: &'a Unit, program: Program) -> Done<'a> {
         let start = Instant::now();
-        let command = self.test_command(unit.test().unwrap(), &program.path);
+        let test = unit.test().unwrap();
+        let command = self.test_command(test, &program.path);
         let result =
             run(command, self.options.timeout).map_err(|e| (End::Failed, e)).and_then(judge);
+        let missing = self.missing(test);
+        let result = result.and_then(|(tests, ignored)| {
+            if ignored == 0 || missing.is_empty() {
+                return Ok((tests, ignored));
+            }
+            let why = format!("{ignored} tests are ignored, not there: {}", missing.join(", "));
+            Err((End::Skipped, why))
+        });
         let ms = start.elapsed().as_millis();
         let (tests, ignored) = result.as_ref().copied().unwrap_or_default();
         let result = result.map(|_| ());

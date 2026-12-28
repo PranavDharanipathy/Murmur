@@ -19,7 +19,7 @@ which also holds the rules for measurements.
 | `crates/check`, `crates/privacy` | the maintainer's checks before a commit |
 | `lab` | the report, results, word lists, and `baseline.py`, which runs faster-whisper for comparisons |
 | `lab/check_yourself.py`, `lab/recount.py` | for doubters: Murmur measured from outside, and the numbers of the pages counted again. After a change to a number run `python lab/recount.py --write` |
-| `legacy/faster-whisper` | the project that Murmur began from; nothing in Murmur is built from it |
+| `legacy/faster-whisper` | the library that Murmur is compared with, and began from; nothing in Murmur is built from it |
 | `docs` | how to install and use Murmur, and [how to bring it to other hardware](docs/porting.md) |
 
 ## Checks that run anywhere
@@ -31,8 +31,8 @@ and Linux.
     cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
     cargo test --workspace --locked
 
-Tests that need the card or the model say `skipped: why` and still count as passed for cargo. So a
-green run proves nothing about the engine itself: say in your change what was skipped.
+Tests that need the card or the model show as `ignored`, with the reason. So a green run proves
+nothing about the engine itself: say in your change that they did not run.
 
 ## Tests of the engine
 
@@ -41,10 +41,10 @@ Then set the folders, here for PowerShell:
 
     $env:MURMUR_MODEL = "$env:LOCALAPPDATA\Murmur\model"
     $env:MURMUR_NVRTC = "$env:LOCALAPPDATA\Murmur\compiler"
-    cargo test -p nano --locked -- --show-output
+    cargo test -p nano --locked -- --include-ignored --show-output
 
-After a change to the kernels or the engine, this must run without a `skipped` line, except for the
-spoken replies, which `crates/nano/tests/replies.ps1` makes.
+After a change to the kernels or the engine, this must pass. A line `skipped: why` names a part that
+was left out: only the spoken replies may be, which `crates/nano/tests/replies.ps1` makes.
 
 ## The maintainer's program: check
 
@@ -95,7 +95,9 @@ safe: everything is then checked again.
   crate. Existing scripts that only need Windows or Python stay as they are.
 - A test that reads a file outside its crate, or needs the model or the card, gets a line in
   checks.txt. `check scratch` fails if it is missing.
-- A test that cannot run says `skipped: why` at the start of a line. It must never just pass.
+- A test that needs the model or the card is marked `#[ignore = "needs ..."]`, and fails if it is
+  run without them. If only a part cannot run, the test says `skipped: why` at the start of a line.
+  It must never just pass.
 - No sleeping to wait for something: use a clock that the test moves, or wait for the event.
 - One test program at a time uses the card; checks.txt says which do.
 - Everything must also compile on Linux, where nothing of the engine has run yet. What only Windows

@@ -81,7 +81,7 @@ The nearest goal: the kernels stay as they are.
    nobody has run it on a card.** The two files are in NVIDIA's package
    [nvidia-cuda-nvrtc-cu12](https://pypi.org/project/nvidia-cuda-nvrtc-cu12/) for Linux.
 2. **First test:** with the model in a folder and both variables set, run
-   `cargo test -p nano --locked -- --show-output`. If `engine.rs` passes without `skipped`, the
+   `cargo test -p nano --locked --test engine -- --include-ignored --show-output`. If it passes, the
    engine works, and that is most of the way. Please tell us either way.
 3. **Speed.** `raised.rs` does nothing on Linux yet. Measure first whether it needs to.
    `Monitor` in `crates/live/src/system.rs` could read the card's state from `libnvidia-ml.so.1`,
@@ -144,8 +144,8 @@ In this order. Each one is worth a pull request or an issue of its own.
 | test | shows |
 |---|---|
 | `cargo test --workspace --locked` | everything around the engine works on that system |
-| `cargo test -p nano --test engine -- --show-output` | the drafts change nothing: a phrase has the text that the model writes piece by piece; limits, silence and odd lengths hold |
-| `cargo test -p nano --test honest -- --show-output` | no words for noise, no lost or turned answers |
+| `cargo test -p nano --test engine -- --include-ignored --show-output` | the drafts change nothing: a phrase has the text that the model writes piece by piece; limits, silence and odd lengths hold |
+| `cargo test -p nano --test made_up_words -- --include-ignored --show-output` | no words for noise, no lost or turned answers |
 | the texts of the same recordings on the known card and the new one | nothing is lost by other rounding. Different texts are not always wrong, but each needs a look |
 | `bench run`, see [CONTRIBUTING.md](https://github.com/PranavDharanipathy/Murmur/blob/main/CONTRIBUTING.md#proving-a-change-on-a-card) | typical and slowest times, and wrong words |
 

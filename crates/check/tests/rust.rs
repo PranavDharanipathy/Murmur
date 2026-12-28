@@ -223,6 +223,20 @@ fn needs_are_part_of_the_key() {
     d.expect("prove a/own", 1, "1 failed"); // no model at all
 }
 
+/// Tests that are ignored for what they need run where it is, and prove nothing where it is not.
+#[test]
+fn ignored_tests_run_if_their_needs_are_there() {
+    let own = format!("#[test]\nfn quick() {{}}\n\n#[ignore]\n{}", a_test("panic!(\"it ran\");"));
+    let checks = "@need model | THE_MODEL | ../no-such-model\n@test a/own | model |";
+    let d = rust(&[("crates/a/tests/own.rs", &own), ("checks.txt", checks)]);
+    let text = d.expect("prove a/own", 1, "0 passed, 0 failed, 1 NOT ALL RUN");
+    assert!(text.contains("1 tests are ignored, not there: model"), "{text}");
+    let model = Dir::new(&[("m.bin", "good")]);
+    let out = d.command("prove a/own").env("THE_MODEL", &model.0).output().unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("0 passed, 1 failed") && text.contains("it ran"), "{text}");
+}
+
 /// A test that starts a program of its crate: if only that program changes, the test program
 /// itself stays the same, and must run again all the same.
 #[test]

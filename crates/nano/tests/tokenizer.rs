@@ -1,26 +1,19 @@
 //! The tokenizer against answers of the original one, in `tokenizer_cases.json` or in the file
-//! that NANO_TOKENIZER_CASES names.
+//! that NANO_TOKENIZER_CASES names. That needs the model's tokenizer.json, so it only runs with
+//! `--include-ignored`; the made-up tokenizer below needs nothing.
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 use nano::tokenizer::Tokenizer;
 use serde_json::{Value, json};
 
-fn model_file() -> Option<PathBuf> {
+fn tokenizer() -> Tokenizer {
     let beside = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../models/nano");
     let model = std::env::var_os("MURMUR_MODEL").map_or(beside, PathBuf::from);
     let path = model.join("tokenizer.json");
-    if path.exists() {
-        return Some(path);
-    }
-    // Past the captured output, so that it is seen
-    let _ = writeln!(
-        std::io::stderr(),
-        "\nskipped: no tokenizer.json in ../models/nano or MURMUR_MODEL"
-    );
-    None
+    let found = path.exists();
+    assert!(found, "no tokenizer.json in ../models/nano or in the folder that MURMUR_MODEL names");
+    Tokenizer::load(&path).unwrap()
 }
 
 fn cases() -> Value {
@@ -42,9 +35,9 @@ fn compare(kind: &str, cases: &Value, differs: impl Fn(&Value) -> Option<String>
 }
 
 #[test]
+#[ignore = "needs the model's tokenizer.json"]
 fn same_as_the_original() {
-    let Some(path) = model_file() else { return };
-    let tokenizer = Tokenizer::load(&path).unwrap();
+    let tokenizer = tokenizer();
     let cases = cases();
     compare("encode", &cases, |case| {
         let (text, want) = (case[0].as_str().unwrap(), ids(&case[1]));
@@ -64,9 +57,9 @@ fn same_as_the_original() {
 }
 
 #[test]
+#[ignore = "needs the model's tokenizer.json"]
 fn words_and_special_tokens() {
-    let Some(path) = model_file() else { return };
-    let tokenizer = Tokenizer::load(&path).unwrap();
+    let tokenizer = tokenizer();
     // The space before the word and the one the tokenizer adds stay two pieces.
     assert_eq!(tokenizer.encode("the").len(), 1);
     assert_eq!(tokenizer.encode(" the").len(), 2);
@@ -139,33 +132,4 @@ fn refuses_what_it_does_not_know() {
         file["added_tokens"][1]["id"] = json!(5);
     }));
     assert!(Tokenizer::from_json(b"{").is_err());
-}
-
-#[test]
-#[ignore = "measures time; run it in release"]
-fn speed() {
-    let Some(path) = model_file() else { return };
-    // Sorted times of many runs, in milliseconds.
-    let time = |count: usize, work: &dyn Fn() -> usize| {
-        let mut runs: Vec<f64> = (0..count)
-            .map(|_| {
-                let start = Instant::now();
-                std::hint::black_box(work());
-                start.elapsed().as_secs_f64() * 1e3
-            })
-            .collect();
-        runs.sort_by(f64::total_cmp);
-        format!("median {:.4} ms, 95% under {:.4} ms", runs[count / 2], runs[count * 95 / 100])
-    };
-    let first = time(1, &|| Tokenizer::load(&path).is_ok() as usize);
-    println!("load, first: {first}");
-    println!("load: {}", time(20, &|| Tokenizer::load(&path).is_ok() as usize));
-
-    let tokenizer = Tokenizer::load(&path).unwrap();
-    let text = "The ferry leaves at seven, but nobody on the old bridge has ever seen it arrive.";
-    let list = tokenizer.encode(text);
-    println!("sentence: {} characters, {} pieces", text.len(), list.len());
-    println!("encode: {}", time(5000, &|| tokenizer.encode(text).len()));
-    println!("decode: {}", time(5000, &|| tokenizer.decode(&list, true).len()));
-    println!("is_one_piece: {}", time(5000, &|| tokenizer.is_one_piece("bridge") as usize));
 }

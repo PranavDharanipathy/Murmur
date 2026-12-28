@@ -1,5 +1,6 @@
 //! Does the engine write only what was said? No words for sounds without any, no words lost to the
-//! guard, and never a "yes" for a "no". Needs the model and a card, like tests/engine.rs.
+//! guard, and never a "yes" for a "no". Most of it needs the model and a card, as tests/engine.rs
+//! does, and only runs with `--include-ignored`.
 
 mod common;
 
@@ -196,11 +197,10 @@ fn check_replies(e: &mut Engine, t: &Tokenizer, said: &[Said]) {
 
 /// One test, because loading the model takes seconds and the card should have one user.
 #[test]
+#[ignore = "needs the model and an NVIDIA card"]
 fn writes_only_what_was_said() {
-    let Some(mut e) = common::open() else { return };
-    let model = std::env::var_os("MURMUR_MODEL").map(std::path::PathBuf::from);
-    let model = model.unwrap_or_else(|| common::repository().join("../models/nano"));
-    let t = Tokenizer::load(&model.join("tokenizer.json")).unwrap();
+    let mut e = common::open();
+    let t = Tokenizer::load(&common::model().join("tokenizer.json")).unwrap();
     check_wordless(&mut e, &t);
     check_silence_around(&mut e, &t);
     match replies() {

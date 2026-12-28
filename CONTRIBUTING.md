@@ -39,9 +39,9 @@ request of a new contributor waits until the maintainer lets the checks start.
 | `murmur`, `bench`, `privacy`, `check` | nothing; `check` is tested on Windows only |
 | `nano`, the tests inside the library | nothing: drafts, voice detector, weights |
 | `nano`, `tests/tokenizer.rs` | the model's folder; one part of it needs nothing |
-| `nano`, `tests/engine.rs` and `tests/honest.rs` | an NVIDIA card, the model and NVIDIA's compiler |
+| `nano`, `tests/engine.rs` and `tests/made_up_words.rs` | an NVIDIA card, the model and NVIDIA's compiler |
 
-Cargo counts a test that says `skipped: why` as passed. So without a card the engine itself was
+Tests that need the model or a card show as `ignored`. So without a card the engine itself was
 **not** tested, and that is fine: say so in the pull request, and the maintainer runs those tests.
 
 You will see `crates/check` in [AGENTS.md](AGENTS.md). It is the maintainer's program and needs
@@ -53,11 +53,11 @@ Install Murmur and let `murmur setup` get the model and the compiler. Then, in P
 
     $env:MURMUR_MODEL = "$env:LOCALAPPDATA\Murmur\model"
     $env:MURMUR_NVRTC = "$env:LOCALAPPDATA\Murmur\compiler"
-    cargo test -p nano --locked -- --show-output
+    cargo test -p nano --locked -- --include-ignored --show-output
 
 `engine.rs` checks, among other things, that drafts change nothing: a phrase has the text that the
-model writes piece by piece. `honest.rs` checks that no words are made up for noise and silence, and that no "yes"
-becomes a "no". Its last part needs spoken answers, which
+model writes piece by piece. `made_up_words.rs` checks that no words are made up for noise and silence, and
+that no "yes" becomes a "no". Its last part needs spoken answers, which
 `powershell -File crates/nano/tests/replies.ps1 FOLDER` makes with the voices of Windows;
 `MURMUR_REPLIES` then names the folder. If the first run takes a minute, it compiles the kernels.
 
@@ -79,6 +79,7 @@ If the change is about speed, or could cost some, also measure it:
 - Run it before and after your change, on the same computer, each time with its own build. Take
   turns, more than once: a card slows down when it gets warm.
 - The results hold what was said, so the program refuses to write them into the repository.
+  `target/release/bench csv FILE`, with the same `--sets` and `--whisper`, prints only the times.
 
 ## Measurements
 
@@ -110,7 +111,8 @@ Murmur says how fast and how right it is, and people should be able to trust tha
 
 - **One topic per pull request.** Two small ones are read sooner than one big one.
 - Say what changes, why, and how you know that it works. The form asks for it.
-- Add a test if something can be tested. A test that cannot run must say `skipped: why`.
+- Add a test if something can be tested. If it needs the model or a card, mark it
+  `#[ignore = "needs the model and an NVIDIA card"]`.
 - New crates only after asking: there is one now, and few of them keep Murmur small and quick to
   build.
 - Write plainly. Comments say why, not what.

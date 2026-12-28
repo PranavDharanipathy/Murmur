@@ -1,5 +1,5 @@
-//! Checks of the whole engine. They need the model (MURMUR_MODEL, or ../models/nano next to the
-//! repository) and an NVIDIA card, and are skipped without them.
+//! Checks of the whole engine. They need the model (MURMUR_MODEL, or `models/nano` beside the
+//! repository) and an NVIDIA card, so they only run with `--include-ignored`.
 
 mod common;
 
@@ -8,8 +8,9 @@ use nano::engine::{MOST, PROMPT};
 
 /// One test, because loading the model takes seconds and the card should have one user.
 #[test]
+#[ignore = "needs the model and an NVIDIA card"]
 fn engine() {
-    let Some(mut e) = open() else { return };
+    let mut e = open();
     let speech = speech();
 
     // Without any tolerance, drafts of any kind and early hearing never change the text

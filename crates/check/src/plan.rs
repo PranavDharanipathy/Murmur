@@ -16,7 +16,8 @@
 //!   a program `crate/bin`, or `crate/bin/NAME` if the crate has several.
 //! - `@need name | VARIABLE | path`: something outside the project. Tests that need it find its
 //!   place in the variable; the path counts if the variable is not set. The need `card` is known:
-//!   the graphics card, for one test program at a time.
+//!   the graphics card, for one test program at a time. If all needs of a test program are there,
+//!   its `#[ignore]`d tests run too. If one is missing, they stay out and nothing is proved.
 //! - `@program name | command`: another program that `ready` starts every time, and that must
 //!   end well. `{message}` stands for the file given with --message, if any.
 

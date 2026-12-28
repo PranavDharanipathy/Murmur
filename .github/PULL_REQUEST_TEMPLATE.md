@@ -4,7 +4,7 @@
 
 
 **How do you know that it works?**
-<!-- The commands you ran and what they said. Tests that said "skipped" belong here too. -->
+<!-- The commands you ran and what they said. Say too if the tests that need a card did not run. -->
 
 
 **Card and driver, if you tested on one:**

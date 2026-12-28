@@ -135,7 +135,7 @@ fn an_input_changed_during_the_run_is_not_remembered() {
 
 /// Not a test: programs for the checks below, started as `this test file helper_... `.
 #[test]
-#[ignore]
+#[ignore = "started by other tests"]
 fn helper_meet() {
     // passes only if two of these run at the same time
     fs::write(format!("{}.here", std::process::id()), "").unwrap();
@@ -151,7 +151,7 @@ fn helper_meet() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "started by other tests"]
 fn helper_child_that_stays() {
     // a program started by the check, which would go on writing after the check is stopped
     let me = std::env::current_exe().unwrap();
@@ -160,7 +160,7 @@ fn helper_child_that_stays() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "started by other tests"]
 fn helper_writes_for_ever() {
     for n in 0..u64::MAX {
         fs::write("alive", n.to_string()).unwrap();
@@ -267,7 +267,7 @@ fn a_wrong_proof_is_found_and_ends() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "started by other tests"]
 fn helper_slow() {
     std::thread::sleep(std::time::Duration::from_millis(300));
 }
@@ -293,7 +293,7 @@ fn a_change_that_is_undone_meanwhile_is_seen() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "started by other tests"]
 fn helper_changes_and_undoes() {
     let open = || fs::OpenOptions::new().write(true).open("in.x").unwrap();
     let time = fs::metadata("in.x").unwrap().modified().unwrap();

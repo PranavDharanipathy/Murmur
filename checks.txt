@@ -6,7 +6,7 @@
 @need replies | MURMUR_REPLIES | ../speech/replies
 @need compiler | MURMUR_NVRTC | ../venv-oa/Lib/site-packages/torch/lib/nvrtc*.dll
 @test nano/engine | card model compiler |
-@test nano/honest | card model compiler replies |
+@test nano/made_up_words | card model compiler replies |
 @test nano/tokenizer | model |
 @test words/names | | lab/murmur/*.json
 @test words/python | | lab/murmur/*.json

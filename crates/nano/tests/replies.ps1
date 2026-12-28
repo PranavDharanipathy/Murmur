@@ -1,5 +1,5 @@
 # Speaks short answers and pairs of opposite sentences with the installed Windows voices, for
-# tests/honest.rs. Nothing is played aloud. The sound stays outside the repository.
+# tests/made_up_words.rs. Nothing is played aloud. The sound stays outside the repository.
 # usage: powershell -File crates/nano/tests/replies.ps1 ../speech/replies
 param([string]$out)
 Add-Type -AssemblyName System.Speech
