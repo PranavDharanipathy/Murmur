@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: A question, or help with setting Murmur up
+  - name: Question, or help with installing Murmur
     url: https://github.com/PranavDharanipathy/Murmur/discussions
-    about: Ask in the discussions. Every question is welcome.
-  - name: A security problem
+    about: Ask in the discussions. All questions are welcome.
+  - name: Security problem
     url: https://github.com/PranavDharanipathy/Murmur/security/advisories/new
-    about: Please tell it privately here, not in a public issue.
+    about: Please report it privately here, not in a public issue.
