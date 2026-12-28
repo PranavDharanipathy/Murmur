@@ -28,8 +28,8 @@ whole port: a single kernel, a microphone driver, or a report of what fails firs
 | names, numbers | `crates/words` | nothing |
 | setup, sound files, folders | `crates/murmur` | Windows |
 
-All crates compile on Linux, and CI runs the tests that do not need a card there. `crates/check`, a tool for
-the maintainer, compiles there too but only works on Windows.
+All crates are meant to compile on Linux, and CI runs the tests that do not need a card there. `crates/check`,
+a tool for the maintainer, compiles there too but only works on Windows.
 
 ## What the engine needs from a graphics layer
 
@@ -75,7 +75,7 @@ This is the easiest port, because the kernels stay as they are.
 
 1. **Driver and compiler.** `gpu.rs` has a Linux part. It opens `libcuda.so.1` through `dlopen`, and NVIDIA's
    compiler (`libnvrtc-builtins.so.12.*` first, then `libnvrtc.so.12`) from the folder in `MURMUR_NVRTC`. **It
-   was written from the documentation. It compiles on Linux, but nobody has run it on a card.** The two files
+   was written from the documentation. CI compiles it on Linux, but nobody has run it on a card.** The two files
    are in NVIDIA's package [nvidia-cuda-nvrtc-cu12](https://pypi.org/project/nvidia-cuda-nvrtc-cu12/) for
    Linux.
 2. **First test:** with the model in a folder and both variables set, run

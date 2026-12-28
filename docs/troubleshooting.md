@@ -215,6 +215,6 @@ at pauses. Plug the laptop in, or see `--rest` and `--captions` in [the commands
 Ask in the [discussions](https://github.com/PranavDharanipathy/Murmur/discussions), or open an
 [issue](https://github.com/PranavDharanipathy/Murmur/issues/new/choose). Include what you typed, the whole
 error message and the output of `murmur doctor`. Both places are public, so leave out private recordings,
-private text and your user name. I work on Murmur in my free time, so an answer can take a few days.
+private text and your user name. Murmur has only one maintainer, so an answer can take a while.
 
 Questions about faster-whisper itself belong in [that project](https://github.com/SYSTRAN/faster-whisper).

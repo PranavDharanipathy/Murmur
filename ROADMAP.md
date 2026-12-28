@@ -14,8 +14,8 @@ Murmur works on Windows 11 with an NVIDIA card, in English. It has been tested o
 
 ## Next
 
-3. **Linux with an NVIDIA card.** Everything compiles, and the code that loads the driver is written, but it
-   has never run on a card. After that come the microphone, setup and a download.
+3. **Linux with an NVIDIA card.** The code that loads the driver is written, and CI compiles
+   everything on Linux, but it has never run on a card. After that come the microphone, setup and a download.
 4. **Dictating into other programs.** This has not been started. How it should work needs discussion first.
 5. **Older NVIDIA cards** (RTX 20 and earlier), which lack an instruction that the kernels use.
 

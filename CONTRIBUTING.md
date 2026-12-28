@@ -25,7 +25,8 @@ build tools. rustup installs the right version of Rust by itself.
     cd Murmur
     cargo test --workspace --locked
 
-This works without a graphics card and without the speech model, on Windows and Linux.
+This works on Windows without a graphics card and without the speech model. It should work on Linux too; CI
+checks that.
 
 ## Checks
 
@@ -47,7 +48,8 @@ them.
 | `nano`, `tests/engine.rs` and `tests/made_up_words.rs` | an NVIDIA card, the model and NVIDIA's compiler |
 
 Tests that need the model or a card are shown as `ignored`, with the reason. So without a card the engine
-itself has **not** been tested. That is fine: say so in the pull request, and I will run those tests.
+itself has **not** been tested. That is fine: say so in the pull request. They have to be run before
+a release.
 
 [AGENTS.md](AGENTS.md) has a map of the code. It also describes `crates/check`, a tool for the maintainer that
 needs folders you do not have. You can ignore it.
@@ -125,8 +127,9 @@ me:
   you submit.
 
 I am the only maintainer at the moment. I decide what gets merged, and if I decline something I will explain
-why. I work on Murmur in my free time, and I try to answer within a week. If you have not heard back by then,
-please send a reminder. If you would like to look after a part of Murmur, such as the Linux port, let me know.
+why. An answer can take a while. If you have not heard back after two weeks, please send a reminder. If you
+would like to look after a part of Murmur, such as the Linux port, let me
+know.
 
 ### Running someone else's pull request
 

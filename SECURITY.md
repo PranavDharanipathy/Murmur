@@ -7,8 +7,8 @@ this repository. Only you and the maintainer can see the report.
 Describe what an attacker could do and how to reproduce it, and include the version (`murmur --version`).
 Please leave out private recordings.
 
-I work on Murmur alone in my free time. I try to answer within a week, but I cannot promise it. When there is
-a fix, I will credit you by name if you would like that.
+Murmur has only one maintainer, so an answer can take a while. When there is a fix, you can be credited by
+name if you would like that.
 
 Only the newest release gets security fixes.
 
