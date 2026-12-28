@@ -128,9 +128,9 @@ Murmur for the NVIDIA GeForce RTX 5070 Laptop GPU. This will be downloaded:
   the speech model, 922 MB, from https://github.com/PranavDharanipathy/Murmur/releases/download/model-1
     by Cohere (Apache License 2.0), changed by Murmur (CC BY-SA 4.0); see NOTICE.txt beside it
   NVIDIA's kernel compiler, 76 MB, from https://files.pythonhosted.org/packages/...
-    NVIDIA's terms cover it: https://docs.nvidia.com/cuda/eula/
+    NVIDIA's terms cover it, and only an adult may accept them: https://docs.nvidia.com/cuda/eula/
 It goes into %LOCALAPPDATA%\Murmur.
-Go on? [y/N]
+Do you accept NVIDIA's terms, and shall Murmur go on? [y/N]
 ```
 
 An agent, **after the person's yes**, because nobody can answer a question there:

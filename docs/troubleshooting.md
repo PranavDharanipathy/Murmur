@@ -114,7 +114,7 @@ Then open a new window.
 
 ### A file is not Murmur's
 
-In Murmur's folder lies a file that has the right name but that Murmur did not make. It never replaces such a
+In Murmur's folder lies a file that has the name of one of its files, or of a half-finished download, but that Murmur did not make. It never replaces such a
 file. Move it away, then run `murmur setup`.
 
 ## The model or the compiler (4)

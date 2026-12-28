@@ -38,7 +38,7 @@ These numbers will keep their meaning.
 | code | meaning | next step |
 |---|---|---|
 | 0 | all is well. Also: nobody speaks in the file | |
-| 1 | something unexpected, for example a full disk; or the answer to `setup` was no | read the message, then `murmur doctor` |
+| 1 | something unexpected, for example a full disk; the text is complete but `FILE` could not be replaced (the message says where the text is); or the answer to `setup` was no | read the message, then `murmur doctor` |
 | 2 | wrong arguments, a names file or output file that cannot be used, a wrong address in `MURMUR_DOWNLOADS`, or no console and no `--yes` | read `next:`, or `murmur COMMAND --help` |
 | 3 | no suitable NVIDIA card or driver, or too little free memory on the card | newest driver, or close other programs that use the card |
 | 4 | the model or the compiler is missing or damaged | `murmur setup` |
@@ -91,7 +91,7 @@ an adult may do. If everything is there, it only checks and tests.
 | `progress` | `file`, `bytes` so far, `of`. At most every 5 seconds, and at the end of a file |
 | `trouble` | `file`, `message`. It tries again by itself |
 | `file` | `file`, `bytes`: this one is there and right |
-| `prepare` | the card is being prepared |
+| `prepare` | the card is being prepared. `seconds` is 0 at first, and it comes again every 10 seconds until `done` |
 | `done` | `downloaded` (false if all was there), `prepare_seconds` |
 
 ## murmur transcribe
@@ -144,6 +144,7 @@ standard output.
 
 If nobody speaks in a file, there is no text and the exit code is 0. A `note:` on standard error says so;
 with `--json` there is no note, but `segments` is 0.
+A `note:` also tells when the end of a file seems to be missing, but not for every kind of file.
 
 ### A file with names
 
