@@ -249,7 +249,12 @@ type Names = Vec<(String, Vec<String>)>;
 fn names(file: &Path) -> Result<Names> {
     let text = read_text(file).map_err(|e| {
         let what = format!("cannot read the names in {}: {e}", shown(file));
-        Stop::new(Code::Arguments, what, "save it as plain text in UTF-8, with a name on each line")
+        let next = if file.exists() {
+            "save it as plain text in UTF-8, with a name on each line"
+        } else {
+            "give the whole path, in quotation marks if it has spaces"
+        };
+        Stop::new(Code::Arguments, what, next)
     })?;
     let (names, said) = read_names(&text);
     let ways = |n: &String| said.iter().find(|s| s.0 == *n).map(|s| s.1.clone());
