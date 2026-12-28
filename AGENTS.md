@@ -18,6 +18,7 @@ which also holds the rules for measurements.
 | `crates/bench` | the comparison with other engines |
 | `crates/check`, `crates/privacy` | the maintainer's checks before a commit |
 | `lab` | the report, results, word lists, and `baseline.py`, which runs faster-whisper for comparisons |
+| `lab/check_yourself.py`, `lab/recount.py` | for doubters: Murmur measured from outside, and the numbers of the pages counted again. After a change to a number run `python lab/recount.py --write` |
 | `legacy/faster-whisper` | the project that Murmur began from; nothing in Murmur is built from it |
 | `docs` | how to install and use Murmur, and [how to bring it to other hardware](docs/porting.md) |
 

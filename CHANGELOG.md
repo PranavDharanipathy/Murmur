@@ -53,10 +53,12 @@ kernel compiler (76 MB, from NVIDIA's package on PyPI, under NVIDIA's terms). It
 
 ### How fast, and how right
 
-On that laptop, one short phrase of a business call at a time, in turns with faster-whisper and its model
-large-v3-turbo: typically 4.7 ms in place of 211.4, and 7.5 in place of 280.8 where the slowest 5% begin, with 518
-wrong words of 4990 in place of 695.
-[All numbers, and what they do not show](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md).
+On that laptop, beside faster-whisper with its model large-v3-turbo and both loaded: 55 minutes of books
+read aloud took 7 seconds, with loading apart; faster-whisper took 36 to 68 seconds. Fewer words differed
+from the right text, which is mostly the merit of the model that Murmur's comes from.
+
+- [All numbers, and what they do not show](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md)
+- [How to check them, and the other claims, yourself](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md)
 
 ### Check your download
 
