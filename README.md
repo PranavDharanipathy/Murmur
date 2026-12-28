@@ -171,10 +171,10 @@ It began as a copy of [faster-whisper](https://github.com/SYSTRAN/faster-whisper
 `crates/` is new. faster-whisper's Python library is still in
 [`legacy/faster-whisper`](legacy/faster-whisper/README.md), for comparisons. Murmur finds speech with [Silero
 VAD](https://github.com/snakers4/silero-vad) by the Silero Team, and uses text rules from OpenAI's
-[Whisper](https://github.com/openai/whisper). The speech model is a separate download, a modified version of [Cohere Transcribe 2.0
-Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere and Cohere Labs. Cohere's part
-is under Apache 2.0, and Murmur's changes are under CC BY-SA 4.0. The model was trained further on
-[Earnings-22](https://github.com/revdotcom/speech-datasets/tree/main/earnings22) by Rev and
+[Whisper](https://github.com/openai/whisper). The speech model is a separate download, a modified version of
+[Cohere Transcribe 2.0 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere and
+Cohere Labs. Cohere's part is under Apache 2.0, and Murmur's changes are under CC BY-SA 4.0. The model was
+trained further on [Earnings-22](https://github.com/revdotcom/speech-datasets/tree/main/earnings22) by Rev and
 [LibriSpeech](https://www.openslr.org/12) by V. Panayotov, G. Chen, D. Povey and S. Khudanpur. NVIDIA's kernel
 compiler is under NVIDIA's own terms and is not part of Murmur.
 

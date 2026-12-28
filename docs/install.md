@@ -115,9 +115,9 @@ them.
 
 Setup then verifies every file and prepares Murmur for your card. On the test laptop the preparation usually
 took 5 to 15 seconds, but the first one can take a minute or longer: one took 55 seconds, and another more
-than a minute while the laptop was busy. When it says `Murmur is ready.`, you are done. If a new window would
-not find the command `murmur`, the last lines show the full path. If you run setup again later, it only checks
-the files and downloads nothing.
+than a minute while the laptop was busy. When it says `Murmur is ready.`, you are done. If this
+window does not find the command `murmur`, the last lines show the full path. If you run setup again later, it
+only checks the files and downloads nothing.
 
 ## 4. Check that it works
 
@@ -263,7 +263,7 @@ murmur uninstall
    and asks before it deletes them. It leaves all other files alone. `--dry-run` only shows the list, and
    `--keep-model` keeps the speech model.
 2. The installer's `-Uninstall` deletes the program and its entry in your PATH. If you installed with `-To
-   FOLDER`, add that here too. `murmur uninstall` prints the right command at the end. If it says "Murmur is
+   FOLDER`, add that here too. After deleting files, `murmur uninstall` prints the right command. If it says "Murmur is
    not installed in", nothing was deleted, even though the exit code is 0: check which folder you chose with
    `-To`.
 

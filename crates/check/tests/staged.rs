@@ -139,7 +139,9 @@ fn a_conflict_is_never_ready() {
     d.git("checkout -q -");
     d.write("a.txt2", "good one");
     d.git("commit -q -a -m three");
-    let merge = Command::new("git").args(["merge", "-q", "other"]).current_dir(&d.0).output();
+    // Not d.git(), because it fails. The name is for computers where git has none, such as in CI
+    let who = ["-c", "user.name=t", "-c", "user.email=t"];
+    let merge = Command::new("git").args(who).args(["merge", "-q", "other"]).current_dir(&d.0).output();
     assert!(!merge.unwrap().status.success());
     d.expect("ready", 2, "a.txt2 has a conflict");
 }
