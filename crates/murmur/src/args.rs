@@ -72,7 +72,8 @@ English only. `*` and `?` in the name of a file stand for other letters: *.mp3
 
   --json          one JSON object on each line: every piece with its start and end in seconds, then
                   the whole file. Plain ASCII, so that every program reads it right
-  --output FILE   writes to this file instead of the screen
+  --output FILE   writes to this file instead of the screen. If the work breaks off, the text that
+                  was written stays beside it, and a line `kept:` says where
   --names FILE    names to expect, one per line, with how they are said: Caoimhe = kweeva
 
 The text is UTF-8. Windows PowerShell 5.1 spoils letters such as \u{e9} if it passes the text on, with

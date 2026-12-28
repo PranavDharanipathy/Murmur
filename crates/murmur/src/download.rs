@@ -130,9 +130,10 @@ impl Download<'_> {
         Err(Broke::Never(network(format!("{} sends us round in circles", url.host))))
     }
 
-    /// One request, whose answer goes to the end of the file. What is there already stays, whatever
-    /// the answer is: up to a gigabyte was fetched for it. `whole`: asks for all of the file again,
-    /// and only takes what is still missing.
+    /// One request, whose answer goes to the end of the file. What is there already, up to a
+    /// gigabyte, stays when the answer is something else. `whole`: asks for all of the file again, and
+    /// only takes what is still missing. Only then, and only if the server sends a file of exactly the
+    /// right size that differs, what is there counts as damaged from the first difference on.
     fn one(
         &mut self,
         url: &Url,
@@ -176,6 +177,11 @@ impl Download<'_> {
         to.seek(SeekFrom::Start(at)).map_err(write)?;
         let mut part = vec![0; 256 << 10];
         let mut there = vec![0; if at < have { part.len() } else { 0 }];
+        if at < have {
+            // that brings nothing new for a while
+            let what = format!("{} sends all of it again; what is there is compared", url.host);
+            (self.trouble)(&what);
+        }
         loop {
             let count = match reply.body.read(&mut part) {
                 Ok(0) if at == file.size => return Ok(()),
@@ -210,9 +216,7 @@ impl Download<'_> {
             let new = have.saturating_sub(at).min(count as u64) as usize;
             to.write_all(&part[new..count]).map_err(write)?;
             at += count as u64;
-            if at > have {
-                (self.progress)(at);
-            }
+            (self.progress)(at.max(have));
         }
     }
 }

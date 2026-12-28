@@ -1,7 +1,7 @@
 //! Sound files, read piece by piece as one channel at 16 kHz, so that their length does not matter.
 
 use crate::end::{Code, Result, Stop};
-use crate::folders::shown;
+use crate::folders::shown_file;
 use crate::media::Media;
 use crate::resample::Resampler;
 use crate::wav::{NotOurs, Wav};
@@ -95,7 +95,7 @@ pub fn all_named(names: &[PathBuf]) -> Vec<PathBuf> {
 
 impl Sound {
     pub fn open(path: &Path) -> Result<Sound> {
-        let name = shown(path);
+        let name = shown_file(path);
         let look = |what: String| Stop::new(Code::Sound, what, "check the name of the file");
         let about = std::fs::metadata(path).map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidFilename => Stop::new(

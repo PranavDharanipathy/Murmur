@@ -3,13 +3,15 @@
 //! the exit code stays the right one.
 
 use crate::end::Stop;
+use live::system::Output;
 use serde_json::Value;
 use std::fmt::Display;
 use std::io::Write;
 
 /// A line on the standard output: what was asked for.
 pub fn out(text: impl Display) {
-    let _ = writeln!(std::io::stdout(), "{text}");
+    let mut to = Output;
+    let _ = to.write_all(format!("{text}\n").as_bytes()).and_then(|()| to.flush());
 }
 
 /// A line on the standard error: everything else.

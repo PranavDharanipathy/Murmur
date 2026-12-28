@@ -183,7 +183,7 @@ pub fn check(args: &Args) -> Result<(), Trouble> {
 
 /// println! would end the program if the console is gone, in the middle of its work.
 fn say(text: &str) {
-    let mut to = std::io::stdout();
+    let mut to = system::Output;
     let _ = to.write_all(text.as_bytes()).and_then(|()| to.flush());
 }
 

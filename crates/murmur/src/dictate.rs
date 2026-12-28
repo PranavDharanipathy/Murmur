@@ -4,9 +4,11 @@ use crate::end::{Code, Result, Stop};
 use crate::files::List;
 use crate::folders::Folders;
 use crate::open;
+use crate::transcribe::names;
 use live::dictate::{Args, Trouble, check, dictate};
 use live::run::Open;
 use live::work::Engine;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 pub fn run(options: Vec<String>) -> Result<()> {
@@ -15,7 +17,8 @@ pub fn run(options: Vec<String>) -> Result<()> {
     if let Some(plain) = args.plain.first() {
         return Err(wrong(format!("dictate takes no {plain}")));
     }
-    let (names, keep_common) = (args.names().map_err(wrong)?, args.keep_common().map_err(wrong)?);
+    let (names, keep_common) =
+        (names(args.get("--names").map(Path::new))?, args.keep_common().map_err(wrong)?);
     let of = |trouble, why: Option<Stop>| match trouble {
         Trouble::Use(e) => wrong(e),
         Trouble::Engine(e) => why.unwrap_or_else(|| Stop::odd(e)),

@@ -100,6 +100,34 @@ fn mistakes_have_their_numbers_and_the_next_command() {
     assert!(!home.0.join("home").exists());
 }
 
+/// The decoder of Windows for Dolby sound prints what it does. The tone was made with ffmpeg.
+#[cfg(windows)]
+#[test]
+fn nothing_of_a_decoder_comes_into_the_output() {
+    use std::path::Path;
+    const HERE: &str = "MURMUR_TEST_DECODES";
+    if std::env::var_os(HERE).is_some() {
+        // the program below, which begins as murmur does
+        live::system::keep_output();
+        let tone = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/tone.ac3");
+        let sound = murmur::sound::Sound::open(Path::new(tone)).and_then(|s| s.all());
+        murmur::say::out(format!("read: {}", sound.is_ok_and(|s| s.len() > 1000)));
+        return;
+    }
+    let mut test = Command::new(std::env::current_exe().unwrap());
+    test.args(["--exact", "nothing_of_a_decoder_comes_into_the_output", "--nocapture"]);
+    let (code, out, _) = texts(&test.env(HERE, "1").output().unwrap());
+    assert_eq!(code, Some(0));
+    // some editions of Windows have no such decoder
+    let ours = |l: &str| ["read: true", "read: false"].contains(&l) || l.trim().is_empty();
+    let strange: Vec<&str> =
+        out.lines().filter(|l| !ours(l) && !l.starts_with("running 1 test")).collect();
+    assert!(out.contains("read: ") && strange.is_empty(), "{out}");
+    if out.contains("read: false") {
+        println!("skipped: this Windows has no decoder for Dolby sound");
+    }
+}
+
 /// As with `murmur --help | more` that is closed, or a program that stops reading.
 #[test]
 fn a_reader_that_is_gone_changes_no_exit_code() {

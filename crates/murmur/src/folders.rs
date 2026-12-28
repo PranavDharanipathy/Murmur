@@ -78,6 +78,11 @@ pub fn shown(path: &Path) -> String {
     Hides::from(|name| std::env::var_os(name)).path(path)
 }
 
+/// The same for a file that a person named: its own name stays as it is, whatever is in it.
+pub fn shown_file(path: &Path) -> String {
+    Hides::from(|name| std::env::var_os(name)).file(path)
+}
+
 /// The same for a text that may have paths in it, such as an error of the engine.
 pub fn without_names(text: &str) -> String {
     Hides::from(|name| std::env::var_os(name)).text(text, false)
@@ -163,6 +168,17 @@ impl Hides {
         hidden
     }
 
+    fn file(&self, path: &Path) -> String {
+        let (all, text) = (self.path(path), plain(path));
+        let at = text.rfind(is_slash).map_or(0, |i| i + 1);
+        let (folder, name) = text.split_at(at);
+        // a disk, or a folder that has a word of its own
+        if name.is_empty() || self.places.iter().any(|(word, _)| all == format!("%{word}%")) {
+            return all;
+        }
+        if folder.is_empty() { text } else { self.path(Path::new(folder)) + name }
+    }
+
     /// `is_path`: all of it is one path. Otherwise names are only hidden where a path seems to be.
     fn text(&self, text: &str, is_path: bool) -> String {
         let text: Vec<char> = text.chars().collect();
@@ -203,7 +219,7 @@ impl Hides {
                 let end = end.unwrap_or(rest.len());
                 let name: String = rest[..end].iter().collect();
                 if end > 0 && !name.eq_ignore_ascii_case("public") && !name.starts_with('%') {
-                    out += PERSON;
+                    out += "..."; // not the folder that %USERNAME% stands for
                     at += end;
                     continue;
                 }
@@ -269,14 +285,25 @@ mod tests {
             (r"D:\zoe q\model", r"D:\%USERNAME%\model"),
             (r"D:\old zoe q-2\model", r"D:\old %USERNAME%-2\model"),
             (r"D:\of_zoeq.home\a", r"D:\of_%USERNAME%\a"),
-            (r"C:\@\zoeq.HOME2\a", r"C:\@\%USERNAME%\a"),
-            (r"C:\@\ZOEQ+1.HOM\a", r"C:\@\%USERNAME%\a"),
-            (r"C:\@\Somebody Else\a", r"C:\@\%USERNAME%\a"),
+            (r"C:\@\zoeq.HOME2\a", r"C:\@\...\a"),
+            (r"C:\@\ZOEQ+1.HOM\a", r"C:\@\...\a"),
+            (r"C:\@\Somebody Else\a", r"C:\@\...\a"),
             (r"C:\@\Public\a", r"C:\@\Public\a"),
             (r"D:\models\a", r"D:\models\a"),
         ] {
             let (path, seen) = (real_form(path), real_form(seen));
             assert_eq!(hides.path(Path::new(&path)), seen, "{path}");
+        }
+        for (path, seen) in [
+            (r"C:\@\zoeq.HOME\talk with zoe q.mp3", r"%USERPROFILE%\talk with zoe q.mp3"),
+            (r"D:\zoe q\zoe q.mp3", r"D:\%USERNAME%\zoe q.mp3"),
+            ("zoe q.mp3", "zoe q.mp3"),
+            ("zoe q/zoe q.mp3", "%USERNAME%/zoe q.mp3"),
+            (r"C:\@\zoeq.HOME", "%USERPROFILE%"),
+            ("D:\\", "D:\\"),
+        ] {
+            let (path, seen) = (real_form(path), real_form(seen));
+            assert_eq!(hides.file(Path::new(&path)), seen, "{path}");
         }
         let text = r#"C:\@\zoeq.HOME\m\a.bin: not found (in "D:/Zoe Q/x", asked by Zoe Q)"#;
         let seen = r#"%USERPROFILE%\m\a.bin: not found (in "D:/%USERNAME%/x", asked by Zoe Q)"#;

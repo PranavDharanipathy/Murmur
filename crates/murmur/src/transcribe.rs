@@ -3,9 +3,9 @@
 use crate::cut::{Cutter, Piece, RATE, Rules, quietest};
 use crate::end::{Code, Result, SCHEMA, Stop, of_file};
 use crate::files::List;
-use crate::folders::{Folders, shown};
+use crate::folders::{Folders, shown_file};
 use crate::sound::{self, Sound};
-use crate::system::unfinished;
+use crate::system::{Unfinished, unfinished, unfinished_has_text};
 use crate::{open, say};
 use live::hear::Detector;
 use live::texts::{read_names, read_text, stuck};
@@ -90,14 +90,14 @@ pub fn transcribe(
                     }
                 }
                 Ok(Message::End(0, _)) => {
-                    let what = format!("{} has no sound in it", shown(path));
+                    let what = format!("{} has no sound in it", shown_file(path));
                     return Err(Stop::new(Code::Sound, what, "check the file in a media player"));
                 }
                 Ok(Message::End(samples, note)) => {
                     return Ok(Done { seconds: samples as f64 / RATE as f64, note });
                 }
                 Ok(Message::Failed(stop)) => return Err(stop),
-                Err(_) => return Err(Stop::odd(format!("reading {} ended", shown(path)))),
+                Err(_) => return Err(Stop::odd(format!("reading {} ended", shown_file(path)))),
             }
         }
     })
@@ -129,15 +129,21 @@ struct Output {
     to: Box<dyn Write>,
     /// Where the text is until then, and its name.
     file: Option<(PathBuf, PathBuf)>,
-    /// Whether all the text of at least one sound file is in it.
+    /// Whether a text is in it, which must not be lost.
     worth: bool,
+    /// Whether at least one sound file was read to its end.
+    done: bool,
+    /// Whether one broke off after a part of its text was written.
+    partial: bool,
 }
 
 /// Whether this is no file on a disk but a device, such as NUL, which knows no other names.
 fn is_device(path: &Path) -> bool {
     if cfg!(windows) {
-        std::path::absolute(path)
-            .is_ok_and(|p| p.as_os_str().to_string_lossy().starts_with(r"\\.\"))
+        let whole = std::path::absolute(path).unwrap_or_default();
+        // \\.\C:\a.txt is a file, only written in an unusual way
+        let is_disk = |rest: &str| rest.chars().nth(1) == Some(':');
+        whole.to_string_lossy().strip_prefix(r"\\.\").is_some_and(|rest| !is_disk(rest))
     } else {
         std::fs::metadata(path).is_ok_and(|m| !m.is_file() && !m.is_dir())
     }
@@ -166,26 +172,28 @@ fn replaceable(file: &Path) -> std::result::Result<(), &'static str> {
 }
 
 impl Output {
-    fn open(file: Option<&Path>) -> Result<Output> {
+    /// `json`: whether troubles are also told as JSON.
+    fn open(file: Option<&Path>, json: bool) -> Result<Output> {
+        let new = |to, file| Output { to, file, worth: false, done: false, partial: false };
         let Some(file) = file else {
-            return Ok(Output { to: Box::new(std::io::stdout()), file: None, worth: false });
+            return Ok(new(Box::new(live::system::Output), None));
         };
         let cannot = |path: &Path, why: &dyn std::fmt::Display| {
-            let what = format!("cannot write {}: {why}", shown(path));
+            let what = format!("cannot write {}: {why}", shown_file(path));
             Stop::new(Code::Arguments, what, "choose another file with --output")
         };
         if is_device(file) {
             let to = std::fs::OpenOptions::new().write(true).open(file);
             let to = Box::new(to.map_err(|e| cannot(file, &e))?);
-            return Ok(Output { to, file: None, worth: false });
+            return Ok(new(to, None));
         }
         replaceable(file).map_err(|why| cannot(file, &why))?;
         let mut aside = file.as_os_str().to_os_string();
         aside.push(format!(".{}.part", std::process::id()));
         let aside = PathBuf::from(aside);
         let to = std::fs::File::create_new(&aside).map_err(|e| cannot(&aside, &e))?;
-        unfinished(Some(aside.clone()));
-        Ok(Output { to: Box::new(to), file: Some((aside, file.into())), worth: false })
+        unfinished(Some(Unfinished { path: aside.clone(), worth: false, json }));
+        Ok(new(Box::new(to), Some((aside, file.into()))))
     }
 
     fn line(&mut self, line: &str) -> Result<()> {
@@ -199,6 +207,15 @@ impl Output {
         })
     }
 
+    /// A line with what somebody said.
+    fn text(&mut self, line: &str) -> Result<()> {
+        self.line(line)?;
+        if !std::mem::replace(&mut self.worth, true) && self.file.is_some() {
+            unfinished_has_text();
+        }
+        Ok(())
+    }
+
     /// Gives the file its name.
     fn end(mut self) -> Result<()> {
         self.to = Box::new(std::io::sink()); // closes the file
@@ -209,19 +226,26 @@ impl Output {
             if std::fs::rename(&aside, &file).is_ok() {
                 return Ok(());
             }
+            if !aside.exists() {
+                break;
+            }
             std::thread::sleep(std::time::Duration::from_millis(wait));
         }
         std::fs::rename(&aside, &file).map_err(|e| {
+            if !aside.exists() {
+                let what = format!("the text is lost: {} is gone", shown_file(&aside));
+                return Stop::new(Code::Unexpected, what, "run the same command again");
+            }
             let why = replaceable(&file).err().map_or(e.to_string(), String::from);
-            let (file, aside) = (shown(&file), shown(&aside));
-            let what = format!(
-                "the text is complete, but {file} cannot be replaced: {why}. The text is in {aside}"
-            );
-            Stop::new(Code::Unexpected, what, format!("give {aside} another name"))
+            let file = shown_file(&file);
+            let what = format!("the text is complete, but {file} cannot be replaced: {why}");
+            let stop = Stop::new(Code::Unexpected, what, "give the kept file another name");
+            Stop { kept: std::path::absolute(&aside).ok(), ..stop }
         })
     }
 
-    /// Something went wrong for good. The text of files that were done by then stays.
+    /// Something broke off. The text that was written by then stays, but it does not get the name:
+    /// a part of a text must not take the place of an older file unseen.
     fn broken(mut self, stop: Stop) -> Stop {
         if !self.worth {
             return stop;
@@ -229,8 +253,12 @@ impl Output {
         self.to = Box::new(std::io::sink());
         let Some((aside, _)) = self.file.take() else { return stop };
         unfinished(None);
-        let what = format!("{}. The text up to there is in {}", stop.what, shown(&aside));
-        Stop { what, ..stop }
+        if !aside.exists() {
+            let what = format!("{}. {} is gone, with the text", stop.what, shown_file(&aside));
+            return Stop { what, ..stop };
+        }
+        let what = format!("{}. The text that was written is kept", stop.what);
+        Stop { what, kept: std::path::absolute(&aside).ok(), ..stop }
     }
 }
 
@@ -244,11 +272,13 @@ impl Drop for Output {
     }
 }
 
-type Names = Vec<(String, Vec<String>)>;
+pub type Names = Vec<(String, Vec<String>)>;
 
-fn names(file: &Path) -> Result<Names> {
+/// The expected names, each with how it is said.
+pub fn names(file: Option<&Path>) -> Result<Names> {
+    let Some(file) = file else { return Ok(vec![]) };
     let text = read_text(file).map_err(|e| {
-        let what = format!("cannot read the names in {}: {e}", shown(file));
+        let what = format!("cannot read the names in {}: {e}", shown_file(file));
         let next = if file.exists() {
             "save it as plain text in UTF-8, with a name on each line"
         } else {
@@ -264,7 +294,7 @@ fn names(file: &Path) -> Result<Names> {
 /// Writes the text of every file. A file that cannot be read does not stop the others; then the
 /// first trouble comes back at the end.
 pub fn run(options: &Options) -> Result<()> {
-    let names = options.names.as_deref().map_or(Ok(vec![]), names)?;
+    let names = names(options.names.as_deref())?;
     let files = &sound::all_named(&options.files);
     let same = |a: &Path, b: &Path| {
         std::fs::canonicalize(a).is_ok_and(|a| std::fs::canonicalize(b).is_ok_and(|b| a == b))
@@ -280,11 +310,12 @@ pub fn run(options: &Options) -> Result<()> {
             return Err(Stop::arguments("--output is a folder, not a file", "transcribe"));
         }
     }
-    let mut output = Output::open(options.output.as_deref())?;
+    let mut output = Output::open(options.output.as_deref(), options.json)?;
     match write_all(options, files, &names, &mut output) {
         Ok(None) => output.end(),
         // if nothing at all came out, an older file with this name stays
-        Ok(Some(stop)) if !output.worth => Err(stop),
+        Ok(Some(stop)) if !output.done && !output.partial => Err(stop),
+        Ok(Some(stop)) if output.partial => Err(output.broken(stop)),
         Ok(Some(stop)) => output.end().and(Err(stop)),
         Err(stop) => Err(output.broken(stop)),
     }
@@ -319,14 +350,14 @@ fn write_all(
             let done = transcribe(path, &Rules::default(), &mut |s| murmur.phrase(s), &mut |s| {
                 count += 1;
                 if !options.json {
-                    return output.line(&s.text);
+                    return output.text(&s.text);
                 }
                 let line = json!({
                     "schema": SCHEMA, "type": "segment", "file": file,
                     "start": round(s.start), "end": round(s.end), "text": s.text,
                 });
                 texts.push(s.text);
-                output.line(&say::json(&line))
+                output.text(&say::json(&line))
             });
             match done {
                 Ok(done) => {
@@ -342,11 +373,12 @@ fn write_all(
                         });
                         output.line(&say::json(&line))?;
                     } else if count == 0 {
-                        say::err(format!("note:  nobody speaks in {}", shown(path)));
+                        say::err(format!("note:  nobody speaks in {}", shown_file(path)));
                     }
-                    output.worth = true;
+                    output.done = true;
                 }
                 Err(stop) if stop.code == Code::Sound => {
+                    output.partial |= count > 0;
                     tell(options.json, several, output, path, stop, &mut trouble)?;
                 }
                 Err(stop) => return Err(stop),
@@ -448,26 +480,31 @@ mod tests {
     fn an_output_file_is_whole_or_not_there() {
         let folder = folder("output");
         let file = folder.join("text.txt");
-        let mut output = Output::open(Some(&file)).unwrap();
+        let mut output = Output::open(Some(&file), false).unwrap();
         output.line("one").unwrap();
         assert!(!file.exists());
         drop(output);
         assert_eq!(std::fs::read_dir(&*folder).unwrap().count(), 0);
         for text in ["one", "two"] {
-            let mut output = Output::open(Some(&file)).unwrap();
+            let mut output = Output::open(Some(&file), false).unwrap();
             output.line(text).unwrap();
             output.end().unwrap();
             assert_eq!(std::fs::read_to_string(&file).unwrap(), format!("{text}\n"));
         }
         assert_eq!(std::fs::read_dir(&*folder).unwrap().count(), 1);
-        assert_eq!(Output::open(Some(&folder.join("no/x"))).err().unwrap().code, Code::Arguments);
+        assert_eq!(
+            Output::open(Some(&folder.join("no/x")), false).err().unwrap().code,
+            Code::Arguments
+        );
         // work that was done before something broke is not thrown away
         for (worth, left) in [(false, 1), (true, 2)] {
-            let mut output = Output::open(Some(&file)).unwrap();
+            let mut output = Output::open(Some(&file), false).unwrap();
             output.line("three").unwrap();
             output.worth = worth;
             let stop = output.broken(Stop::odd("broken"));
-            assert_eq!(stop.what.contains(".part"), worth, "{stop}");
+            assert_eq!(stop.to_string().contains("\nkept:  "), worth, "{stop}");
+            assert_eq!(stop.json()["kept"].is_string(), worth);
+            assert!(stop.kept.is_none_or(|k| k.is_absolute() && k.exists()));
             assert_eq!(std::fs::read_dir(&*folder).unwrap().count(), left);
         }
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "two\n");
@@ -488,28 +525,41 @@ mod tests {
         };
         // told before the work begins
         let held = hold();
-        let stop = Output::open(Some(&file)).err().unwrap();
+        let stop = Output::open(Some(&file), false).err().unwrap();
         assert!(stop.code == Code::Arguments && stop.what.contains("has it open"), "{stop}");
         drop(held);
         protect(true);
-        let stop = Output::open(Some(&file)).err().unwrap();
+        let stop = Output::open(Some(&file), false).err().unwrap();
         assert!(stop.what.contains("write-protected"), "{stop}");
         protect(false);
         assert_eq!(std::fs::read_dir(&*folder).unwrap().count(), 1);
         // or while it went on
-        let mut output = Output::open(Some(&file)).unwrap();
+        let mut output = Output::open(Some(&file), false).unwrap();
         output.line("new").unwrap();
         let aside = output.file.clone().unwrap().0;
         let held = hold();
         let stop = output.end().unwrap_err();
-        let name = aside.file_name().unwrap().to_str().unwrap();
-        assert!(stop.what.contains(name) && stop.what.contains("has it open"), "{stop}");
+        assert!(stop.kept.as_ref() == Some(&aside) && stop.what.contains("has it open"), "{stop}");
         drop(held);
         assert_eq!(std::fs::read_to_string(&aside).unwrap(), "new\n");
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "old");
+        std::fs::remove_file(&aside).unwrap();
+        // the file itself is gone
+        let mut output = Output::open(Some(&file), false).unwrap();
+        output.text("new").unwrap();
+        output.to = Box::new(std::io::sink());
+        std::fs::remove_file(&output.file.as_ref().unwrap().0).unwrap();
+        let stop = output.end().unwrap_err();
+        assert!(stop.kept.is_none() && stop.what.contains("is lost"), "{stop}");
+        // an unusual way to write the name of a file
+        let odd = PathBuf::from(format!(r"\\.\{}", file.display()));
+        let mut output = Output::open(Some(&odd), false).unwrap();
+        output.text("x").unwrap();
+        output.end().unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "x\n");
         // a device takes the text as it comes
         for name in ["NUL", "nul", r"\\.\NUL"] {
-            let mut output = Output::open(Some(Path::new(name))).unwrap();
+            let mut output = Output::open(Some(Path::new(name)), false).unwrap();
             assert!(output.file.is_none() && output.line("x").is_ok() && output.end().is_ok());
         }
     }
@@ -519,9 +569,9 @@ mod tests {
         let folder = folder("names");
         let file = folder.join("names.txt");
         std::fs::write(&file, "Kaliko\nCaoimhe = kweeva, keeva\n").unwrap();
-        let got = names(&file).unwrap();
+        let got = names(Some(&file)).unwrap();
         assert_eq!(got[0], ("Kaliko".into(), vec![]));
         assert_eq!(got[1], ("Caoimhe".into(), vec!["kweeva".into(), "keeva".into()]));
-        assert_eq!(names(&folder.join("none")).unwrap_err().code, Code::Arguments);
+        assert_eq!(names(Some(&folder.join("none"))).unwrap_err().code, Code::Arguments);
     }
 }

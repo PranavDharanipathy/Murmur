@@ -1,20 +1,51 @@
 //! Small questions to Windows. On other systems there are no answers.
 
+use crate::end::{Code, Stop};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-/// A file that is still being written, and goes when the person presses Ctrl-C.
-static UNFINISHED: Mutex<Option<PathBuf>> = Mutex::new(None);
+/// A file that is still being written when the person presses Ctrl-C.
+pub struct Unfinished {
+    pub path: PathBuf,
+    /// Whether a text is in it. Then it stays, and its place is told; otherwise it goes.
+    pub worth: bool,
+    /// Whether the place is also told as JSON.
+    pub json: bool,
+}
 
-pub fn unfinished(path: Option<PathBuf>) {
+static UNFINISHED: Mutex<Option<Unfinished>> = Mutex::new(None);
+
+pub fn unfinished(file: Option<Unfinished>) {
     if let Ok(mut u) = UNFINISHED.lock() {
-        *u = path;
+        *u = file;
     }
+}
+
+/// From here on a text is in the unfinished file.
+pub fn unfinished_has_text() {
+    if let Ok(mut u) = UNFINISHED.lock()
+        && let Some(u) = &mut *u
+    {
+        u.worth = true;
+    }
+}
+
+/// What happens to the unfinished file when the program is stopped.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn leave(file: &Unfinished) -> Option<Stop> {
+    if !file.worth {
+        let _ = std::fs::remove_file(&file.path);
+        return None;
+    }
+    let what = "stopped with Ctrl-C. The text that was written is kept";
+    let stop = Stop::new(Code::Stopped, what, "run the command again for the whole text");
+    Some(Stop { kept: std::path::absolute(&file.path).ok(), ..stop })
 }
 
 #[cfg(windows)]
 mod windows {
     use super::UNFINISHED;
+    use crate::say;
     use std::ffi::{CStr, c_char, c_void};
     use std::os::windows::ffi::OsStrExt;
     use std::path::Path;
@@ -77,10 +108,14 @@ mod windows {
     }
 
     extern "system" fn stopped(_: u32) -> i32 {
-        if let Ok(path) = UNFINISHED.try_lock()
-            && let Some(path) = &*path
+        if let Ok(file) = UNFINISHED.try_lock()
+            && let Some(file) = &*file
+            && let Some(stop) = super::leave(file)
         {
-            let _ = std::fs::remove_file(path);
+            if file.json {
+                say::out(say::json(&stop.json()));
+            }
+            say::err(&stop);
         }
         end_now(130)
     }
@@ -180,6 +215,18 @@ pub use other::*;
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_text_stays_after_ctrl_c_and_an_empty_file_goes() {
+        let folder = crate::made::tests::folder("stopped");
+        for worth in [false, true] {
+            let path = folder.join("a.part");
+            std::fs::write(&path, "text").unwrap();
+            let stop = leave(&Unfinished { path: path.clone(), worth, json: false });
+            assert_eq!((path.exists(), stop.is_some()), (worth, worth));
+            assert!(stop.is_none_or(|s| s.code == Code::Stopped && s.kept == Some(path)));
+        }
+    }
 
     #[test]
     fn windows_answers() {

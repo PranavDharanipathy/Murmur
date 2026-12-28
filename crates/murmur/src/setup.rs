@@ -3,7 +3,7 @@
 use crate::download::{Download, part_of};
 use crate::end::{Code, Result, SCHEMA, Stop, of_file};
 use crate::files::{List, State, Wanted};
-use crate::folders::{COMPILER, Folders, MODEL, Place, shown};
+use crate::folders::{COMPILER, Folders, MODEL, Place, shown, without_names};
 use crate::http::{System, Url, Web};
 use crate::inflate::unpack;
 use crate::made::{Lock, Made};
@@ -163,7 +163,7 @@ fn mirror(variable: Option<OsString>) -> Result<Option<String>> {
     let read = text.to_str().ok_or("it has letters that no address has".to_string());
     let read = read.and_then(|t| Url::read(t).map(|_| t.trim_end_matches('/').to_string()));
     read.map(Some).map_err(|e| {
-        let what = format!("MURMUR_DOWNLOADS is no address for downloads: {e}");
+        let what = format!("MURMUR_DOWNLOADS is no address for downloads: {}", without_names(&e));
         Stop::new(Code::Arguments, what, "correct MURMUR_DOWNLOADS, or remove that variable")
     })
 }

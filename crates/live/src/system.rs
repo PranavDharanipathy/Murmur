@@ -13,6 +13,11 @@ pub struct Card {
 mod windows {
     use super::Card;
     use std::ffi::{CStr, c_void};
+    use std::fs::File;
+    use std::io::Write;
+    use std::mem::ManuallyDrop;
+    use std::os::windows::io::{FromRawHandle, IntoRawHandle};
+    use std::sync::OnceLock;
 
     type Handle = *mut c_void;
 
@@ -62,6 +67,18 @@ mod windows {
         fn GetProcAddress(library: Handle, name: *const i8) -> *mut c_void;
     }
 
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn SetStdHandle(which: u32, handle: Handle) -> i32;
+        fn WriteConsoleW(
+            console: Handle,
+            text: *const u16,
+            count: u32,
+            written: *mut u32,
+            none: *mut c_void,
+        ) -> i32;
+    }
+
     #[link(name = "winmm")]
     unsafe extern "system" {
         fn timeBeginPeriod(milliseconds: u32) -> u32;
@@ -107,11 +124,80 @@ mod windows {
 
     const OUTPUT: u32 = -11i32 as u32;
 
+    /// The program's real standard output, once `keep_output` was called.
+    static KEPT: OnceLock<usize> = OnceLock::new();
+
+    fn output() -> Handle {
+        // SAFETY: only asks.
+        KEPT.get().map_or_else(|| unsafe { GetStdHandle(OUTPUT) }, |&h| h as Handle)
+    }
+
+    /// Keeps the standard output for `Output` alone. Some libraries of Windows print there too, such
+    /// as its decoder for Dolby sound; from here on that goes nowhere. Call this before all else.
+    pub fn keep_output() {
+        KEPT.get_or_init(|| {
+            let real = output();
+            let nowhere = std::fs::OpenOptions::new().write(true).open("NUL");
+            let nowhere = nowhere.map_or(std::ptr::null_mut(), IntoRawHandle::into_raw_handle);
+            // SAFETY: the handle stays open as long as the program runs.
+            unsafe { SetStdHandle(OUTPUT, nowhere.cast()) };
+            real as usize
+        });
+    }
+
+    /// Writes to the real standard output. Like std's own, but it does not follow `SetStdHandle`.
+    pub struct Output;
+
+    impl Write for Output {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            let (to, mut mode) = (output(), 0);
+            // SAFETY: a wrong handle only makes this fail.
+            if unsafe { GetConsoleMode(to, &mut mode) } == 0 {
+                const NO_OUTPUT: i32 = 6;
+                if to.is_null() {
+                    return Ok(bytes.len());
+                }
+                // SAFETY: the handle is not closed here, as it is not ours.
+                let mut file = ManuallyDrop::new(unsafe { File::from_raw_handle(to.cast()) });
+                // a program that was started without any output works all the same
+                return match file.write(bytes) {
+                    Err(e) if e.raw_os_error() == Some(NO_OUTPUT) => Ok(bytes.len()),
+                    done => done,
+                };
+            }
+            // a console takes letters of 16 bits, whatever alphabet it is set to
+            const MOST: usize = 4096;
+            let text: Vec<u16> = String::from_utf8_lossy(bytes).encode_utf16().collect();
+            let mut rest = &text[..];
+            while !rest.is_empty() {
+                let mut count = rest.len().min(MOST);
+                if count < rest.len() && (0xd800..0xdc00).contains(&rest[count - 1]) {
+                    count -= 1; // keeps both halves of a letter together
+                }
+                let mut written = 0;
+                // SAFETY: there are `count` letters.
+                let done = unsafe {
+                    let none = std::ptr::null_mut();
+                    WriteConsoleW(to, rest.as_ptr(), count as u32, &mut written, none)
+                };
+                if done == 0 || written == 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                rest = &rest[(written as usize).min(rest.len())..];
+            }
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
     pub fn prepare_console() -> bool {
         let mut mode = 0;
         // SAFETY: a wrong handle only makes these fail.
         unsafe {
-            let out = GetStdHandle(OUTPUT);
+            let out = output();
             SetConsoleOutputCP(65001);
             GetConsoleMode(out, &mut mode) != 0 && SetConsoleMode(out, mode | 4) != 0
         }
@@ -120,7 +206,7 @@ mod windows {
     pub fn console_width() -> usize {
         let mut info = Console::default();
         // SAFETY: the struct is as Windows describes it.
-        let known = unsafe { GetConsoleScreenBufferInfo(GetStdHandle(OUTPUT), &mut info) != 0 };
+        let known = unsafe { GetConsoleScreenBufferInfo(output(), &mut info) != 0 };
         if known { (info.size[0] as usize).max(20) } else { 80 }
     }
 
@@ -208,6 +294,16 @@ mod other {
     impl FineTimers {
         pub fn begin() -> FineTimers {
             FineTimers
+        }
+    }
+    pub fn keep_output() {}
+    pub struct Output;
+    impl std::io::Write for Output {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            std::io::stdout().write(bytes)
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            std::io::stdout().flush()
         }
     }
     pub fn prepare_console() -> bool {

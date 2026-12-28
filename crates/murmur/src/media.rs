@@ -2,8 +2,46 @@
 //! others), through its Media Foundation. The libraries are looked up while the program runs: some
 //! editions of Windows do not have them, and Murmur must still start there.
 
+use std::io::{Read, Seek, SeekFrom};
+
 #[cfg(windows)]
 pub use windows::Media;
+
+/// The beginning of a file, after the names of song and singer (ID3) that may stand before it.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn head(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
+    let mut file = std::fs::File::open(path)?;
+    let mut head = vec![];
+    file.by_ref().take(2048).read_to_end(&mut head)?;
+    if head.starts_with(b"ID3") && head.len() >= 10 {
+        let size = head[6..10].iter().fold(0, |all, b| all << 7 | u64::from(b & 0x7f));
+        let end = if head[5] & 0x10 != 0 { 10 } else { 0 };
+        file.seek(SeekFrom::Start(10 + size + end))?;
+        head.clear();
+        file.take(2048).read_to_end(&mut head)?;
+    }
+    Ok(head)
+}
+
+/// Whether a file of this kind says how long it is: mp4 and its relatives, wma, flac, webm and mkv,
+/// and mp3 with a table of contents. For all others Windows guesses from the first part, which can
+/// be wrong ten times over.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn states_its_length(head: &[u8]) -> bool {
+    let at = |place: usize, what: &[u8]| head.get(place..).is_some_and(|h| h.starts_with(what));
+    let wma = [0x30, 0x26, 0xb2, 0x75, 0x8e, 0x66, 0xcf, 0x11];
+    let mkv = [0x1a, 0x45, 0xdf, 0xa3];
+    if at(4, b"ftyp") || at(4, b"moov") || at(0, &wma) || at(0, b"fLaC") || at(0, &mkv) {
+        return true;
+    }
+    // Layer 3 of MPEG. The table stands in the first frame, whose other parts are then empty
+    let is_mp3 = head.len() > 4 && head[0] == 0xff && head[1] & 0xe6 == 0xe2;
+    let places = [4 + 9, 4 + 17, 4 + 32]; // after the side information of its three sizes
+    let counted = |p: &usize| {
+        (at(*p, b"Xing") || at(*p, b"Info")) && head.get(p + 7).is_some_and(|flags| flags & 1 != 0)
+    };
+    is_mp3 && (places.iter().any(counted) || at(4 + 32, b"VBRI"))
+}
 
 #[cfg(not(windows))]
 pub struct Media;
@@ -24,10 +62,10 @@ impl crate::sound::Source for Media {
 
 #[cfg(windows)]
 mod windows {
+    use super::{head, states_its_length};
     use crate::sound::{Source, mix};
     use crate::system::{find, wide};
     use std::ffi::c_void;
-    use std::io::Read as _;
     use std::path::Path;
     use std::ptr::null_mut;
 
@@ -128,9 +166,9 @@ mod windows {
             // the plain form of the path: Media Foundation does not know the one with \\?\
             let path = std::path::absolute(path).map_err(|e| e.to_string())?;
             let name = wide(path.as_os_str());
-            let mut head = [0; 4];
-            let read = std::fs::File::open(&path).and_then(|mut f| f.read_exact(&mut head));
-            let no_gaps = read.is_ok() && &head == b"RIFF";
+            let head = head(&path).unwrap_or_default();
+            let no_gaps = head.starts_with(b"RIFF") && head.get(8..12) == Some(b"WAVE");
+            let stated = states_its_length(&head);
             // SAFETY: the types are those of Windows' documentation; the name ends with 0; all objects
             // are used on this thread only, and `Object` gives each back once.
             unsafe {
@@ -158,7 +196,7 @@ mod windows {
                 let set = reader.function::<SetType>(7);
                 check(set(reader.0, FIRST_SOUND, null_mut(), wanted.0))?;
                 let mut media = Media {
-                    promised: length(&reader).filter(|_| !no_gaps),
+                    promised: length(&reader).filter(|_| stated),
                     reader,
                     rate: 0,
                     channels: 0,
@@ -204,7 +242,7 @@ mod windows {
         }
     }
 
-    /// How long the file says it is. Some kinds of files do not say it, and Windows guesses.
+    /// How long the file is, as Windows says. It guesses if the file does not state it.
     fn length(reader: &Object) -> Option<f64> {
         /// PROPVARIANT, of which only one kind is read here: a number of 64 bits.
         #[repr(C)]
@@ -303,7 +341,7 @@ mod windows {
 
         fn note(&self) -> Option<String> {
             let (came, promised) = (self.now(), self.promised?);
-            // the length of some files is only a guess, and sound may end a little before the film
+            // the sound of a film may end a little before the pictures
             let short = self.ended && promised - came > 1.0f64.max(0.02 * promised);
             short.then(|| {
                 format!(
@@ -312,5 +350,41 @@ mod windows {
                 )
             })
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_files_that_state_their_length_are_trusted() {
+        let mp3 = |place: usize, name: &[u8], flags: u8| {
+            let mut frame = vec![0xff, 0xfb, 0x90, 0x44];
+            frame.resize(place, 0);
+            frame.extend(name);
+            frame.extend([0, 0, 0, flags]);
+            frame.resize(400, 0);
+            frame
+        };
+        for right in [&b"\0\0\0\x20ftypisom"[..], b"fLaC\0", &[0x1a, 0x45, 0xdf, 0xa3, 1]] {
+            assert!(states_its_length(right));
+        }
+        assert!(
+            states_its_length(&mp3(36, b"Xing", 15)) && states_its_length(&mp3(21, b"Info", 1))
+        );
+        assert!(states_its_length(&mp3(36, b"VBRI", 0)));
+        assert!(!states_its_length(&mp3(36, b"Xing", 0)) && !states_its_length(&mp3(36, b"", 0)));
+        // raw AAC begins almost like mp3
+        for wrong in [&[0xff, 0xf1, 0x50, 0x80, 0, 0][..], b"\x0b\x77ac3", b"RIFF1234WAVE", b""] {
+            assert!(!states_its_length(wrong));
+        }
+        // behind a picture of the record
+        let folder = crate::made::tests::folder("head");
+        let size = [0, 0, 2 << 1, 0x10]; // 7 bits in each
+        let all =
+            [&b"ID3\x04\0\0"[..], &size, &[7; (4 << 7) + 0x10], &mp3(36, b"Xing", 1)].concat();
+        std::fs::write(folder.join("a.mp3"), all).unwrap();
+        assert!(states_its_length(&head(&folder.join("a.mp3")).unwrap()));
     }
 }

@@ -24,6 +24,9 @@ short. To install it, see [install.md](install.md).
   next:  murmur setup
   ```
 
+  If a text was already written when something broke off, a third line `kept:` gives the whole path of
+  the file that it is in. That path can have your user name in it; the other two lines hide it.
+
 - **Nobody is asked** if standard input is not a console. `setup` and `uninstall` then need `--yes`.
 - `-h` is `--help`, `-V` is `--version`, `murmur help COMMAND` is `murmur COMMAND --help`.
 - For `setup`, `transcribe`, `doctor` and `uninstall`: after `--`, everything is a file name, also if it

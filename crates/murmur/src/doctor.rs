@@ -129,7 +129,8 @@ pub fn writes_right(folders: &Folders) -> Result<String> {
     // through a file, like any other
     let name = format!("murmur-check-{}.wav", std::process::id());
     let path = std::env::temp_dir().join(name);
-    system::unfinished(Some(path.clone())); // Ctrl-C deletes it too
+    let file = system::Unfinished { path: path.clone(), worth: false, json: false };
+    system::unfinished(Some(file)); // Ctrl-C deletes it too
     let write = std::fs::write(&path, RECORDING);
     write.map_err(|e| crate::end::of_file("writing", &path, &e))?;
     let mut segments: Vec<Segment> = vec![];
