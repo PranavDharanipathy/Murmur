@@ -180,7 +180,13 @@ pub mod tests {
 
     impl Drop for Folder {
         fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
+            // a virus scanner may still hold something in it for a moment
+            for _ in 0..40 {
+                if std::fs::remove_dir_all(&self.0).is_ok() || !self.0.exists() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
             // the last one takes the folder of all tests with it
             let _ = self.0.parent().map(std::fs::remove_dir);
         }

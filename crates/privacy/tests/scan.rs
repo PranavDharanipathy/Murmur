@@ -24,7 +24,13 @@ struct Repo(PathBuf, String);
 
 impl Drop for Repo {
     fn drop(&mut self) {
-        _ = fs::remove_dir_all(&self.0);
+        // a virus scanner may still hold something in it for a moment
+        for _ in 0..40 {
+            if fs::remove_dir_all(&self.0).is_ok() || !self.0.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
     }
 }
 
