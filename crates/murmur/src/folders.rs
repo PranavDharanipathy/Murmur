@@ -176,7 +176,12 @@ impl Hides {
         if name.is_empty() || self.places.iter().any(|(word, _)| all == format!("%{word}%")) {
             return all;
         }
-        if folder.is_empty() { text } else { self.path(Path::new(folder)) + name }
+        let Some(slash) = folder.chars().last() else { return text };
+        let mut shown = self.path(Path::new(folder));
+        if !shown.ends_with(is_slash) {
+            shown.push(slash); // the path as the disk knows it has none at its end
+        }
+        shown + name
     }
 
     /// `is_path`: all of it is one path. Otherwise names are only hidden where a path seems to be.
@@ -305,6 +310,12 @@ mod tests {
             let (path, seen) = (real_form(path), real_form(seen));
             assert_eq!(hides.file(Path::new(&path)), seen, "{path}");
         }
+        // a folder that is really there takes another way
+        let there = crate::made::tests::folder("shown");
+        let folder = there.join("zoe q");
+        std::fs::create_dir_all(&folder).unwrap();
+        let seen = hides.file(&folder.join("zoe q.mp3"));
+        assert!(seen.ends_with(r"\%USERNAME%\zoe q.mp3"), "{seen}");
         let text = r#"C:\@\zoeq.HOME\m\a.bin: not found (in "D:/Zoe Q/x", asked by Zoe Q)"#;
         let seen = r#"%USERPROFILE%\m\a.bin: not found (in "D:/%USERNAME%/x", asked by Zoe Q)"#;
         assert_eq!(hides.text(&real_form(text), false), seen);

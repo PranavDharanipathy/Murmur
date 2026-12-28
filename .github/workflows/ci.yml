@@ -50,4 +50,4 @@ jobs:
         if: runner.os == 'Linux'
         run: python3 lab/recount.py
       - name: Tests
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --no-fail-fast

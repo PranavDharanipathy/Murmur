@@ -65,7 +65,7 @@ jobs:
           "VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Tests that need no card
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --no-fail-fast
       - name: Build
         # Rust writes the places of the source files into the program, for its messages about
         # mistakes. They would name the folders of whoever builds it. --config adds to what

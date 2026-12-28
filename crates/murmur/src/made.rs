@@ -127,6 +127,16 @@ pub fn is_of_engine(name: &str) -> bool {
 /// it, however that ends.
 pub struct Lock {
     _file: File,
+    #[cfg(not(windows))]
+    path: PathBuf,
+}
+
+/// Other systems do not delete the file by themselves.
+#[cfg(not(windows))]
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
 }
 
 impl Lock {
@@ -158,6 +168,9 @@ impl Lock {
             let e = match open.open(&path) {
                 #[cfg(not(windows))]
                 Ok(file) if file.try_lock().is_err() => return Ok(None),
+                #[cfg(not(windows))]
+                Ok(file) => return Ok(Some(Lock { _file: file, path })),
+                #[cfg(windows)]
                 Ok(file) => return Ok(Some(Lock { _file: file })),
                 Err(e) => e,
             };
