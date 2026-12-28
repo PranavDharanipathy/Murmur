@@ -27,7 +27,7 @@ versions. You can disconnect after `setup`, and everything goes on working.
 | **Sound from the microphone** | in memory until its phrase is written. Never in a file |
 | **Dictated text** | on the screen of your console, nowhere else. The console may keep it in its scrollback until you close it |
 | **Your sound files** | are only read |
-| **Text of sound files** | on the screen, or in the file that you name with `--output`. While that is being written, a file beside it has a name ending in `.part` |
+| **Text of sound files** | on the screen, or in the file that you name with `--output`. While that is being written, a file beside it has a name ending in `.part`. It stays if the work breaks off, and Murmur says where |
 | **Your list of names** | is only read |
 | **`%LOCALAPPDATA%\Murmur`** | the model, the compiler, and kernels prepared for your card. Nothing that you said |
 
