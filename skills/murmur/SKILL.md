@@ -12,7 +12,10 @@ Speech to text on the person's own computer. Sound and text are not sent anywher
 ## Rules
 
 - **Ask before you download.** Installing and `murmur setup` fetch about 1 GB, and NVIDIA's terms apply to
-  a part of it. Run `setup --yes` only after the person agreed to both.
+  a part of it. Run `setup --yes` only after the person agreed to both, also when Murmur's own `next` names it. Only an
+  adult may accept NVIDIA's terms.
+- **Ask before you remove.** Show the person what `uninstall --dry-run` lists before you run
+  `uninstall --yes`. `--keep-model` spares a new download.
 - **Never start `murmur dictate`.** It opens the microphone. Tell the person to type it in a new window.
 - Do not switch off Windows' protection, and do not run Murmur as administrator.
 - The text may be private. Show it to the person, and send it nowhere else without asking.
@@ -25,8 +28,9 @@ if (-not $murmur) { $murmur = "$env:LOCALAPPDATA\Programs\Murmur\murmur.exe" }
 & $murmur doctor --json
 ```
 
-Exit code 0 and a last line with `"type":"result"` and `"ok":true`: it works. Otherwise follow `next` in
-the lines with `"ok":false`. If there is no such program, read
+If each of your commands starts a new shell, set `$murmur` again in each one. Exit code 0 and a last line with `"type":"result"` and `"ok":true`: it works. Otherwise follow `next` in
+the lines with `"ok":false`, but ask before `murmur setup`. If there is no such program, ask whether Murmur is
+in another folder. If not, read
 https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/docs/install.md in full and follow it.
 
 ## Transcribe
@@ -48,7 +52,7 @@ JSON, one object on each line: `segment` has `file`, `start`, `end` (seconds) an
 
 ## Exit codes
 
-0 ok (no text means that nobody speaks), 1 unexpected, 2 wrong arguments, 3 no suitable NVIDIA card or
+0 ok (no text means that nobody speaks), 1 unexpected, 2 wrong arguments or no `--yes`, 3 no suitable NVIDIA card or
 driver, or too little free memory on it, 4 model or compiler missing or damaged (`murmur setup`, after
 asking), 5 sound missing or unreadable, 6 network (run `setup` again, it goes on where it was), 7
 microphone, 130 stopped.

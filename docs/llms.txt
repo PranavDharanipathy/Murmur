@@ -6,7 +6,8 @@ Base URL: https://pranavdharanipathy.github.io/Murmur/
 
 To install Murmur for somebody: read install.md in full and follow it. Fetch the raw file, for example with `curl`, not a summary of it.
 
-- Ask the person before you download anything. It is about 1 GB, and NVIDIA's terms apply to a part of it.
+- Ask the person before you download anything. It is about 1 GB, and NVIDIA's terms, which only an adult may accept, apply to a part of it.
+- Ask before `murmur uninstall --yes` too.
 - Never start `murmur dictate`: it opens the microphone, and only the person may do that. For sound files use `murmur transcribe FILE --json`.
 - `murmur doctor --json` says whether all works. It downloads nothing.
 - Exit codes: 0 ok, 1 unexpected, 2 wrong arguments, 3 no suitable NVIDIA card or driver, 4 model or compiler missing or damaged, 5 sound missing or unreadable, 6 network, 7 microphone, 130 stopped with Ctrl-C.
