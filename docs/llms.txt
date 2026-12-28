@@ -1,30 +1,30 @@
 # Murmur
 
-> Free, open-source speech to text for Windows 11 with an NVIDIA RTX card (30, 40 or 50 series). It runs on the computer itself and sends no sound or text anywhere. English only. Tested on one computer, a laptop with an RTX 5070.
+> Free, open-source speech to text for Windows 11 with an NVIDIA RTX card (30, 40 or 50 series). It runs entirely on the user's computer and sends no audio or text anywhere. English only. Tested on one computer, a laptop with an RTX 5070.
 
 Base URL: https://pranavdharanipathy.github.io/Murmur/
 
-To install Murmur for somebody: read install.md in full and follow it. Fetch the raw file, for example with `curl`, not a summary of it.
+To install Murmur for someone, read all of install.md, including the section for agents, and follow it. Fetch the raw file, for example with `curl`, not a summary of it.
 
-- Ask the person before you download anything. It is about 1 GB, and NVIDIA's terms, which only an adult may accept, apply to a part of it.
-- Ask before `murmur uninstall --yes` too.
-- Never start `murmur dictate`: it opens the microphone, and only the person may do that. For sound files use `murmur transcribe FILE --json`.
-- `murmur doctor --json` says whether all works. It downloads nothing.
-- Exit codes: 0 ok, 1 unexpected, 2 wrong arguments, 3 no suitable NVIDIA card or driver, 4 model or compiler missing or damaged, 5 sound missing or unreadable, 6 network, 7 microphone, 130 stopped with Ctrl-C.
+- Ask the person before you download anything. The downloads are about 1 GB, and part of them is covered by NVIDIA's terms, which only an adult may accept.
+- Ask before you run `murmur uninstall --yes`.
+- Never start `murmur dictate`: it opens the microphone, and only the person may decide that. For sound files use `murmur transcribe FILE --json`.
+- `murmur doctor --json` reports whether everything works. It downloads nothing.
+- Exit codes: 0 success, 1 unexpected error, 2 wrong arguments, 3 no suitable NVIDIA card or driver, 4 model or compiler missing or damaged, 5 sound file missing or unreadable, 6 network, 7 microphone, 130 stopped with Ctrl-C.
 
 ## Use
 
-- [Install](https://pranavdharanipathy.github.io/Murmur/install.md): requirements, what to ask the person, steps, checks, update, removal
-- [Commands](https://pranavdharanipathy.github.io/Murmur/commands.md): every command, option, JSON field, exit code, folder and variable
-- [Troubleshooting](https://pranavdharanipathy.github.io/Murmur/troubleshooting.md): what to do when something does not work
-- [Privacy](https://pranavdharanipathy.github.io/Murmur/privacy.md): what uses the network, and what is kept
-- [Benchmarks](https://pranavdharanipathy.github.io/Murmur/benchmarks.md): speed and wrong words beside faster-whisper, and the limits of these numbers
-- [Evidence](https://pranavdharanipathy.github.io/Murmur/evidence.md): how to check each claim yourself, real mistakes, and what is not proved
-- [Skill](https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/skills/murmur/SKILL.md): the same in short, for agents that use skills
+- [Install](https://pranavdharanipathy.github.io/Murmur/install.md): requirements, steps, what to ask the person, checks, updating, uninstalling
+- [Commands](https://pranavdharanipathy.github.io/Murmur/commands.md): every command, option, JSON field, exit code, folder and environment variable
+- [Troubleshooting](https://pranavdharanipathy.github.io/Murmur/troubleshooting.md): solutions for common problems
+- [Privacy](https://pranavdharanipathy.github.io/Murmur/privacy.md): network connections and stored data
+- [Benchmarks](https://pranavdharanipathy.github.io/Murmur/benchmarks.md): speed and word errors compared with faster-whisper, with caveats
+- [Evidence](https://pranavdharanipathy.github.io/Murmur/evidence.md): how to check each claim, real mistakes, and what has not been shown
+- [Skill](https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/skills/murmur/SKILL.md): a short version for agents that support skills
 
-## Work on Murmur
+## Develop
 
-- [AGENTS.md](https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/AGENTS.md): where things are, and the checks
-- [Contributing](https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/CONTRIBUTING.md): how to begin, and the rules for measurements
+- [AGENTS.md](https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/AGENTS.md): a map of the code, and the checks
+- [Contributing](https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/CONTRIBUTING.md): how to start, and the rules for measurements
 - [Porting](https://pranavdharanipathy.github.io/Murmur/porting.md): other graphics cards and systems
-- [Source](https://github.com/PranavDharanipathy/Murmur): code under the MIT License. The model: Apache 2.0 (Cohere) and CC BY-SA 4.0 (Murmur's changes)
+- [Source](https://github.com/PranavDharanipathy/Murmur): the code is under the MIT License. The model is under Apache 2.0 (Cohere) and CC BY-SA 4.0 (Murmur's changes)

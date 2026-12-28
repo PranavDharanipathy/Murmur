@@ -6,19 +6,19 @@
 #
 #   & ([scriptblock]::Create((irm https://pranavdharanipathy.github.io/Murmur/install.ps1))) -NoPath
 #
-#   -Version X.Y.Z   this version instead of the newest one
-#   -To FOLDER       puts the program there instead of %LOCALAPPDATA%\Programs\Murmur
-#   -NoPath          leaves the PATH of your user account alone
-#   -Uninstall       deletes what this script put there, and its entry in your PATH
-#   -From ADDRESS    takes the files from ADDRESS/vX.Y.Z/ and the list of versions from
+#   -Version X.Y.Z   installs this version instead of the newest one
+#   -To FOLDER       installs to this folder instead of %LOCALAPPDATA%\Programs\Murmur
+#   -NoPath          leaves your user PATH alone
+#   -Uninstall       deletes what this script installed, and its entry in your PATH
+#   -From ADDRESS    downloads the files from ADDRESS/vX.Y.Z/ and the list of versions from
 #                    ADDRESS/releases.json, for tests and mirrors
 #
-# What it does: gets the zip and SHA256SUMS.txt from Murmur's releases on GitHub, compares the
-# checksum, starts `murmur --version` once, copies the files, and adds the folder to your PATH.
+# What it does: downloads the zip and SHA256SUMS.txt from Murmur's releases on GitHub, verifies the
+# checksum, runs `murmur --version` once, copies the files, and adds the folder to your PATH.
 # It does not download the speech model, does not run `murmur setup`, and changes no other setting.
-# Everything is in one function that the last line calls, so half a download does nothing.
-# In the window where you paste the short line, that function stays until you close the window, and
-# variables called $Version, $To, $NoPath, $Uninstall and $From are empty afterwards.
+# Everything is in one function that is called at the end, so a partial download does nothing.
+# If you paste the short line into a window, that function stays defined until you close the window,
+# and variables called $Version, $To, $NoPath, $Uninstall and $From are empty afterwards.
 
 [CmdletBinding()]
 param(
@@ -38,7 +38,7 @@ function Install-Murmur {
     $ProgressPreference = 'SilentlyContinue' # it makes downloads slow in Windows PowerShell
     $repository = 'PranavDharanipathy/Murmur'
     $noteName = 'murmur-install.txt'
-    $noteTitle = 'What the installer of Murmur put here. Its -Uninstall deletes only this.'
+    $noteTitle = 'Files installed by the Murmur install script. Its -Uninstall option deletes only these.'
 
     # Names of files that this script takes. They hold no way out of the folder
     $plain = '^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*\z'
@@ -80,7 +80,7 @@ function Install-Murmur {
             $kind = $key.GetValueKind('Path')
             $old = $key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
             if (@('String', 'ExpandString') -notcontains "$kind") {
-                throw "the PATH of your user account has the unusual kind $kind, so it was left alone"
+                throw "your user PATH has the unexpected registry type $kind, so it was left alone"
             }
         }
         $new = if ($add) { Add-PathEntry $old $folder } else { Remove-PathEntry $old $folder }
@@ -91,10 +91,10 @@ function Install-Murmur {
 
     function Update-UserPath([string] $folder, [bool] $add) {
         $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
-        if (-not $key) { throw 'Windows does not show the variables of your user account' }
+        if (-not $key) { throw 'the environment variables of your user account cannot be opened' }
         try { $changed = Edit-PathValue $key $folder $add } finally { $key.Close() }
         if ($changed) {
-            # Setting any variable this way makes Windows tell the open programs to look again
+            # Setting any variable this way makes Windows tell open programs that the variables changed
             $name = 'murmur-' + [guid]::NewGuid().ToString('N')
             try { [Environment]::SetEnvironmentVariable($name, '1', 'User') }
             # $null would arrive as an empty text, and newer PowerShells then keep the variable
@@ -128,7 +128,7 @@ function Install-Murmur {
             [IO.File]::SetAttributes($program, 'Normal') # it may be write-protected
             [IO.File]::Open($program, 'Open', 'ReadWrite', 'None').Dispose()
         } catch {
-            throw "Murmur is running, or you may not change $program. End Murmur, then run this again. Nothing was changed."
+            throw "Murmur is running, or you do not have permission to change $program. Close Murmur and run this again. Nothing was changed."
         }
     }
 
@@ -204,17 +204,17 @@ function Install-Murmur {
                 else { Remove-File (Join-Path $folder $noteName) }
                 if ($new -and -not $left -and [IO.Directory]::Exists($folder)) { [IO.Directory]::Delete($folder) }
             } catch {
-                throw "the files could not be put into ${folder}: $why Putting the old ones back failed too: $(Get-Reason $_) Run this again."
+                throw "the files could not be copied to ${folder}: $why Restoring the old files failed too: $(Get-Reason $_) Run this again."
             }
-            throw "the files could not be put into ${folder}: $why What was there before is there again."
+            throw "the files could not be copied to ${folder}: $why The previous files were restored."
         }
         # The new version is in. What cannot be deleted now stays in the notes for the next time
         $left = @(Remove-Noted $folder @($old | Where-Object { $names -notcontains $_ }))
         foreach ($name in $names) {
             $path = (Join-Path $folder $name) + '.murmur-old'
-            try { Remove-File $path } catch { Write-Host "Note: $path is in use. The next update deletes it." }
+            try { Remove-File $path } catch { Write-Host "Note: $path is in use. The next update will delete it." }
         }
-        foreach ($name in $left) { Write-Host "Note: $name in $folder is in use. The next update deletes it." }
+        foreach ($name in $left) { Write-Host "Note: $name in $folder is in use. The next update will delete it." }
         Write-Note $folder @($names + $left | Where-Object { $_ })
     }
 
@@ -224,7 +224,7 @@ function Install-Murmur {
         $uri = $null
         $right = [Uri]::TryCreate($address, 'Absolute', [ref] $uri)
         if (-not ($right -and ($uri.Scheme -eq 'https' -or ($uri.Scheme -eq 'http' -and $uri.IsLoopback)))) {
-            throw "$address is refused: only https is safe. Nothing was changed."
+            throw "$address was refused because it does not use https. Nothing was changed."
         }
     }
 
@@ -242,7 +242,7 @@ function Install-Murmur {
             elseif ($answer.PSObject.Properties['RequestMessage']) { $last = $answer.RequestMessage.RequestUri }
         } catch {
             $why = Get-Reason $_
-            if ($why -match '\b(403|429)\b') { $why += ' GitHub answers a limited number of questions in an hour, so try again later.' }
+            if ($why -match '\b(403|429)\b') { $why += ' GitHub limits the number of requests per hour, so try again later.' }
             throw "$address could not be downloaded: $why Nothing was changed."
         }
         if ($last) { Assert-Address $last.AbsoluteUri } # GitHub sends us on to its file server
@@ -259,7 +259,7 @@ function Install-Murmur {
     function Find-Newest([string] $list, [string] $temporary) {
         $file = Join-Path $temporary 'releases.json'
         try { Get-File $list $file } catch {
-            throw "$($_.Exception.Message) That was only the list of versions. With -Version X.Y.Z it is not needed."
+            throw "$($_.Exception.Message) This was only the list of versions, which is not needed if you choose one with -Version X.Y.Z."
         }
         $all = [IO.File]::ReadAllText($file) | ConvertFrom-Json
         $versions = foreach ($one in $all) {
@@ -281,7 +281,7 @@ function Install-Murmur {
                 if ($name.EndsWith('/')) { continue }
                 $inside = if ($name.StartsWith("$top/", [StringComparison]::Ordinal)) { $name.Substring($top.Length + 1) } else { '' }
                 if ($inside -cnotmatch $plain -or $inside -eq $noteName -or $inside -match '\.murmur-(new|old)$') {
-                    throw "the zip has the strange file $name in it. Nothing was changed."
+                    throw "the zip contains the unexpected file $name. Nothing was changed."
                 }
                 $name = $inside
                 $path = Join-Path $folder $name
@@ -292,18 +292,18 @@ function Install-Murmur {
         } finally { $archive.Dispose() }
     }
 
-    # ---- here it begins ----
+    # ---- main part ----
 
-    if ($env:OS -ne 'Windows_NT') { throw 'Murmur works on Windows only.' }
+    if ($env:OS -ne 'Windows_NT') { throw 'Murmur only works on Windows.' }
     if ("$($ExecutionContext.SessionState.LanguageMode)" -ne 'FullLanguage') {
-        throw 'PowerShell is restricted on this computer. Ask who looks after it, or install by hand: https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md'
+        throw 'PowerShell is restricted on this computer. Ask your administrator, or install by hand: https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md'
     }
     $processor = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
     if ($processor -ne 'AMD64' -or [Environment]::OSVersion.Version.Major -lt 10) {
-        throw 'Murmur needs Windows 10 or 11, 64 bits, with an Intel or AMD processor.'
+        throw 'Murmur needs 64-bit Windows 10 or 11 with an Intel or AMD processor.'
     }
     if (-not $To) {
-        if (-not $env:LOCALAPPDATA) { throw 'Windows names no folder for programs (LOCALAPPDATA). Use -To FOLDER.' }
+        if (-not $env:LOCALAPPDATA) { throw 'the variable LOCALAPPDATA is not set. Choose a folder with -To FOLDER.' }
         $To = Join-Path $env:LOCALAPPDATA 'Programs\Murmur'
     }
     try { $folder = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($To) } catch {
@@ -316,7 +316,7 @@ function Install-Murmur {
     $program = Join-Path $To 'murmur.exe'
     $old = Read-Note $To
     if ($null -eq $old -and [IO.Directory]::Exists($To) -and [IO.Directory]::GetFileSystemEntries($To)) {
-        throw "$To has files in it that this script did not put there, so it is left alone. If that is a Murmur that you unpacked by hand, delete the folder and run this again. Or choose another folder with -To. Nothing was changed."
+        throw "$To contains files that this script did not put there, so it was left alone. If you unpacked Murmur there by hand, delete the folder and run this again. Or choose another folder with -To. Nothing was changed."
     }
     Assert-NotRunning $To
 
@@ -325,25 +325,25 @@ function Install-Murmur {
             $left = @(Remove-Noted $To $old)
             if ($left) {
                 Write-Note $To $left
-                throw "these files could not be deleted: $($left -join ', '). Another program probably has them open. The rest of Murmur is gone from $To. Close that program, then run this again with -Uninstall."
+                throw "these files could not be deleted: $($left -join ', '). Another program probably has them open. The rest of Murmur was deleted from $To. Close that program and run this again with -Uninstall."
             }
             Remove-File (Join-Path $To $noteName)
             if (-not [IO.Directory]::GetFileSystemEntries($To)) {
                 # A console may still be in this folder. Then it stays, empty
-                try { [IO.Directory]::Delete($To) } catch { Write-Host "$To is empty now and may be deleted." }
+                try { [IO.Directory]::Delete($To) } catch { Write-Host "$To is empty now. You can delete it." }
             }
-            Write-Host "The program is deleted from $To."
+            Write-Host "Murmur was deleted from $To."
         } else {
-            Write-Host "There is no program of Murmur's in $To. If you chose another folder with -To, give it here too."
+            Write-Host "Murmur is not installed in $To. If you installed it in another folder with -To, use the same option here."
         }
         if (-not $NoPath) {
-            if (Update-UserPath $To $false) { Write-Host 'Its entry in the PATH of your user account is gone.' }
+            if (Update-UserPath $To $false) { Write-Host 'Its folder was removed from your user PATH.' }
             $env:Path = Remove-PathEntry $env:Path $To
         }
         $data = if ($env:MURMUR_HOME) { $env:MURMUR_HOME } else { Join-Path $env:LOCALAPPDATA 'Murmur' }
         if ([IO.File]::Exists((Join-Path $data 'murmur-files.txt'))) {
-            Write-Host "What ``murmur setup`` got, about 1 GB, is still in $data."
-            Write-Host 'Its file murmur-files.txt lists what is Murmur''s there. You may delete that by hand.'
+            Write-Host "The files from ``murmur setup``, about 1 GB, are still in $data."
+            Write-Host 'The file murmur-files.txt there lists the ones that belong to Murmur. You can delete them by hand.'
         }
         return
     }
@@ -368,7 +368,7 @@ function Install-Murmur {
             $Version = Find-Newest $list $temporary
         }
         $top = "murmur-$Version-x86_64-pc-windows-msvc"
-        Write-Host "Getting Murmur $Version from $base/v$Version/"
+        Write-Host "Downloading Murmur $Version from $base/v$Version/"
         $sums = Join-Path $temporary 'SHA256SUMS.txt'
         $zip = Join-Path $temporary "$top.zip"
         Get-File "$base/v$Version/SHA256SUMS.txt" $sums
@@ -377,12 +377,12 @@ function Install-Murmur {
         $wanted = @(foreach ($line in [IO.File]::ReadAllLines($sums)) {
             if ($line -match '^([0-9a-fA-F]{64}) [ *](.+)$' -and $Matches[2].Trim() -ceq "$top.zip") { $Matches[1] }
         })
-        if ($wanted.Count -ne 1) { throw "SHA256SUMS.txt does not name $top.zip once. Nothing was changed." }
+        if ($wanted.Count -ne 1) { throw "SHA256SUMS.txt does not list $top.zip exactly once. Nothing was changed." }
         $found = Get-Sha256 $zip
         if ($found -ne $wanted[0]) {
-            throw "the checksum is wrong. SHA256SUMS.txt says $($wanted[0]), the zip has $found. The download was damaged or changed. Try again, and if it stays wrong, please tell us. Nothing was changed."
+            throw "the checksum is wrong. SHA256SUMS.txt says $($wanted[0]), but the zip has $found. The download may be damaged or altered. Try again. If it is still wrong, please open an issue at https://github.com/$repository/issues. Nothing was changed."
         }
-        Write-Host "The checksum is right: $found"
+        Write-Host "The checksum is correct: $found"
 
         $source = Join-Path $temporary 'program'
         $names = @(Expand-Program $zip $top $source)
@@ -390,18 +390,18 @@ function Install-Murmur {
         try { $said = & (Join-Path $source 'murmur.exe') --version } catch {
             throw "Windows does not let murmur.exe start: $(Get-Reason $_) Nothing was changed. More: https://github.com/$repository/blob/main/docs/troubleshooting.md"
         }
-        if ("$said" -cne "murmur $Version") { throw "the program says '$said' and not 'murmur $Version'. Nothing was changed." }
+        if ("$said" -cne "murmur $Version") { throw "the program reports '$said' instead of 'murmur $Version'. Nothing was changed." }
 
         foreach ($name in $names) {
             if ($old -notcontains $name -and (Test-Path -LiteralPath (Join-Path $To $name))) {
-                throw "$(Join-Path $To $name) is not Murmur's file, so it is left alone. Move it away, or choose another folder with -To. Nothing was changed."
+                throw "$(Join-Path $To $name) does not belong to Murmur, so it was left alone. Move it somewhere else, or choose another folder with -To. Nothing was changed."
             }
         }
         Assert-NotRunning $To # it may have been started meanwhile
         Copy-Program $source $To $names @($old | Where-Object { $_ })
     } finally {
         [Net.ServicePointManager]::SecurityProtocol = $protocol
-        try { [IO.Directory]::Delete($temporary, $true) } catch { Write-Host "$temporary may be deleted." }
+        try { [IO.Directory]::Delete($temporary, $true) } catch { Write-Host "You can delete $temporary." }
     }
     Write-Host "Murmur $Version is installed: $program"
 
@@ -409,14 +409,14 @@ function Install-Murmur {
     if ($NoPath) {
         Write-Host 'Your PATH was not changed.'
     } elseif ($To -match '[;%"]') {
-        Write-Host 'Your PATH was not changed, because this folder has a sign in its name that a PATH cannot hold.'
+        Write-Host 'Your PATH was not changed, because the name of this folder contains a character that a PATH cannot hold.'
     } else {
         try {
-            if (Update-UserPath $To $true) { Write-Host 'Its folder was added to the PATH of your user account. New windows know the command murmur.' }
+            if (Update-UserPath $To $true) { Write-Host 'Its folder was added to your user PATH. New windows will find the command murmur.' }
             $env:Path = Add-PathEntry $env:Path $To
             $first = "$((Get-Command murmur -ErrorAction SilentlyContinue | Select-Object -First 1).Source)"
             $short = Test-SameFolder $first $program
-            if (-not $short) { Write-Host "Note: the command murmur starts another program here, so use the whole path. $first" }
+            if (-not $short) { Write-Host "Note: the command murmur starts another program here ($first), so use the full path." }
         } catch {
             Write-Host "Your PATH was not changed: $(Get-Reason $_)"
         }
@@ -426,7 +426,7 @@ function Install-Murmur {
     }
     $command = if ($short) { 'murmur' } else { "& '" + [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($program) + "'" }
     Write-Host ''
-    Write-Host 'Next. This says what it will download, about 1 GB, and asks first:'
+    Write-Host 'Next, run this. It shows what it will download, about 1 GB, and asks first:'
     Write-Host "  $command setup"
 }
 
@@ -435,6 +435,6 @@ function Install-Murmur {
         Install-Murmur -Version $Version -To $To -NoPath:$NoPath -Uninstall:$Uninstall -From $From
     } catch {
         Write-Host "error: $($_.Exception.GetBaseException().Message)" -ForegroundColor Red
-        throw 'The installer of Murmur stopped. The line above says why.'
+        throw 'The Murmur installer stopped. The line above says why.'
     }
 }

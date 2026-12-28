@@ -1,37 +1,30 @@
 # Security
 
-**Please tell us about a security problem in private**, not in a public issue: use
-[Report a vulnerability](https://github.com/PranavDharanipathy/Murmur/security/advisories/new) on
-the Security page of this repository. Only you and the maintainer can read it.
+Please report security problems privately, not in a public issue. Use [Report a
+vulnerability](https://github.com/PranavDharanipathy/Murmur/security/advisories/new) on the Security page of
+this repository. Only you and the maintainer can see the report.
 
-Helpful: what somebody could do with it, how to see it, and the version (`murmur --version`).
+Describe what an attacker could do and how to reproduce it, and include the version (`murmur --version`).
 Please leave out private recordings.
 
-You get an answer as soon as the maintainer can, usually within a week. Murmur is made by one
-person in free time, so this is a goal and not a promise. When there is a fix, it is published with
-your name if you like that.
+I work on Murmur alone in my free time. I try to answer within a week, but I cannot promise it. When there is
+a fix, I will credit you by name if you would like that.
 
-**Which versions get fixes:** only the newest release.
+Only the newest release gets security fixes.
 
-## What counts
+## What counts as a security problem
 
 For example:
 
-- a sound file, a names file or a damaged model file that makes Murmur run foreign code
-- a way to make `murmur setup` accept other files than the ones whose checksums it knows
-- anything that sends sound or text away, or opens the microphone without the person asking for it
-- a way to change what a release or a pull request's checks run
+- a sound file, names file or damaged model file that makes Murmur run someone else's code
+- a way to make `murmur setup` accept files that do not match the checksums it knows
+- anything that sends sound or text to another computer, or opens the microphone without being asked
+- a way to tamper with a release, or with the checks that run on a pull request
 
-Wrong or made-up words in a text are bugs. They belong in an
+Wrong or made-up words in a transcript are ordinary bugs. Please report them as an
 [issue](https://github.com/PranavDharanipathy/Murmur/issues/new/choose).
 
 ## Checking a download
 
-Releases are not signed with a Windows certificate. Each one has checksums, and GitHub's proof of
-where it was built:
-
-    Get-FileHash murmur-VERSION-x86_64-pc-windows-msvc.zip
-    gh attestation verify murmur-VERSION-x86_64-pc-windows-msvc.zip --repo PranavDharanipathy/Murmur
-
-The first must be the number in `SHA256SUMS.txt`. The second needs
-[GitHub's program](https://cli.github.com) and says that the file was built from this repository.
+Releases are not signed with a Windows certificate, but each one has checksums and a build attestation from
+GitHub. [How to check them](docs/evidence.md#is-the-download-genuine).

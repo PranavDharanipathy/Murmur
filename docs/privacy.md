@@ -1,64 +1,64 @@
 # Privacy
 
-Murmur turns speech into text on your computer. There is no Murmur server, no account, and nothing that
-counts or reports what you do.
+Murmur turns speech into text on your own computer. It has no server and no accounts, and it does not collect
+any statistics.
 
-## What uses the network
+## Network connections
 
-| when | what comes | from |
+| when | what is downloaded | from |
 |---|---|---|
-| you run the install script | the list of versions, a checksum file, the program | `pranavdharanipathy.github.io`, `api.github.com`, `github.com` and GitHub's file server |
-| you run `murmur setup` and something is missing | the speech model, 922 MB | `github.com` and GitHub's file server |
-| the same | NVIDIA's kernel compiler, 76 MB | `files.pythonhosted.org` (PyPI), where NVIDIA publishes it |
+| you run the install script | the list of versions, a checksum file and the program | `pranavdharanipathy.github.io`, `api.github.com`, `github.com` and GitHub's file server |
+| you run `murmur setup` and the speech model is missing | the speech model, 922 MB | `github.com` and GitHub's file server |
+| you run `murmur setup` and the compiler is missing | NVIDIA's kernel compiler, 76 MB | `files.pythonhosted.org` (PyPI), where NVIDIA publishes it |
 
-As with every download, those servers see your internet address, the time and what was asked for. The
-script calls itself `murmur-install` and the program `murmur/0.1.0`; they send nothing else about you or
-your computer. Getting the script itself with `irm` is PowerShell's own work, and PowerShell tells the server
-its version, that of Windows and your language setting. If Windows is set to use a proxy, `setup` uses it too. With `MURMUR_DOWNLOADS` it asks the
-address that you gave instead.
+As with any download, these servers see your IP address, the time, and which file you asked for. The script
+identifies itself as `murmur-install` and the program as `murmur/0.1.0`. Neither sends anything else about you
+or your computer. When you download the script with `irm`, PowerShell itself sends its version, your Windows
+version and your language setting. If Windows is set to use a proxy, setup uses it too. If you set
+`MURMUR_DOWNLOADS`, setup uses that address instead.
 
-`transcribe`, `dictate`, `doctor` and `uninstall` do not use the network. Murmur does not look for new
-versions. You can disconnect after `setup`, and everything goes on working.
+`transcribe`, `dictate`, `doctor` and `uninstall` do not use the network, and Murmur does not check for
+updates. After setup it works offline.
 
-## What Murmur keeps
+## What Murmur stores
 
 | | |
 |---|---|
-| **Sound from the microphone** | in memory until its phrase is written. Never in a file |
-| **Dictated text** | on the screen of your console, nowhere else. The console may keep it in its scrollback until you close it |
-| **Your sound files** | are only read |
-| **Text of sound files** | on the screen, or in the file that you name with `--output`. While that is being written, a file beside it has a name ending in `.part`. It stays if the work breaks off, and Murmur says where |
-| **Your list of names** | is only read |
-| **`%LOCALAPPDATA%\Murmur`** | the model, the compiler, and kernels prepared for your card. Nothing that you said |
+| Sound from the microphone | in memory until its phrase has been transcribed. It is never saved to a file |
+| Dictated text | only on the screen. The console may keep it in its scrollback until you close it |
+| Your sound files | Murmur only reads them |
+| Transcripts of sound files | on the screen, or in the file you name with `--output`. While that is being written, there is a file next to it with a name ending in `.part`. If the work is interrupted, that file stays, and Murmur tells you where it is |
+| Your list of names | Murmur only reads it |
+| `%LOCALAPPDATA%\Murmur` | the speech model, the compiler, and kernels prepared for your card. Nothing that you said |
 
-`doctor` and `setup` write a built-in recording, a speech of 1961, into Windows' folder for temporary files
-for a moment, and delete it.
-
-There is no log file.
+To test the installation, `doctor` and `setup` write a built-in recording of a 1961 speech to Windows'
+temporary folder, and delete it right afterwards. There is no log file.
 
 ## The microphone
 
-Only `murmur dictate` can open it, only in a console, and only after Enter. The next Enter closes it. A file
-or a pipe cannot start it by accident. A program that controls your console could press Enter for you, as in any
-other program.
+Only `murmur dictate` can open the microphone, only in a console, and only after you press Enter. Pressing
+Enter again closes it. A file or a pipe cannot start it by accident. A program that controls your console
+could press Enter for you, but that is true of any console program.
 
-## When you report something
+## When you report a problem
 
-Issues and discussions on GitHub are public. The report of `murmur doctor` is made to be pasted there: it
-puts `%LOCALAPPDATA%`, `%USERPROFILE%` or `%USERNAME%` in place of your folders and your name. Other output can have file names and
-text in it. Please look before you paste, and never attach recordings of people.
+Issues and discussions on GitHub are public. The output of `murmur doctor` is safe to paste there: it shows
+`%LOCALAPPDATA%`, `%USERPROFILE%` or `%USERNAME%` instead of your folders and your name. Other output can
+contain file names and text, so please read it before you paste it. Never attach recordings of people.
 
 ## The website
 
-[pranavdharanipathy.github.io/Murmur](https://pranavdharanipathy.github.io/Murmur/) has no cookies, no
-trackers and nothing from other sites. GitHub hosts it, and keeps the internet addresses of visitors in
-its logs.
+[pranavdharanipathy.github.io/Murmur](https://pranavdharanipathy.github.io/Murmur/) has no cookies and no
+trackers, and loads nothing from other sites. GitHub hosts it and logs the IP addresses of visitors.
 
 ## Other programs
 
-What you do with the text afterwards is yours. If a software agent runs Murmur for you, it sees the text,
-and may send it to its own maker. Murmur cannot know or prevent that.
+If an AI agent runs Murmur for you, the agent sees the text and may send it to the company that runs it.
+Murmur cannot detect or prevent that.
 
-You can check all this. In the program, only [`crates/murmur/src/http.rs`](../crates/murmur/src/http.rs) uses
-the network, and only [`crates/live/src/mic.rs`](../crates/live/src/mic.rs) opens the microphone. The
-[install script](install.ps1) uses the network in `Get-File`.
+## Checking this yourself
+
+In the source code of the program, only [`crates/murmur/src/http.rs`](../crates/murmur/src/http.rs) uses the
+network, and only [`crates/live/src/mic.rs`](../crates/live/src/mic.rs) opens the microphone. The [install
+script](install.ps1) uses the network only in `Get-File`. You can also [watch Murmur's
+connections](evidence.md#watch-its-connections) while it works.

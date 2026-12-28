@@ -1,9 +1,9 @@
 # Builds the download of Murmur.
 #
-# A tag such as v0.1.0 makes a DRAFT of a release: a person tries the zip on a computer with a card
-# and publishes it by hand. Started by hand, it is a rehearsal: the same build and the same zip, kept
-# as a file of the run, and no release. AGENTS.md says which checks need a card; none of them run
-# here.
+# A tag such as v0.1.0 makes a DRAFT of a release. The zip must be tried on a computer with a card before
+# the draft is published by hand. Started by hand, this is a rehearsal: the same build and the same zip,
+# kept as an artifact of the run, and no release. AGENTS.md says which checks need a card; none of them
+# run here.
 name: Release
 
 on:

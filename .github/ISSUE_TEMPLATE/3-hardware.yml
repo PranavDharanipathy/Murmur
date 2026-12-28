@@ -1,14 +1,14 @@
-name: Murmur on my hardware
-description: Tell how Murmur runs on your card, also if it does not run at all
+name: Hardware report
+description: Tell us how Murmur runs on your card, even if it does not start
 labels: [hardware]
 body:
   - type: markdown
     attributes:
       value: |
-        Murmur was made and tested on one computer: a laptop with an NVIDIA RTX 5070 (8 GB) and
-        Windows 11. Every report from another one helps, and "it does not start" is a good report.
-        **This page is public**: please do not attach private recordings, and take your user name
-        out of folder paths.
+        So far Murmur has only been tested on one computer: a laptop with an NVIDIA RTX 5070 (8 GB) and
+        Windows 11. Every report from another computer helps, including "it does not start".
+        **This page is public.** Please do not attach private recordings, and remove your user name
+        from folder paths.
   - type: input
     id: card
     attributes:
@@ -20,45 +20,44 @@ body:
     id: driver
     attributes:
       label: Driver version
-      description: "`nvidia-smi` shows it in its first line."
+      description: "`nvidia-smi` shows it at the top."
     validations:
       required: true
   - type: input
     id: system
     attributes:
-      label: System and processor
+      label: Windows version and processor
       placeholder: Windows 11 25H2, Ryzen 5 5600
     validations:
       required: true
   - type: textarea
     id: doctor
     attributes:
-      label: What does `murmur doctor` say?
+      label: Output of `murmur doctor`
       render: text
     validations:
       required: true
   - type: textarea
     id: speed
     attributes:
-      label: How long does a test file take?
+      label: How long does a longer recording take? (optional)
       description: |
-        The line `test` of `murmur doctor` already tells how long 11 seconds of speech take. If you
-        also have a longer recording in English, best a WAV file of some minutes, run this line in
-        PowerShell three times, with its name in place of talk.wav:
+        The line `test` in the output of `murmur doctor` already shows the time for 11 seconds of speech.
+        If you also have a longer recording in English, ideally a WAV file of a few minutes, run this in
+        PowerShell three times, with the name of your file instead of talk.wav:
         `Measure-Command { murmur transcribe talk.wav --output talk.txt } | Select-Object TotalSeconds`
-        Paste all three results and say how long the recording is. Please do not attach it.
-        The time includes loading the model, so it is no measure for single phrases.
+        Paste all three results and the length of the recording. Please do not attach the recording.
       render: text
   - type: textarea
     id: checked
     attributes:
-      label: Did you run check_yourself.py?
+      label: Results of check_yourself.py (optional)
       description: |
-        Only if you like. [How to](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#speed-and-wrong-words).
-        Paste the whole of `summary.md`, also if the numbers are worse than ours. You can attach
-        `sentences.csv`: LibriSpeech is public.
+        [How to run it](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#speed-and-word-errors).
+        Paste all of `summary.md`, even if the numbers are worse than the published ones. You can attach
+        `sentences.csv`, because LibriSpeech is public.
   - type: textarea
     id: right
     attributes:
-      label: Is the text right? Anything else?
-      description: Also tell whether other programs used the card, and whether a laptop was plugged in.
+      label: Is the text correct? Anything else?
+      description: Please also mention other programs that were using the card, and whether a laptop was plugged in.

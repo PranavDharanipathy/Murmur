@@ -1,32 +1,37 @@
 # Contributing to Murmur
 
-Thank you for being here. You do not need a graphics card, and you do not need to know how speech
-recognition works: a clearer sentence in the documentation, a report from a card we never saw, or a
-fix in the word rules all help.
+Thank you for your interest in Murmur. You do not need a graphics card to help, and you do not need to know
+how speech recognition works. A clearer sentence in the documentation, a report from a card that has not been
+tested, or a fix to the word rules are all useful.
 
-- **A question?** Ask in the [discussions](https://github.com/PranavDharanipathy/Murmur/discussions).
-- **Something does not work, or you tried Murmur on your card?** Open an
-  [issue](https://github.com/PranavDharanipathy/Murmur/issues/new/choose); there is a form for each.
-- **Looking for something to do?** Issues with the label `good first issue` are small and explained.
-  [ROADMAP.md](ROADMAP.md) has the big ones.
-- **A bigger change?** Please write an issue first, so that no work of yours is lost.
+- If you have a question, ask in the [discussions](https://github.com/PranavDharanipathy/Murmur/discussions).
+- If something does not work, or you have tried Murmur on your card, open an
+  [issue](https://github.com/PranavDharanipathy/Murmur/issues/new/choose). There is a form for each case.
+- If you are looking for something to do, see the issues labelled `good first issue`, or
+  [ROADMAP.md](ROADMAP.md) for larger ideas.
+- If you want to bring Murmur to another system or graphics card, start with
+  [docs/porting.md](docs/porting.md).
+- If you plan a larger change, please open an issue first, so we can agree on the direction before you put
+  work into it.
 
-## Set up, in about five minutes
+Forks are welcome too. You do not need to ask.
 
-You need [git](https://git-scm.com) and [Rust](https://rustup.rs). On Windows, Rust also asks for
-Microsoft's C++ build tools. rustup gets the right version of Rust by itself.
+## Getting started
+
+You need [git](https://git-scm.com) and [Rust](https://rustup.rs). On Windows, Rust also needs Microsoft's C++
+build tools. rustup installs the right version of Rust by itself.
 
     git clone https://github.com/PranavDharanipathy/Murmur
     cd Murmur
     cargo test --workspace --locked
 
-That works on Windows without a card and without the model. CI does the same on Linux.
+This works without a graphics card and without the speech model, on Windows and Linux.
 
-## The checks
+## Checks
 
-These three must pass, and CI runs them for your pull request on Windows and Linux (the second one
-also without `--all-features`). The first pull
-request of a new contributor waits until the maintainer lets the checks start.
+CI runs these three commands for every pull request, on Windows and Linux. They must pass. (CI also runs the
+second one without `--all-features`.) If this is your first pull request, the checks wait until I approve
+them.
 
     cargo fmt --all --check
     cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
@@ -34,97 +39,108 @@ request of a new contributor waits until the maintainer lets the checks start.
 
 | tests | what they need |
 |---|---|
-| `words` | nothing: names, numbers, spelling, counting wrong words |
-| `live` | nothing: pauses, first texts, the screen, with invented sound and a clock that the test moves |
-| `murmur`, `bench`, `privacy`, `check` | nothing; `check` is tested on Windows only |
-| `nano`, the tests inside the library | nothing: drafts, voice detector, weights |
-| `nano`, `tests/tokenizer.rs` | the model's folder; one part of it needs nothing |
+| `words` | nothing. They cover names, numbers, spelling and counting word errors |
+| `live` | nothing. They cover pauses, first texts and the screen, with generated sound and a simulated clock |
+| `murmur`, `bench`, `privacy`, `check` | nothing. `check` is only tested on Windows |
+| `nano`, unit tests | nothing. They cover drafts, the voice detector and the weights |
+| `nano`, `tests/tokenizer.rs` | the model folder, for most of them |
 | `nano`, `tests/engine.rs` and `tests/made_up_words.rs` | an NVIDIA card, the model and NVIDIA's compiler |
 
-Tests that need the model or a card show as `ignored`. So without a card the engine itself was
-**not** tested, and that is fine: say so in the pull request, and the maintainer runs those tests.
+Tests that need the model or a card are shown as `ignored`, with the reason. So without a card the engine
+itself has **not** been tested. That is fine: say so in the pull request, and I will run those tests.
 
-You will see `crates/check` in [AGENTS.md](AGENTS.md). It is the maintainer's program and needs
-folders that you do not have. You never need it.
+[AGENTS.md](AGENTS.md) has a map of the code. It also describes `crates/check`, a tool for the maintainer that
+needs folders you do not have. You can ignore it.
 
-## Proving a change on a card
+## Testing the engine on a card
 
-Install Murmur and let `murmur setup` get the model and the compiler. Then, in PowerShell:
+Install Murmur and run `murmur setup` to get the model and the compiler. Then, in PowerShell:
 
     $env:MURMUR_MODEL = "$env:LOCALAPPDATA\Murmur\model"
     $env:MURMUR_NVRTC = "$env:LOCALAPPDATA\Murmur\compiler"
     cargo test -p nano --locked -- --include-ignored --show-output
 
-`engine.rs` checks, among other things, that drafts change nothing: a phrase has the text that the
-model writes piece by piece. `made_up_words.rs` checks that no words are made up for noise and silence, and
-that no "yes" becomes a "no". Its last part needs spoken answers, which
-`powershell -File crates/nano/tests/replies.ps1 FOLDER` makes with the voices of Windows;
-`MURMUR_REPLIES` then names the folder. If the first run takes a minute, it compiles the kernels.
+The first run can take a minute, because it compiles the kernels. `engine.rs` checks, among other things, that
+drafts do not change the text: a phrase gets the same text as when the model writes it token by token.
+`made_up_words.rs` checks that Murmur does not make up words for noise and silence, and does not turn a "yes"
+into a "no". Its last part needs spoken answers. `powershell -File crates/nano/tests/replies.ps1 FOLDER`
+creates them with the voices built into Windows; set `MURMUR_REPLIES` to that folder. Without it, that part
+prints a line starting with `skipped:`.
 
-If the change is about speed, or could cost some, also measure it:
+If your change is about speed, or could affect it, please measure it as well:
 
     cargo build --release --locked -p bench
     target/release/bench run mine --sets FOLDER --out FILE --whisper WHISPER_TOKENIZER --engine "murmur=clips murmur-rust MODEL_FOLDER cuda bfloat16 1 -"
 
-- `FOLDER/mine` is a set of recordings: `audio.bin` with all samples one after another (32-bit
-  floats, 16 kHz, one channel), and `set.json`:
+- `FOLDER/mine` is a set of recordings. It contains `audio.bin`, with all samples one after another (32-bit
+  floats, 16 kHz, mono), and `set.json`:
 
       {"set": "mine", "recordings": [{"id": "a", "start": 0, "samples": 640000,
         "text": "what was said", "phrases": [[0, 80000], [96000, 176000]]}]}
 
-  `start` counts samples in `audio.bin`, and the places of the phrases count from there.
-- `WHISPER_TOKENIZER` is the `tokenizer.json` of a Whisper model. It only decides which names count
-  as rare.
-- `MODEL_FOLDER` is the folder in `$env:MURMUR_MODEL`. It may have spaces in it.
-- Run it before and after your change, on the same computer, each time with its own build. Take
-  turns, more than once: a card slows down when it gets warm.
-- The results hold what was said, so the program refuses to write them into the repository.
+  `start` is a position in `audio.bin`, counted in samples. The positions of the phrases are relative to it.
+- `WHISPER_TOKENIZER` is the `tokenizer.json` of a Whisper model. It is only used to decide which names are
+  rare.
+- `MODEL_FOLDER` is the folder in `$env:MURMUR_MODEL`. Its path may contain spaces.
+- Run it before and after your change, on the same computer, using a separate build for each. Alternate
+  between the two and repeat, because a card slows down when it gets warm.
+- The output contains what was said, so the program refuses to write it into the repository.
   `target/release/bench csv FILE`, with the same `--sets` and `--whisper`, prints only the times.
 
 ## Measurements
 
-Murmur says how fast and how right it is, and people should be able to trust that. So:
+People should be able to trust the numbers that Murmur publishes, so these rules apply to everyone, including
+me:
 
-1. **Measure both sides alike**: the same recordings, computer, settings, power plan and priority,
-   in turns, and warmed up. What helps one engine must be open to the other.
-2. **Give the typical and the slowest**, not only an average. A phrase that hangs is what people
-   notice.
-3. **Accuracy may not fall for speed.** Give the wrong words before and after, and not only as a
-   percentage. If texts change at all, say which kind of words.
-4. **Do not tune on the final sets.** Choose settings on some recordings and report on others that
-   you did not look at. If you looked, say so.
-5. **Tell failures too**: what did not work, single bad runs, what was not tested. A change that
-   brought nothing is worth a line, so that nobody tries it again.
-6. **Name the computer**: card, driver, processor, Windows version, and whether it was plugged in.
+1. Measure both sides the same way: same recordings, computer, settings, power plan and priority, taking turns
+   and warmed up. An advantage given to one engine must be available to the other.
+2. Report the median and the slowest 5%, not only an average. People notice the phrase that hangs.
+3. Do not trade accuracy for speed. Give the number of word errors before and after, not only a percentage. If
+   any texts change, say what kind of words changed.
+4. Do not tune on the test recordings. Choose settings on one set and report results on another. If you did
+   look at the test set, say so.
+5. Report failures: what did not work, unusually bad runs, and what you did not test. An idea that brought
+   nothing is worth a line, so that nobody has to try it again.
+6. Describe the computer: card, driver, processor, Windows version, and whether it was plugged in.
 
-[lab/REPORT.md](lab/REPORT.md) shows how this looks.
+[lab/REPORT.md](lab/REPORT.md) shows how earlier measurements were written up.
 
-## Never in the repository
+## What must stay out of the repository
 
-- Recordings of people or transcripts of private talk, yours or anybody else's, also not in an
-  issue. If a test needs speech, use a free recording and name its source and licence, or a
-  computer's voice.
-- Personal data, and folder paths with your user name.
+- Recordings of people, or transcripts of private conversations, whether yours or someone else's. This
+  includes issues. If a test needs speech, use a free recording and name its source and licence, or use a
+  synthetic voice.
+- Personal data, and folder paths that contain your user name.
 - Keys and passwords.
 
 ## Pull requests
 
-- **One topic per pull request.** Two small ones are read sooner than one big one.
-- Say what changes, why, and how you know that it works. The form asks for it.
-- Add a test if something can be tested. If it needs the model or a card, mark it
+- Keep each pull request to one topic. Two small ones are easier to review than one large one.
+- Say what you changed, why, and how you tested it. The template asks for this.
+- Add a test where you can. If it needs the model or a card, mark it
   `#[ignore = "needs the model and an NVIDIA card"]`.
-- New crates only after asking: there is one now, and few of them keep Murmur small and quick to
-  build.
-- Write plainly. Comments say why, not what.
-- If a tool wrote part of it for you, that is fine, but you have read it, understand it and stand
-  behind it.
+- Please ask before adding a dependency. Murmur has only one so far, which keeps it small and quick to build.
+- Write comments that explain why, not what.
+- You may use any tools you like, including ones that write code, but you should have read and understood what
+  you submit.
 
-The maintainer reads every pull request and has the last word; [GOVERNANCE.md](GOVERNANCE.md) says
-how that works. An answer can take some days. If a week goes by, a friendly reminder is welcome.
+I am the only maintainer at the moment. I decide what gets merged, and if I decline something I will explain
+why. I work on Murmur in my free time, and I try to answer within a week. If you have not heard back by then,
+please send a reminder. If you would like to look after a part of Murmur, such as the Linux port, let me know.
+
+### Running someone else's pull request
+
+A pull request is code, and its tests run with your rights. Before building or testing one on your own
+computer:
+
+1. Read the whole diff, especially `.github`, `.cargo`, `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`,
+   `build.rs`, tests, scripts, `AGENTS.md` and `skills`.
+2. Use a separate Windows account that has no saved logins or private files.
+3. Do not let an AI agent work in a checkout that you have not read.
 
 ## Licence
 
-Murmur is under the [MIT License](LICENSE). By opening a pull request you agree that your
-contribution is under it too, and that you have the right to give it. You keep your copyright.
+Murmur is under the [MIT License](LICENSE). By opening a pull request you agree to license your contribution
+under it, and you confirm that you have the right to do so. You keep your copyright.
 
-Everybody here follows the [code of conduct](CODE_OF_CONDUCT.md).
+Please follow the [code of conduct](CODE_OF_CONDUCT.md).

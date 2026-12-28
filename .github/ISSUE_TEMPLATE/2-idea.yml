@@ -1,4 +1,4 @@
-name: An idea
+name: Feature request
 description: Something that Murmur should do, or do better
 labels: [idea]
 body:
@@ -6,20 +6,20 @@ body:
     id: need
     attributes:
       label: What would you like to do that is hard or impossible today?
-      description: The need tells more than the solution. Who has it, and when?
+      description: Describe the problem first. Who has it, and when?
     validations:
       required: true
   - type: textarea
     id: how
     attributes:
-      label: How could it look?
-      description: Leave it empty if you do not know. That is fine.
+      label: Do you have a solution in mind?
+      description: You can leave this empty.
   - type: dropdown
     id: help
     attributes:
       label: Would you like to work on it?
       options:
-        - "No, it is only an idea"
+        - "No"
         - "Yes, with some guidance"
         - "Yes"
     validations:

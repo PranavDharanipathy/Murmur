@@ -1,31 +1,30 @@
 # Code of conduct
 
-Murmur should be a place where people of every kind and every level like to help. This holds in
-issues, pull requests, discussions and wherever else people meet for Murmur.
+Everyone is welcome to take part in Murmur, whatever their background or experience. These rules apply in
+issues, pull requests, discussions and anywhere else people meet to work on Murmur.
 
-**Please**
+Please:
 
 - be friendly and patient, also when you disagree
-- assume that others mean well, and ask before you judge
-- talk about the work, not about the person
-- welcome beginners, and people who write English as a second language
-- say so when you were wrong, and thank people for their time
+- assume good intentions, and ask before you judge
+- criticise the work, not the person
+- be kind to beginners and to people who are not writing in their first language
+- admit mistakes, and thank people for their time
 
-**Not here**
+Not accepted:
 
-- insults, threats, mockery, or contempt for who somebody is or where they come from
-- sexual words or attention, stalking, or going on after somebody said no
-- publishing private things about others, and that includes their voices and recordings
-- spam, and disturbing on purpose
+- insults, threats, mockery, or contempt for who someone is or where they come from
+- sexual comments or attention, stalking, or carrying on after someone has said no
+- publishing other people's private information, including their voices and recordings
+- spam and deliberate disruption
 
-**If something happens**
+## Reporting a problem
 
-Tell the maintainer in private: open a report with
-[Report a vulnerability](https://github.com/PranavDharanipathy/Murmur/security/advisories/new) and
-begin the title with "Conduct". Only you and the maintainer can read it. You can also report a
-comment or a person [to GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam),
-and you should do that if it is about the maintainer.
+Tell the maintainer privately: open a report with [Report a
+vulnerability](https://github.com/PranavDharanipathy/Murmur/security/advisories/new) and start the title with
+"Conduct". Only you and the maintainer can read it. You can also report a comment or a person [to
+GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam).
+Please do that if your report is about the maintainer.
 
-The maintainer reads every report, does not tell others who sent it, and does what fits: a word in
-private, removing a comment, a pause, or an end to taking part. People who act badly do not decide
-about their own case.
+I will read every report, keep your name to myself, and respond in a way that fits: a private word, removing a
+comment, or a temporary or permanent ban. Nobody decides on a report about themselves.
