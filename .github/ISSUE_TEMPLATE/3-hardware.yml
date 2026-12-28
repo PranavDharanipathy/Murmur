@@ -50,6 +50,14 @@ body:
         The time includes loading the model, so it is no measure for single phrases.
       render: text
   - type: textarea
+    id: checked
+    attributes:
+      label: Did you run check_yourself.py?
+      description: |
+        Only if you like. [How to](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#speed-and-wrong-words).
+        Paste the whole of `summary.md`, also if the numbers are worse than ours. You can attach
+        `sentences.csv`: LibriSpeech is public.
+  - type: textarea
     id: right
     attributes:
       label: Is the text right? Anything else?
