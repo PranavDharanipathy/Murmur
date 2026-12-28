@@ -1,4 +1,9 @@
-# Results, December 22 and 23, 2026
+# Results, December 22 to 27, 2026
+
+This is a diary in the order of time. **The present version is [section 21](#21-drafts-from-several-guesses-december-27)**;
+its tables, explained, are in [docs/benchmarks.md](../docs/benchmarks.md), and the raw files in
+[results](results/README.md). Sections 1 to 15 describe older versions, whose programs are only in the git history, so
+their commands no longer work. Section 16 takes back speeds that were claimed before it.
 
 Hardware: AMD Ryzen AI 9 HX 370 (12 cores), 31 GB RAM, NVIDIA RTX 5070 Laptop (8 GB, 55 W limit), driver 617.42, Windows 11, plugged in, Performance power mode.
 Software: Python 3.12.14, faster-whisper at 6195942, CTranslate2 4.9.4, openai-whisper 20250625, PyTorch 2.11.0+cu128, sherpa-onnx 2.0.4+cuda12.cudnn9. 12 CPU threads for every engine.
@@ -74,7 +79,7 @@ In human speech the list lowered faster-whisper's word error (2.09 to 1.63%) but
 
 ## 6. Experiments
 
-`lab/results/experiments.jsonl` holds every plan, result, failure and aborted round. `python lab/murmur/experiments.py log` prints them.
+`lab/results/experiments.jsonl` holds every plan, result, failure and aborted round. `cargo run --release -p bench -- log` prints them.
 
 ## 7. Rounds 5 to 7, December 23
 
@@ -441,7 +446,7 @@ Results: `lab/results/guess-benchmark.csv` and `guess-live.csv`, times only.
 
 ## 21. Drafts from several guesses, December 27
 
-Goal: every phrase at least 25 times as fast as faster-whisper, and every first text 30 times as soon. Met below on this laptop, with trained files that are not in this repository. **The code here with the public model does not give these numbers:** neither the speed nor the word errors. (Later: these trained files are in the release `model-1`, and `murmur setup` gets them.)
+Goal: every phrase at least 25 times as fast as faster-whisper, and every first text 30 times as soon. Met below on this laptop. **These numbers need the trained files of the release `model-1`**, which `murmur setup` gets. With Cohere's original files both the speed and the word errors are worse.
 
 **Fewer rounds.** `forecast.rs` keeps several likely ways to go on from what the guess layer heard, checks them side by side in one step, and learns within the phrase from the model's own answers. A table of pieces that usually follow each other is made once from the model and kept in the cache folder. After each check the rest of the draft is mended. The model needs about 1.9 rounds for a phrase of a call and 1.6 for one of a book.
 
@@ -472,7 +477,7 @@ Benchmark, 3 rounds in turns, faster-whisper / Murmur. "One phrase" is the least
 
 Tried and dropped: a one-layer decoder that mends the draft before each check (16% fewer rounds on the slowest phrases, but 0.8 ms slower), a small layer that guesses the piece after a mistake (11% fewer rounds, no time gained), letting a draft settle words, training all of the last layers on filtered clips, and starting a step on the card before its rows are known.
 
-Results: `lab/results/forecast-benchmark.csv` and `forecast-live.csv`, times only.
+Results: `lab/results/forecast-*.csv`, explained in [results/README.md](results/README.md). For the calls there are counts, and no words.
 
 ## Live app
 
@@ -482,7 +487,7 @@ Results: `lab/results/forecast-benchmark.csv` and `forecast-live.csv`, times onl
 
 ```bash
 target/release/check                                                    # every check whose inputs changed
-cargo run --release -p bench -- run other unscripted final3      # the benchmark
+cargo run --release -p bench -- run other unscripted final3      # the benchmark. These sets of recordings are not published
 cargo run --release -p live -- replay ../speech/sets/tuning --model ../models/nano
 ```
 
