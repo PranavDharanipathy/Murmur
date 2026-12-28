@@ -1,11 +1,11 @@
-"""Counts the published numbers again, from the raw files in lab/results.
+"""Recomputes the published numbers from the raw files in lab/results.
 
-    python lab/recount.py            fails if a page says something else than the raw files
+    python lab/recount.py            fails if a page disagrees with the raw files
     python lab/recount.py --write    writes the tables into the pages
 
-It needs Python 3.9 or newer and nothing else: no card, no model, no recordings. Tables stand in the
-pages between <!-- counted: NAME --> and <!-- end -->. Numbers in sentences are listed in SENTENCES,
-and any other time in ms on a page must be one of the counted ones.
+It needs only Python 3.9 or newer: no card, no model, no recordings. The tables in the pages are
+between <!-- counted: NAME --> and <!-- end -->. Sentences with numbers are listed in SENTENCES, and
+any other time in ms on a page must be one of the computed ones.
 """
 
 import csv
@@ -105,7 +105,7 @@ def texts_fit(counted):
                 for r in own
             )
             if again != counted[name][e][0]:
-                sys.exit(f"{name}, {e}: {again} wrong words in the texts")
+                sys.exit(f"{name}, {e}: {again} word errors in the texts")
 
 
 def marked(text, others):
@@ -122,7 +122,7 @@ def samples(items):
     """The first ten sentences in the order of the SHA-256 of their names, and the five worst."""
 
     def lines(some):
-        out = ["| | read aloud | Murmur wrote |", "|---|---|---|"]
+        out = ["| recording | correct text | Murmur wrote |", "|---|---|---|"]
         for s in some:
             truth, text = s["truth"].lower(), s["murmur"]
             out.append(
@@ -134,6 +134,22 @@ def samples(items):
     order = sorted(items, key=lambda s: hashlib.sha256(s["name"].encode()).digest())
     worst = sorted(order, key=lambda s: -s["murmur_wrong"][0])
     return lines(order[:10]), lines(worst[:5])
+
+
+def example(items, name="1650-173552-0009"):
+    """One of the ten samples, for the README and the website."""
+    order = sorted(items, key=lambda s: hashlib.sha256(s["name"].encode()).digest())
+    s = next(s for s in order[:10] if s["name"] == name)
+    truth, text = s["truth"].lower(), s["murmur"]
+    both = marked(truth, words(text)), marked(text, words(truth))
+    truth, text = (t.replace("** **", " ") for t in both)
+    site = [
+        f"<div><dt>{head}</dt><dd>"
+        + re.sub(r"\*\*(.+?)\*\*", r"<mark>\1</mark>", t)
+        + "</dd></div>"
+        for head, t in (("Read aloud", truth), ("Murmur wrote", text))
+    ]
+    return f"> Read aloud: {truth}\n>\n> Murmur wrote: {text}", "\n".join(site)
 
 
 def number(x):
@@ -148,14 +164,12 @@ def everything():
     """The tables by name, and the values that sentences may use."""
     times, wrong = phrase_times(), wrong_words()
     texts_fit(wrong)
-    speed = ["| | typical | slowest 5% begin at | times faster, typical | slowest 5% |"]
-    speed[0] += " least of all single runs |"
+    speed = ["| | median | 95% within | speedup, median | speedup, 95% |"]
+    speed[0] += " smallest speedup in any run |"
     speed.append("|---|---|---|---|---|---|")
-    count = ["| | words | faster-whisper | Murmur | difference, 95% range |"]
+    count = ["| | words | faster-whisper | Murmur | difference (95% interval) |"]
     count.append("|---|---|---|---|---|")
     kinds = ["| | faster-whisper | Murmur |", "|---|---|---|"]
-    short = ["| | | faster-whisper | Murmur |", "|---|---|---|---|"]
-    site = []
     v = {}
     for name, title in SETS.items():
         t, w = times[name], wrong[name]
@@ -174,34 +188,23 @@ def everything():
         )
         split = [" / ".join(map(str, w[e][1:])) for e in ("fw", "murmur")]
         kinds.append(f"| {title} | {split[0]} | {split[1]} |")
-        if name != "final3":
-            for i, (label, k) in enumerate(
-                (("typical", "typical"), ("slowest 5% begin at", "slow"))
-            ):
-                head = f"**{title}**, {t['phrases']} phrases" if i == 0 else ""
-                a, b = map(number, t[k])
-                short.append(f"| {head} | {label} | {a} ms | {b} ms |")
-            short.append(
-                f"| | words that differ, of {w['words']} | {share[0]} | {share[1]} |"
-            )
-        site.append(site_rows(title, t, w))
         v[name] = dict(**w)
     live = [[float(r[k]) for r in rows("forecast-live.csv")] for k in LIVE]
-    first = ["| | typical | slowest 5% begin at | slowest |", "|---|---|---|---|"]
-    for label, x in zip(("faster-whisper, final text", "Murmur, draft"), live):
+    first = ["| | median | 95% within | slowest |", "|---|---|---|---|"]
+    for label, x in zip(("faster-whisper, final text", "Murmur, first draft"), live):
         cells = (median(x), percentile(x, 95), max(x))
         first.append(
             f"| {label} | " + " | ".join(f"{number(c)} ms" for c in cells) + " |"
         )
-    tables = dict(speed=speed, words=count, kinds=kinds, short=short, first=first)
+    tables = dict(speed=speed, words=count, kinds=kinds, first=first)
     tables = {k: "\n".join(x) for k, x in tables.items()}
-    tables["site"] = "\n".join(site)
     for path in sorted((RESULTS / "check-yourself").glob("*.csv")):
         items = rows(f"check-yourself/{path.name}")
         tables[path.stem] = table(items)
         v[path.stem.replace("-", "_")] = facts(items)
         if path.stem == "dev-other":
             tables["samples"], tables["worst"] = samples(items)
+            tables["example"], tables["site-example"] = example(items)
     tables["site-files"] = site_files(v)
     tables["site-bars"] = site_bars(v["dev_other"])
     tables["files"] = files(v)
@@ -229,58 +232,38 @@ def facts(items):
 
 
 def files(v):
-    """For the README: the program from outside."""
+    """For the README: whole files, timed from outside."""
     out = ["| | | faster-whisper | Murmur |", "|---|---|---|---|"]
     s, j, b = v["dev_other"], v["dev_other_joined"], v["dev_other_joined_batches"]
     o, m = s["other"], s["murmur"]
-    head = f"**{s['files']} short files**, a sentence each"
-    out.append(f"| {head} | typical | {o['typical']:.0f} ms | {m['typical']:.0f} ms |")
-    out.append(f"| | slowest 5% begin at | {o['slow']:.0f} ms | {m['slow']:.0f} ms |")
-    out.append(f"| | words that differ | {o['share']:.1f}% | {m['share']:.1f}% |")
+    head = f"**{s['files']} short files**, one sentence each"
+    out.append(
+        f"| {head} | median time | {o['typical']:.0f} ms | {m['typical']:.0f} ms |"
+    )
+    out.append(f"| | 95% within | {o['slow']:.0f} ms | {m['slow']:.0f} ms |")
+    out.append(f"| | word errors | {o['share']:.1f}% | {m['share']:.1f}% |")
     o, m = j["other"], j["murmur"]
-    head = f"**{j['files']} long files**, together {j['minutes']:.0f} minutes"
-    both = f"{o['total']:.0f} s; in batches {b['other']['total']:.0f} s"
-    out.append(f"| {head} | all together | {both} | {m['total']:.1f} s |")
-    both = f"{o['share']:.1f}%; in batches {b['other']['share']:.1f}%"
-    out.append(f"| | words that differ | {both} | {m['share']:.1f}% |")
+    head = f"**{j['files']} long files**, {j['minutes']:.0f} minutes in total"
+    both = f"{o['total']:.0f} s, or {b['other']['total']:.0f} s in batches"
+    out.append(f"| {head} | total time | {both} | {m['total']:.1f} s |")
+    both = f"{o['share']:.1f}%, or {b['other']['share']:.1f}% in batches"
+    out.append(f"| | word errors | {both} | {m['share']:.1f}% |")
     return "\n".join(out)
 
 
-def site_rows(title, t, w):
-    def row(name, i, e, extra=""):
-        cells = (f"{number(t[k][i])} ms" for k in ("typical", "slow"))
-        cells = "".join(f"<td>{c}</td>" for c in cells)
-        share = f"{100 * w[e][0] / w['words']:.1f}%"
-        return f'<tr{extra}><th scope="row">{name}</th>{cells}<td>{share}</td></tr>'
-
-    head = f"{title} <small>{t['phrases']} phrases, {w['words']} words</small>"
-    return group(head, row("faster-whisper", 0, "fw"), row("Murmur", 1, "murmur", MUR))
-
-
-MUR = ' class="mur"'
-
-
-def group(head, *lines):
-    head = f'<tr class="set"><th colspan="4" scope="rowgroup">{head}</th></tr>'
-    return "\n".join(["<tbody>", head, *lines, "</tbody>"])
-
-
 def site_files(v):
-    s = v["dev_other"]
-    head = (
-        f"One sentence as a file <small>{s['files']} files, {s['words']} words</small>"
-    )
-    lines = []
-    for name, who, extra in (
-        ("faster-whisper", "other", ""),
-        ("Murmur", "murmur", MUR),
-    ):
-        x = s[who]
-        lines.append(
-            f'<tr{extra}><th scope="row">{name}</th><td>{x["typical"]:.0f} ms</td>'
-            f'<td>{x["slow"]:.0f} ms</td><td>{x["share"]:.1f}%</td></tr>'
-        )
-    return group(head, *lines)
+    """The table of the README as HTML."""
+    out = []
+    for line in files(v).splitlines()[2:]:
+        head, label, *times = [c.strip() for c in line.strip("|").split("|")]
+        if head:
+            title, _, rest = head.replace("**", "").partition(",")
+            out += ["</tbody>"] if out else []
+            out += ["<tbody>", '<tr class="set"><th colspan="3" scope="rowgroup">']
+            out[-1] += f"{title} <small>{rest.strip()}</small></th></tr>"
+        cells = "".join(f"<td>{c}</td>" for c in times)
+        out.append(f'<tr><th scope="row">{label}</th>{cells}</tr>')
+    return "\n".join([*out, "</tbody>"])
 
 
 def site_bars(s, top=500):
@@ -293,40 +276,43 @@ def site_bars(s, top=500):
         typical, slow = s[who]["typical"], s[who]["slow"]
         assert slow < top
         lines.append(
-            f'<div class="bar{mine}"><p><b>{name}</b> <span>typical {typical:.0f} ms, '
-            f'slowest 5% {slow:.0f} ms</span></p><div class="track">'
+            f'<div class="bar{mine}"><p><b>{name}</b> <span>median {typical:.0f} ms, '
+            f'95% within {slow:.0f} ms</span></p><div class="track">'
             f'<i style="width:{100 * slow / top:.2f}%"></i>'
             f'<i style="width:{100 * typical / top:.2f}%"></i></div></div>'
         )
     return "\n".join(lines)
 
 
-# What must stand in the sentences of a page, with the counted values put in.
+# Sentences that the pages must contain, with the computed values filled in.
 LONG = (
-    "{dev_other_joined[minutes]:.0f} minutes of books read aloud took "
-    "{dev_other_joined[murmur][total]:.0f} seconds, with loading apart; faster-whisper took "
-    "{dev_other_joined_batches[other][total]:.0f} to {dev_other_joined[other][total]:.0f}"
+    "{dev_other_joined[minutes]:.0f} minutes of audiobooks in "
+    "{dev_other_joined[murmur][total]:.0f} seconds, not counting the time to load. faster-whisper "
+    "needed {dev_other_joined_batches[other][total]:.0f} to "
+    "{dev_other_joined[other][total]:.0f} seconds"
 )
 OUTSIDE = (
-    "Measured like this, Murmur was {dev_other[ratio]:.0f} times as fast as faster-whisper for "
-    "short files, and {dev_other_joined_batches[ratio]:.0f} to {dev_other_joined[ratio]:.0f} "
-    "times for long ones. That is much less than the engine alone reaches"
+    "Murmur was {dev_other[ratio]:.0f} times as fast as faster-whisper on short files, and "
+    "{dev_other_joined_batches[ratio]:.0f} to {dev_other_joined[ratio]:.0f} times as fast on "
+    "long ones"
 )
 SPLIT = (
     "faster-whisper leaves out more words ({unscripted[fw][2]} against {unscripted[murmur][2]}), "
     "and Murmur adds more ({unscripted[murmur][3]} against {unscripted[fw][3]})"
 )
 ONCE = (
-    "If a word said twice in a row counts once in all texts, {unscripted[once][0]} and "
-    "{unscripted[once][1]} words differ"
+    "If a word said twice in a row is counted once in all texts, the errors fall to "
+    "{unscripted[once][0]} and {unscripted[once][1]}"
 )
-WORSE = "in {unscripted[worse]} of them Murmur did worse"
+WORSE = (
+    "{unscripted[recordings]} business calls, and Murmur did worse on "
+    "{unscripted[worse]} of them"
+)
 SENTENCES = {
-    "README.md": [LONG, SPLIT],
+    "README.md": [LONG],
     "CHANGELOG.md": [LONG],
     "docs/benchmarks.md": [OUTSIDE, SPLIT, ONCE, WORSE],
-    "docs/evidence.md": [OUTSIDE],
-    "docs/index.html": [LONG, SPLIT],
+    "docs/index.html": [LONG],
 }
 
 
@@ -347,28 +333,28 @@ def main():
         if new != old and "--write" in sys.argv:
             path.write_text(new, encoding="utf-8", newline="\n")
         elif new != old:
-            bad.append(f"{page}: a table is not what the raw files say")
+            bad.append(f"{page}: a table does not match the raw files")
         plain = " ".join(
             re.sub(r"<!--.*?-->|<[^>]+>|\*\*", "", new, flags=re.S).split()
         )
         for sentence in SENTENCES.get(page, []):
             if (wanted := sentence.format(**v)) not in plain:
-                bad.append(f'{page}: does not say "{wanted}"')
+                bad.append(f'{page}: does not contain "{wanted}"')
         for ms in (
             set(re.findall(r"\d+(?:\.\d+)?(?=(?:\u00a0| )ms\b)", plain)) - counted
         ):
             if ms not in NOT_COUNTED.get(page, {}):
-                bad.append(f"{page}: {ms} ms is in no raw file")
+                bad.append(f"{page}: {ms} ms is not in the raw files")
     if bad:
         sys.exit("\n".join(bad))
-    print(f"{len(tables)} tables and all sentences fit the raw files.")
+    print(f"{len(tables)} tables and all sentences match the raw files.")
 
 
-# Times in ms that are no results of these files, and what they are.
+# Times in ms that do not come from these files, and what they are.
 NOT_COUNTED = {
-    "README.md": {"32": "an example of what doctor says"},
+    "README.md": {"5": "the median for one phrase, 4.3 to 4.7 ms, rounded"},
     "docs/index.html": {
-        "32": "an example of what doctor says",
+        "32": "an example of the output of doctor",
         "500": "the scale of the bars",
     },
     "docs/benchmarks.md": {

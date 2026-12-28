@@ -1,86 +1,84 @@
 # Changelog
 
-What changed for people who use Murmur. The form follows
-[Keep a Changelog](https://keepachangelog.com/en/2.0.0/), and the versions follow
-[Semantic Versioning](https://semver.org/): before 1.0.0, anything may still change. The exit codes and
-the meaning of JSON fields are promised already.
+Notable changes for people who use Murmur. The format is based on [Keep a
+Changelog](https://keepachangelog.com/en/2.0.0/), and version numbers follow [Semantic
+Versioning](https://semver.org/). Before 1.0.0 anything may still change, except the meaning of the exit codes
+and JSON fields.
 
-<!-- The section of a version becomes the text of its release, so it must read well alone, with full
+<!-- The section of a version becomes the text of its release, so it must make sense on its own, with full
      addresses. release.yml looks for "## [X.Y.Z]". -->
 
 ## [Unreleased]
 
-<!-- Before the release: put the day in place of DATE, as YYYY-MM-DD. -->
+<!-- Before the release: replace DATE with the date, as YYYY-MM-DD. -->
 
 ## [0.1.0] - DATE
 
-The first release of Murmur: speech to text on your own computer, free and open source. It writes the
-text of sound files, and what you say into the microphone. Your sound and text stay with you.
+This is the first release of Murmur, a free and open-source speech-to-text program that runs on your own
+computer. It transcribes audio files and takes dictation, and your recordings and text never leave your
+computer.
 
-**You need** Windows 11 and an NVIDIA RTX card of the 30, 40 or 50 series.
-
-**Install**, in PowerShell:
+You need Windows 11 and an NVIDIA RTX card of the 30, 40 or 50 series. To install Murmur, run this in
+PowerShell:
 
     irm https://pranavdharanipathy.github.io/Murmur/install.ps1 | iex
     murmur setup
 
-`murmur setup` gets the speech model (922 MB, from this repository's release `model-1`) and NVIDIA's
-kernel compiler (76 MB, from NVIDIA's package on PyPI, under NVIDIA's terms). It asks first.
-[Every step, also by hand](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md).
+`murmur setup` downloads the speech model (922 MB, from this repository's release `model-1`) and NVIDIA's
+kernel compiler (76 MB, from NVIDIA's package on PyPI, under NVIDIA's terms). It asks first. The [installation
+guide](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md) explains every step, and also
+how to install by hand.
 
 ### Added
 
-- `murmur transcribe FILE...`: the text of recordings of any length. WAV directly; mp3, m4a, aac, flac,
-  wma and the sound of mp4 through Windows. `--json` adds the time of every piece.
-- `murmur dictate`: writes in the console while you speak. The microphone is off until you press Enter.
-- `--names FILE` for both: names to expect, and how they are said.
-- `murmur doctor`: checks everything and says what to do next.
-- `murmur setup` and `murmur uninstall`: every download is checked, goes on after a break, and can be
-  removed again.
-- Fixed exit codes and JSON, for use from other programs.
+- `murmur transcribe FILE...` transcribes recordings of any length. It reads WAV directly, and mp3, m4a, aac,
+  flac, wma and mp4 through Windows. `--json` adds the start and end time of each piece of text.
+- `murmur dictate` writes in the console while you speak. The microphone is off until you press Enter.
+- `--names FILE`, for both, is a list of names to expect and how they are pronounced.
+- `murmur doctor` checks everything and tells you what to do next.
+- `murmur setup` and `murmur uninstall` manage the downloads. Setup verifies every file and continues after an
+  interruption.
+- Fixed exit codes and JSON output for use from other programs.
 
-### Known limits
+### Known limitations
 
-- Tested on one computer: a laptop with an RTX 5070 (8 GB), driver 617.42, Windows 11. Other RTX 30, 40
-  and 50 cards should work, but nobody has tried.
-- GitHub built and tested this release without a graphics card. The tests of the engine itself ran on the
-  laptop above.
-- No AMD, Intel, Mac or Linux, no RTX 20 or older, and no computer without a card.
-- English only. The text has mistakes, and does not say who spoke.
-- Dictation writes in its own console window, not into other programs.
-- The program is not signed, so Windows may warn you.
-  [What to do then](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#if-windows-warns-you).
+- Murmur has been tested on one computer: a laptop with an RTX 5070 (8 GB), driver 617.42 and Windows 11.
+  Other RTX 30, 40 and 50 cards should work, but nobody has tried them.
+- This release was built and tested by GitHub on a machine without a graphics card. The tests of the engine
+  itself ran on the laptop mentioned above.
+- There is no version for AMD, Intel, Mac or Linux, for RTX 20 or older, or for computers without a graphics
+  card.
+- It only transcribes English. The text contains mistakes and does not show who is speaking.
+- Dictation stays in its own console window. It cannot type into other programs.
+- The program is not signed, so [Windows may warn
+  you](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#if-windows-warns-you).
 
-### How fast, and how right
+### Speed
 
-On that laptop, beside faster-whisper with its model large-v3-turbo and both loaded: 55 minutes of books
-read aloud took 7 seconds, with loading apart; faster-whisper took 36 to 68 seconds. Fewer words differed
-from the right text, which is mostly the merit of the model that Murmur's comes from.
+On that laptop, Murmur transcribed 55 minutes of audiobooks in 7 seconds, not counting the time to load.
+faster-whisper needed 36 to 68 seconds with its model large-v3-turbo. [All results and their
+caveats](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md) and [how to check them
+yourself](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md).
 
-- [All numbers, and what they do not show](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md)
-- [How to check them, and the other claims, yourself](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md)
+### Verify your download
 
-### Check your download
-
-The install script compares the checksum by itself. By hand, the number must be the one in
-`SHA256SUMS.txt`:
+The install script verifies the checksum for you. If you download the zip by hand, compare its checksum with
+`SHA256SUMS.txt`. With the [GitHub CLI](https://cli.github.com) you can also check that GitHub built the file
+from this repository:
 
     Get-FileHash murmur-0.1.0-x86_64-pc-windows-msvc.zip
     gh attestation verify murmur-0.1.0-x86_64-pc-windows-msvc.zip --repo PranavDharanipathy/Murmur
 
-The second line needs [GitHub's program](https://cli.github.com), and proves that GitHub built the file
-from this repository.
+### Credits
 
-### Thanks
-
-Murmur began from [faster-whisper](https://github.com/SYSTRAN/faster-whisper) by SYSTRAN. Its model is a
-changed version of
-[Cohere Transcribe 2.0 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere and
-Cohere Labs. None of them made or endorsed Murmur. All licences:
+Murmur began as a copy of [faster-whisper](https://github.com/SYSTRAN/faster-whisper) by SYSTRAN. Its speech
+model is a modified version of [Cohere Transcribe 2.0
+Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere and Cohere Labs. None of them
+made or endorsed Murmur. All licences are in
 [THIRD_PARTY_NOTICES.md](https://github.com/PranavDharanipathy/Murmur/blob/main/THIRD_PARTY_NOTICES.md).
 
-Did it run on your card? [Please tell us](https://github.com/PranavDharanipathy/Murmur/issues/new/choose),
-also if it did not.
+If you try Murmur on your card, please [report how it
+went](https://github.com/PranavDharanipathy/Murmur/issues/new/choose), even if it did not start.
 
 [Unreleased]: https://github.com/PranavDharanipathy/Murmur/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/PranavDharanipathy/Murmur/releases/tag/v0.1.0

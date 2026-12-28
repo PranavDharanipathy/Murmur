@@ -10,7 +10,6 @@
   --other: #7b8c83;
   --deep: #10291f;
   --deep-ink: #e4ede7;
-  --deep-soft: #a9beb3;
   --head: Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", Roboto, system-ui, sans-serif;
   --text: "Sitka Text", Sitka, "Iowan Old Style", Charter, Georgia, serif;
   --said: "Sitka Heading", "Sitka Display", Sitka, "Iowan Old Style", Georgia, serif;
@@ -27,8 +26,7 @@
     --other: #7d9589;
     --deep: #183328;
     --deep-ink: #e4ede7;
-    --deep-soft: #a9beb3;
-  }
+    }
 }
 
 * { box-sizing: border-box; }
@@ -131,42 +129,40 @@ pre { overflow-x: auto; }
 .track i:first-child { opacity: .45; }
 .mine i { background: var(--voice); }
 .key { margin-top: 1.1rem; font-size: .98rem; color: var(--soft); max-width: 46rem; }
-.numbers { margin-top: 2.6rem; width: 100%; border-collapse: collapse; font: 400 1rem/1.35 var(--head); font-variant-numeric: tabular-nums; }
+.numbers { margin-top: 2.6rem; width: 100%; max-width: 46rem; border-collapse: collapse; font: 400 1rem/1.35 var(--head); font-variant-numeric: tabular-nums; }
 .numbers caption { text-align: left; font-size: 1.3rem; padding-bottom: .8rem; }
 .numbers th { font-weight: 400; text-align: left; }
 .numbers td, .numbers thead th:not(:first-child) { text-align: right; }
 .numbers th, .numbers td { padding: .45rem 0 .45rem .8rem; vertical-align: bottom; }
 .numbers th:first-child { padding-left: 0; }
 .numbers thead { color: var(--soft); }
-.numbers td, .numbers tr:not(.set) th[scope=row] { white-space: nowrap; }
+.numbers tr:not(.set) th[scope=row] { white-space: nowrap; }
+.numbers td:last-child { font-weight: 600; white-space: nowrap; }
 @media (max-width: 26rem) { .numbers { font-size: .94rem; } .numbers th, .numbers td { padding-left: .5rem; } }
 .numbers .set th { padding-top: 1.2rem; border-bottom: 1px solid var(--line); font-weight: 600; }
 .numbers .set small { font-size: .95rem; font-weight: 400; color: var(--soft); }
-.numbers .mur { font-weight: 600; }
-.numbers .mur th { font-weight: 600; }
-.plain { list-style: none; margin-top: 1.4rem; display: grid; gap: .9rem; max-width: 46rem; }
-.plain li { padding-left: 1.25rem; position: relative; }
-.plain li::before { content: ""; position: absolute; left: 0; top: .8em; width: .7rem; height: 1px; background: var(--ink); }
+.prose { max-width: 46rem; margin-top: 1rem; }
+.prose p + p, .notes p + p { margin-top: 1rem; }
+.notes { max-width: 46rem; }
 .notes { margin-top: 2.6rem; }
-.plain + .under { margin-top: 1.5rem; }
 
 .two { display: grid; gap: 2.5rem; margin-top: 2.4rem; }
 @media (min-width: 56rem) {
   .two { grid-template-columns: 1fr 1fr; gap: 4rem; }
+  .split .prose { margin-top: .4rem; }
   .split { display: grid; grid-template-columns: 22rem minmax(0, 1fr); gap: 4rem; align-items: start; }
-  .split .plain { margin-top: .4rem; }
 }
-.two .plain { margin-top: .9rem; }
+
+/* What the text looks like */
+.sample { margin-top: 1.8rem; display: grid; gap: 1.2rem; max-width: 46rem; }
+.sample > div { background: var(--sheet); border-radius: 6px; padding: 1rem 1.25rem 1.1rem; }
+.sample dt { font: 400 .98rem/1.4 var(--head); color: var(--soft); }
+.sample dd { margin-top: .3rem; }
+mark { background: none; color: inherit; font-weight: 700; text-decoration: underline wavy var(--voice); text-decoration-thickness: .08em; text-underline-offset: .25em; }
 
 /* For an agent */
-.agent { background: var(--deep); color: var(--deep-ink); }
-.agent .soft { color: var(--deep-soft); }
-.agent a:hover { color: #fff; }
-.agent a, .agent :focus-visible { text-decoration-color: #ff8a70; outline-color: #ff8a70; }
-.say { margin-top: 1.8rem; max-width: 52rem; border: 1px solid #4b6a5c; border-radius: 6px; padding: 1.1rem 1.25rem; }
-.say code { font-size: 1rem; line-height: 1.65; padding-top: 0; }
-.agent .copy { border-color: #6d8c7e; }
-.agent .under { margin-top: 1.2rem; }
+.say { margin-top: 1rem; max-width: 46rem; background: var(--sheet); border-radius: 6px; padding: .9rem 1rem; }
+#agent { padding-block: 2.5rem; }
 
 .jobs { margin-top: 2.2rem; display: grid; gap: 0 3.5rem; }
 .jobs > div { border-top: 1px solid var(--line); padding-block: 1.3rem 1.6rem; }
@@ -177,7 +173,6 @@ footer { border-top: 1px solid var(--line); padding-block: 3.5rem 4rem; }
 footer h2 { font-size: 1.9rem; }
 footer .two { margin-top: 1.6rem; }
 footer .two p + p { margin-top: .9rem; }
-.sign { margin-top: 2.5rem; font: 400 1.15rem/1.5 var(--head); }
 
 /* 404 */
 .lost { min-height: 70vh; display: grid; align-content: center; gap: 1.2rem; }

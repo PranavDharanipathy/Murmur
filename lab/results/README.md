@@ -51,6 +51,6 @@ Everything older is in [lab/archive](../archive/README.md).
 
 ## Credit
 
-The sentences come from [LibriSpeech](https://www.openslr.org/12) by V. Panayotov, G. Chen, D. Povey and
-S. Khudanpur, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The transcripts by the two programs
-were added.
+The sentences come from [LibriSpeech](https://www.openslr.org/12) by V. Panayotov, G. Chen, D. Povey and S.
+Khudanpur, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The transcripts by the two programs were
+added.

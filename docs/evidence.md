@@ -1,139 +1,117 @@
-# Do not take our word for it
+# Check it yourself
 
-Murmur is new, its maker is unknown to you, and the program is not signed. So here is each claim with a way to
-check it yourself, and what the check does not prove.
+Murmur is new, you do not know who made it, and the program is not signed. You should not have to rely on what
+this project says about itself, so this page shows how to test each claim, and what each test does not prove.
 
-| what we say | how you check it | your time | what that does not prove |
+| claim | how to check it | time needed | what the check does not prove |
 |---|---|---|---|
-| Your sound stays on your computer | [use Murmur with the network off](#with-the-network-off) | 5 minutes | that a program would send nothing later, when the network is back. For that, [look at its connections](#look-at-its-connections) |
-| The download was built from the code you can read | [checksum and build attestation](#is-the-download-the-right-one) | 2 to 10 minutes | that the code is harmless, or that anybody else has read it |
-| It works on your card | `murmur doctor` | 1 minute | that it works well. For that, take a recording that you know and count the mistakes |
-| It is faster than faster-whisper, with fewer wrong words in our tests | [one Python file, with public recordings and its own clock](#speed-and-wrong-words) | 15 minutes, and a download of about 350 MB | the same for your kind of recordings, or against other programs |
-| The numbers on our pages are those that we measured | [count them again](#count-our-numbers-again) | 1 minute | that we measured well. For that, measure yourself |
-| It says so when it fails | [three small traps](#three-small-traps) | 2 minutes | that it notices each wrong word. It does not |
-| It can be removed | `murmur uninstall --dry-run`, then [remove it](install.md#remove-murmur) and look for the two folders in `%LOCALAPPDATA%` | 2 minutes | |
+| Your recordings stay on your computer | [use Murmur offline](#use-it-offline) | 5 minutes | that nothing would be sent later, when you are online again. For that, [watch its connections](#watch-its-connections) |
+| The download was built from the public source code | [checksum and build attestation](#is-the-download-genuine) | 2 to 10 minutes | that the code is harmless, or that anyone else has reviewed it |
+| It works on your card | `murmur doctor` | 1 minute | how good the text is. For that, transcribe a recording you know well and count the mistakes |
+| It is faster than faster-whisper, and made fewer word errors in these tests | [run one Python file on public recordings](#speed-and-word-errors) | 15 minutes, plus a 350 MB download | the same for your kind of recordings, or in comparison with other programs |
+| The published numbers match the measurements | [recompute them](#recompute-the-published-numbers) | 1 minute | that the measurements themselves were done well |
+| It reports failures instead of hiding them | [three quick tests](#three-quick-tests) | 2 minutes | that it notices every wrong word. It does not |
+| It can be removed completely | [uninstall it](install.md#uninstall) and check that both Murmur folders in `%LOCALAPPDATA%` are gone | 2 minutes | |
 
-## Who has checked this
+## Who has tested it so far
 
 | who | computer | what |
 |---|---|---|
-| the maker's own tests | one laptop, RTX 5070 Laptop (8 GB), Windows 11 | the numbers, the look at the connections, and the three traps |
+| the maintainer's own tests | one laptop, RTX 5070 Laptop (8 GB), Windows 11 | the numbers, the network connections and the three quick tests |
 
-Nobody else yet. If you try it, [tell us how it
-went](https://github.com/PranavDharanipathy/Murmur/issues/new?template=3-hardware.yml), above all if it went
-badly. All such reports, good and bad, are [in this
-list](https://github.com/PranavDharanipathy/Murmur/issues?q=is%3Aissue+label%3Ahardware), in the words of
-those who wrote them.
+Nobody else has reported a test yet. If you try Murmur, please [send a
+report](https://github.com/PranavDharanipathy/Murmur/issues/new?template=3-hardware.yml), especially if it
+went badly. All reports, good and bad, are [listed
+here](https://github.com/PranavDharanipathy/Murmur/issues?q=is%3Aissue+label%3Ahardware).
 
-## With the network off
+## Use it offline
 
-1. Run `murmur setup` once. It needs the network.
-2. Turn on airplane mode, and pull out the network cable if there is one.
-3. Run `murmur doctor`, and then `murmur transcribe` with a recording of your own.
+1. Run `murmur setup` once. This needs the network.
+2. Turn on airplane mode, and unplug the network cable if there is one.
+3. Run `murmur doctor`, and then transcribe a recording of your own.
 
-You should see `Murmur works.` and your text. Only `murmur setup` needs a network. We have not made this
-test with the network of the test laptop switched off. What we did there is the next one.
+You should see `Murmur works.` and your text. This exact test has not been done on the test laptop. The next
+one has.
 
-### Look at its connections
+### Watch its connections
 
-This starts Murmur with a recording of yours, and asks Windows for its connections until it has finished.
-Give it a long recording, or it is done before Windows was asked often:
+These commands start Murmur and ask Windows for its network connections until it has finished. Use a long
+recording, so that there is time to check many times:
 
 ```powershell
 $m = Start-Process murmur -ArgumentList 'transcribe "D:\Talks\My talk.mp3"' -PassThru -NoNewWindow
 while (-not $m.HasExited) { Get-NetTCPConnection -OwningProcess $m.Id -ErrorAction SilentlyContinue }
 ```
 
-You should see only the text. A connection would be a line with addresses and ports. To see that this works,
-put a program that does use the network in place of `murmur`. On the test laptop, a build from shortly
-before the release worked for 25 seconds while the list of all connections was read 992 times. murmur.exe was
-never in it.
+You should only see the text. A connection would appear as a line with addresses and ports. To see what that
+looks like, use a program that does go online in place of `murmur`.
 
-In the code, only [`http.rs`](../crates/murmur/src/http.rs) uses the network, and only
-[`mic.rs`](../crates/live/src/mic.rs) opens the microphone.
+On the test laptop, a build from shortly before the release ran for 25 seconds while the list of all
+connections was read 992 times. murmur.exe never appeared in it.
 
-## Is the download the right one
+## Is the download genuine
 
-The release page has the zip and a file `SHA256SUMS.txt`. In PowerShell:
+The release page has the zip and a file called `SHA256SUMS.txt`. In PowerShell:
 
 ```powershell
 Get-FileHash murmur-0.1.0-x86_64-pc-windows-msvc.zip
 ```
 
-If this is the number in `SHA256SUMS.txt`, the file is not damaged. More it does not say: who can exchange the
-one file can exchange the other. The next line says more. It needs [GitHub's program](https://cli.github.com):
+If the result matches the number in `SHA256SUMS.txt`, the file is not damaged. That alone does not show where
+it came from, because someone who can replace the zip can also replace the checksum. For that, use the [GitHub
+CLI](https://cli.github.com):
 
 ```powershell
 gh attestation verify murmur-0.1.0-x86_64-pc-windows-msvc.zip --repo PranavDharanipathy/Murmur
 ```
 
-It asks GitHub whether its own computers built this file from this repository, by the public
-[release workflow](../.github/workflows/release.yml). `murmur setup` compares the model with checksums that
-are [in the code](../crates/murmur/data/files.txt).
+This asks GitHub whether its own servers built this file from this repository, using the public [release
+workflow](../.github/workflows/release.yml). `murmur setup` compares the speech model with checksums that are
+[part of the source code](../crates/murmur/data/files.txt).
 
-## Speed and wrong words
+## Speed and word errors
 
-[`lab/check_yourself.py`](../lab/check_yourself.py) is one file, made to be read before you run it. It
-starts the `murmur.exe` that you installed and measures from outside, with its own clock. The right texts
-never reach Murmur: it gets only the sound, in a folder of its own, as `1.flac`, `2.flac` and so on.
+[`lab/check_yourself.py`](../lab/check_yourself.py) is a single file, short enough to read before you run it.
+It starts the `murmur.exe` you installed and times it from outside with its own clock. Murmur never sees the
+correct texts. It only gets the audio, copied to a separate folder as `1.flac`, `2.flac` and so on.
 
-1. Get the file: `curl.exe -fsSLO https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/lab/check_yourself.py`
-2. Get `test-clean.tar.gz` from [LibriSpeech](https://www.openslr.org/12), about 350 MB of books read aloud by
-   volunteers, and unpack it: `tar -xf test-clean.tar.gz`
-3. Without faster-whisper, only Murmur, with any Python from 3.9 on:
+1. Download the script:
+   `curl.exe -fsSLO https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/lab/check_yourself.py`
+2. Download `test-clean.tar.gz` from [LibriSpeech](https://www.openslr.org/12), about 350 MB of audiobooks
+   read by volunteers, and unpack it: `tar -xf test-clean.tar.gz`
+3. To test Murmur alone, you only need Python 3.9 or newer:
 
    ```powershell
    python check_yourself.py LibriSpeech/test-clean --minutes 5 --seed "a word of your own"
    ```
 
-4. With faster-whisper beside it. This downloads some GB:
+4. To compare it with faster-whisper, which downloads several GB:
 
    ```powershell
    pip install faster-whisper "av<19" nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"
    python check_yourself.py LibriSpeech/test-clean --minutes 5 --compare large-v3-turbo
    ```
 
-   We ran faster-whisper from its public code and have not tested this install line on an empty computer. Without
-   `"av<19"`, faster-whisper 1.2.1 could not open a file here.
+   This `pip` command has not been tested on a clean computer: the published runs used faster-whisper from its
+   source code. Without `"av<19"`, faster-whisper 1.2.1 could not open files on the test laptop.
 
-It writes a table, and a file with each sentence: the right text, both texts, both times. Your seed decides
-which sentences are taken, not we. Without `--minutes` it takes all.
+The script writes a table, and a file with the correct text, both transcripts and both times for every
+sentence. Your seed decides which sentences are used. Without `--minutes` it uses all of them.
 
-We have not used test-clean for anything so far, neither for tests nor for training, so we do not know what
-you will get. What Cohere and OpenAI trained their models on is not fully known.
+So far this project has not used test-clean for anything, neither testing nor training, so there is no
+expected result. It is not fully known what Cohere and OpenAI trained their models on.
 
-### What it gave here
-
-All 2864 sentences of another part, dev-other, on the test laptop. Some of them were used earlier to compare
-versions of Murmur, so its result may be a little flattering. Murmur's further training used another part,
-train-other-500, with other readers.
-
-<!-- counted: dev-other -->
-2864 recordings, 33 readers, 307.3 minutes, 50948 words.
-
-| | typical | slowest 5% begin at | all together | words that differ | replaced / left out / added |
-|---|---|---|---|---|---|
-| Murmur | 19.8 ms | 44.7 ms | 70.0 s | 1727 (3.39%) | 1426 / 163 / 138 |
-| faster-whisper | 248.5 ms | 330.6 ms | 750.6 s | 2237 (4.39%) | 1675 / 203 / 359 |
-
-Difference in words, Murmur minus faster-whisper: 95% range -1.56 to -0.49 points, by drawing whole readers again and again.
-<!-- end -->
-
-Measured like this, Murmur was 11 times as fast as faster-whisper for short files, and 6 to 10 times for
-long ones. That is much less than the engine alone reaches: these times also contain opening and decoding
-the file, looking for speech, and handing over the text.
-
-The whole output with every sentence: [`dev-other.csv`](../lab/results/check-yourself/dev-other.csv).
-[More runs](benchmarks.md#whole-files-with-a-clock-outside).
+The same script produced [the published results for whole files](benchmarks.md#whole-files), and [every
+sentence of those runs](../lab/results/README.md) is in the repository.
 
 ## What it gets wrong
 
-Ten sentences of that run, not chosen by us: the first in the order of the SHA-256 of their names, as in
-`check_yourself.py`. Words that do not fit are **bold**, on the left if they are missing or replaced, on the
-right if they are wrong or added.
+These ten sentences come from the run with all 2864 recordings of LibriSpeech dev-other. They were not picked
+by hand: they are the first ten when the recordings are sorted by the SHA-256 of their names, the same way
+`check_yourself.py` does it. Words that do not match are in **bold**.
 
 <!-- counted: samples -->
-| | read aloud | Murmur wrote |
+| recording | correct text | Murmur wrote |
 |---|---|---|
 | 1650-157641-0015 | both queen victoria and the prince consort detested it so tobacco was taboo wherever the court was | Both Queen Victoria and the Prince Consort detested it, so tobacco was taboo wherever the court was. |
 | 4153-185072-0000 | he tarried at **genishau** a few days and came up **to** **gardow** where i then resided he was apparently without any business that would support him but he soon became acquainted with my son thomas with whom he hunted for a long time and made his home with him at my house winter came on and he continued his stay | He tarried at **Genneshaw** a few days and came up **the** **Gardot** where I then resided. He was apparently without any business that would support him, but he soon became acquainted with my son Thomas. With whom he hunted for a long time and made his home with him at my house. Winter came on, and he continued his stay. |
@@ -147,10 +125,10 @@ right if they are wrong or added.
 | 2506-11278-0034 | but are there no kindly natures no tender hearts no souls humble simple and truth loving | But are there no kindly natures, no tender hearts, no souls humble, simple, and truth-loving? |
 <!-- end -->
 
-And the five sentences of all 2864 with the most wrong words:
+These are the five sentences out of all 2864 with the most errors:
 
 <!-- counted: worst -->
-| | read aloud | Murmur wrote |
+| recording | correct text | Murmur wrote |
 |---|---|---|
 | 6123-59150-0027 | on two opposite pages of the idiot one finds the following characters brought in by name general **epanchin** prince s adelaida ivanovna lizaveta **prokofyevna** yevgeny pavlovitch **radomsky** princess **byelokonsky** **aglaia** prince **myshkin** kolya **ivolgin** **ippolit** **varya** **ferdyshchenko** **nastasya** **filippovna** nina alexandrovna ganya **ptitsyn** and general **ivolgin** | On two opposite pages of the Idiot, one finds the following characters brought in by name General **Lipanchin,** Prince S, Adelaida Ivanovna, Lizaveta **Prokofievna,** Yevgeny Pavlovitch **Radonsky,** Princess **Bielekwonsky,** **Aglaya,** Prince **Mishkin,** Kolya **Ivogon,** **Hippolyte,** **Vaja,** **Ferdishchenko,** **Nastasia** **Philipovna,** Nina Alexandrovna, Ganya, **Titsin,** and General **Ivogon.** |
 | 4572-112375-0009 | restored to fame by rama's grace to empire **o'er** the **vanar** race from ceaseless dread and toil set free restored to **ruma** and to me by grief and care and exile tried **new** to the bliss so long **denied** like **visvamitra** once **alas** he marks not how the seasons pass | Restored to fame by Rama's grace, to empire **over** the **Barna** race, from ceaseless dread and toil set free, restored to **rumor** and to me. By grief and care and exile tried, **kneel** to the bliss so long **did** **night,** like **Vishamitra** once **allows,** he marks not how the seasons pass. |
@@ -159,41 +137,45 @@ And the five sentences of all 2864 with the most wrong words:
 | 5849-50964-0005 | come **nellie** called **missus** **mc** **laughlin** **i** **am** ready **where** **is** your hat | Come, **Nelly,** called **misses** **McLaughlin.** **I'm** ready. **Where's** your hat? |
 <!-- end -->
 
-The recordings and the texts on the left are from [LibriSpeech](https://www.openslr.org/12) by V. Panayotov, G. Chen,
-D. Povey and S. Khudanpur ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). There they are in
-capitals; here in small letters, and with the marking.
+The recordings and correct texts are from [LibriSpeech](https://www.openslr.org/12) by V. Panayotov, G. Chen,
+D. Povey and S. Khudanpur ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The originals are in
+capitals. They are shown here in lower case, with the mismatches marked.
 
-## Count our numbers again
+## Recompute the published numbers
+
+In a copy of the repository, run:
 
 ```powershell
 python lab/recount.py
 ```
 
-Run this in a copy of the repository. It reads the [raw files](../lab/results/README.md), counts each table
-of the README, the website and [benchmarks.md](benchmarks.md) again, and fails if a page says something
-else. GitHub runs it for each change. For the phrases from books it also counts the wrong words again, from
-the texts of both programs. **For the business calls you cannot do that:** we do not publish what people
-said there, only the counts for each call.
+It reads the [raw files](../lab/results/README.md), rebuilds the tables in the README, on the website and in
+the [benchmarks](benchmarks.md), and fails if a page says something different. CI runs it for every change.
 
-## Three small traps
+For audiobooks it also counts the word errors again from the texts. **For the business calls this is not
+possible**, because the words of those calls are not published here, only the counts.
+
+## Three quick tests
+
+**A file that is not audio.** Murmur should refuse it with exit code 5 (see `$LASTEXITCODE`) and say
+`Windows does not know this kind of file, or it is no sound`:
 
 ```powershell
 "this is no sound" > trap.wav
 murmur transcribe trap.wav
 ```
 
-It must refuse: `Windows does not know this kind of file, or it is no sound`, exit code 5 (`$LASTEXITCODE`).
+**Silence.** A recording of a silent room should give no text, only the note `nobody speaks in ...`. Thirty
+seconds of digital silence did that on the test laptop. With background noise, Murmur can still write words
+that nobody said. Please report it if you see that.
 
-A recording of a silent room should give no text and the note `nobody speaks in ...`. Thirty seconds of
-exact silence did that here. With noise it can still write words that nobody said; please report that.
+**A missing model file.** Rename `guess.safetensors` in `%LOCALAPPDATA%\Murmur\model` and run `murmur doctor`.
+The line `model` should say `WRONG`, followed by `next: murmur setup`. Then change the name back.
 
-Rename `guess.safetensors` in `%LOCALAPPDATA%\Murmur\model`, and run `murmur doctor`. It should say `WRONG`
-in the line `model`, and `next: murmur setup`. Then give the file its name back.
+## What has not been shown
 
-## What we have not proved
-
-- That Murmur works on any computer but one.
+- That Murmur works on more than one computer.
 - That it is better than faster-whisper for other accents, noisy rooms, other microphones or your subject.
-- That it is the fastest there is. [Other engines](benchmarks.md#other-engines) are much closer to it than
-  faster-whisper is.
-- That a stranger can follow this page without help. If you get stuck, that is our mistake, and worth a report.
+- That it is the fastest program of its kind. [Other engines](benchmarks.md#other-engines) come much closer to
+  it than faster-whisper does.
+- That this page is easy to follow. If you get stuck, please open an issue.

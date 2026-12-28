@@ -1,8 +1,8 @@
-"""Check Murmur yourself, on your own computer, with recordings that anybody can download.
+"""Measure Murmur on your own computer, with recordings that anyone can download.
 
-You need: Python 3.9 or newer, a Murmur that works, and a part of LibriSpeech as it comes from
-https://www.openslr.org/12 (for example test-clean.tar.gz), unpacked. This file needs no other
-package. With --compare it also runs faster-whisper on the card, if that is installed:
+You need Python 3.9 or newer, a working Murmur, and one of the LibriSpeech archives from
+https://www.openslr.org/12 (for example test-clean.tar.gz), unpacked. No other package is needed.
+With --compare it also runs faster-whisper on the card, if that is installed:
 
     pip install faster-whisper "av<19" nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"
 
@@ -11,19 +11,21 @@ package. With --compare it also runs faster-whisper on the card, if that is inst
     python check_yourself.py --recount sentences.csv
 
 What it does, in this order:
-1. Picks sentences. --minutes takes them in the order of the SHA-256 of --seed and the sentence's
-   name, so nobody can choose nice ones. Choose a seed of your own. Without --minutes: all of them.
-2. Copies only the sound to an empty folder, as 1.flac, 2.flac and so on. The right texts stay here.
-3. Starts murmur.exe as you would, and notes with its own clock when each text arrives. What Murmur
-   says about its own speed is not used. faster-whisper gets the same files, in turns of 100, so
-   that both have the same if the computer gets busy or hot.
-4. Counts the words that differ, and writes sentences.csv (every sentence: the right text, both
-   texts, both times) and summary.md (the table, your computer, checksums of what was run).
+1. Picks sentences. With --minutes it takes them in the order of the SHA-256 of --seed plus the
+   sentence's name, so they cannot be hand-picked. Choose your own seed. Without --minutes it takes
+   all of them.
+2. Copies only the audio to an empty folder, as 1.flac, 2.flac and so on. Murmur never sees the
+   correct texts.
+3. Starts murmur.exe the way you would, and records with its own clock when each text arrives. The
+   times that Murmur itself reports are not used. faster-whisper gets the same files, in turns of
+   100, so that both are affected alike if the computer gets busy or hot.
+4. Counts the word errors, and writes sentences.csv (every sentence with the correct text, both
+   transcripts and both times) and summary.md (the table, your computer, checksums of what was run).
 
-What is in a time: opening the file, decoding it, and writing the text; for Murmur also the way of
-the text to this program. Loading is apart: in each turn both get the first file twice, and the
-first time does not count. --join makes one long WAV file of all sentences of a reader (needs
-faster-whisper, which decodes them), because long files are another matter than single sentences.
+A time covers opening, decoding and transcribing the file, and for Murmur also passing the text to
+this program. Loading is not included: in each turn both get the first file twice, and the first
+time does not count. --join makes one long WAV file from all sentences of a reader, to test long
+files (needs faster-whisper, which decodes them).
 """
 
 import argparse
@@ -51,9 +53,9 @@ FIELDS = "name speaker seconds truth murmur murmur_s other other_s".split()
 
 
 def words(text):
-    """The same clean-up for the right text and for both programs: small letters, no marks, no
-    accents, and four short forms written out. Numbers stay as they are, so "20" for "twenty"
-    counts as wrong, for both."""
+    """The same normalization for the correct text and both transcripts: lower case, no punctuation,
+    no accents, and four abbreviations written out. Numbers stay as they are, so "20" for "twenty"
+    counts as an error, for both."""
     text = unicodedata.normalize("NFKD", text.lower().replace("\u2019", "'"))
     text = "".join(c for c in text if not unicodedata.combining(c))
     found = re.findall(r"[a-z0-9]+(?:'[a-z0-9]+)*", text)
@@ -61,7 +63,7 @@ def words(text):
 
 
 def differences(truth, written):
-    """The fewest changes that make one list of words the other (Levenshtein's distance), as
+    """The fewest changes that turn one list of words into the other (Levenshtein distance), as
     (all, replaced, left out, added)."""
     row = [(i, 0, 0, i) for i in range(len(written) + 1)]
     for t in truth:
@@ -79,7 +81,7 @@ def differences(truth, written):
 
 
 def flac_seconds(path):
-    """From the head of the file: 20 bits samples a second, 36 bits number of samples."""
+    """From the header: 20 bits of sample rate, 36 bits of sample count."""
     with open(path, "rb") as f:
         head = f.read(26)
     if head[:4] != b"fLaC":
@@ -144,7 +146,7 @@ def join(items, folder):
 
 
 def run_murmur(program, folder, part):
-    """Gives murmur.exe the files and notes when each text arrives. Returns seconds of loading."""
+    """Gives murmur.exe the files and records when each text arrives. Returns the loading time."""
     command = [program, "transcribe", "--json", part[0]["file"]]
     command += [s["file"] for s in part]
     clock = time.perf_counter()
@@ -222,7 +224,7 @@ def table(items):
         f"{len(items)} recordings, {len({s['speaker'] for s in items})} readers, "
         f"{sound / 60:.1f} minutes, {spoken} words.",
         "",
-        "| | typical | slowest 5% begin at | all together | words that differ "
+        "| | median | 95% within | total | word errors "
         "| replaced / left out / added |",
         "|---|---|---|---|---|---|",
         *rows,
@@ -231,14 +233,14 @@ def table(items):
         low, high = by_chance(items)
         lines += [
             "",
-            f"Difference in words, Murmur minus faster-whisper: 95% range {low:+.2f} to "
-            f"{high:+.2f} points, by drawing whole readers again and again.",
+            f"Difference in word error, Murmur minus faster-whisper: {low:+.2f} to {high:+.2f} "
+            "points (95% confidence interval, resampling whole readers).",
         ]
     return "\n".join(lines)
 
 
 def by_chance(items, draws=2000):
-    """How far the difference could move with other readers of the same kind."""
+    """A bootstrap over readers: how much the difference could vary with other readers."""
     readers = {}
     for s in items:
         r = readers.setdefault(s["speaker"], [0, 0])
@@ -261,7 +263,7 @@ def checksum(path):
 
 
 def computer(program, whisper):
-    """Facts for the reader of the result. No name of a user or folder."""
+    """What the results were measured on. No user or folder names."""
     import winreg
 
     key = r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"
@@ -287,21 +289,30 @@ def computer(program, whisper):
 
 
 def main():
-    p = argparse.ArgumentParser(description="Checks Murmur on LibriSpeech.")
+    p = argparse.ArgumentParser(description="Measures Murmur on LibriSpeech.")
     p.add_argument("speech", nargs="*", help="folders of LibriSpeech")
     p.add_argument("--murmur", default=shutil.which("murmur"), help="murmur.exe")
-    p.add_argument("--minutes", type=float, help="only so much speech")
-    p.add_argument("--seed", default="", help="any word: another choice of sentences")
+    p.add_argument("--minutes", type=float, help="use only this much speech")
+    p.add_argument(
+        "--seed", default="", help="any word; changes which sentences are used"
+    )
     p.add_argument("--join", action="store_true", help="one long file for each reader")
     p.add_argument(
-        "--compare", metavar="MODEL", help="faster-whisper's model, name or folder"
+        "--compare", metavar="MODEL", help="model for faster-whisper, name or folder"
     )
     p.add_argument(
-        "--beam", type=int, default=5, help="faster-whisper's own default: 5"
+        "--beam", type=int, default=5, help="for faster-whisper, whose default is 5"
     )
-    p.add_argument("--batch", type=int, default=0, help="its mode for long files: 8")
-    p.add_argument("--out", default="murmur-check", help="a folder for the results")
-    p.add_argument("--recount", metavar="CSV", help="only count again, without a card")
+    p.add_argument(
+        "--batch",
+        type=int,
+        default=0,
+        help="batched mode for faster-whisper, for example 8",
+    )
+    p.add_argument("--out", default="murmur-check", help="folder for the results")
+    p.add_argument(
+        "--recount", metavar="CSV", help="only recompute the table, no card needed"
+    )
     o = p.parse_args()
     if o.recount:
         with open(o.recount, encoding="utf-8", newline="") as f:
@@ -325,7 +336,7 @@ def main():
             loading.append(run_murmur(program, folder, part))
             if other:
                 other.run(folder, part)
-        notes = [f"Murmur loaded in {median(loading):.1f} s, with the first text."]
+        notes = [f"Murmur loaded in {median(loading):.1f} s, including the first text."]
         notes += [other.about + f", in turns of {size}"] if other else []
     os.makedirs(o.out, exist_ok=True)
     chosen = f"--minutes {o.minutes or 'all'} --seed '{o.seed}' --join {o.join}"
