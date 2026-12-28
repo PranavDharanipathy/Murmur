@@ -38,7 +38,7 @@ pub fn open() -> Option<Engine> {
 /// Speech from this crate's test data (see data/README.md there): 16-bit samples at 16 kHz, one channel.
 pub fn speech() -> Vec<f32> {
     let bytes =
-        std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/physicsworks.wav"))
+        std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/librispeech.wav"))
             .unwrap();
     let data = bytes.windows(4).position(|w| w == b"data").unwrap() + 8;
     let number = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);

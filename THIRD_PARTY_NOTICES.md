@@ -18,6 +18,7 @@ Microsoft. Their names stand here only to say where something comes from.
 | [Test recording](#test-recording) | in the program | public domain |
 | Microsoft's C runtime | in the program, put there by Microsoft's build tools | Microsoft's terms for Visual Studio |
 | [The speech model](#the-speech-model) | downloaded by `murmur setup` | Apache 2.0 and CC BY-SA 4.0 |
+| [Speech for the engine's tests](#speech-for-the-engines-tests) | only in the repository, not in the program | CC BY 4.0 |
 | [NVIDIA's kernel compiler](#nvidias-kernel-compiler) | downloaded by `murmur setup` from NVIDIA's package | NVIDIA's terms |
 
 "In the program" means that it is part of `murmur.exe`, so this file goes with every copy of it.
@@ -228,7 +229,15 @@ of the 2010 census, and first names from the Social Security list.
 `murmur doctor` and `murmur setup` write 11 seconds of President Kennedy's inaugural address of January 20,
 1961. The John F. Kennedy Library lists
 [its recording of that speech](https://www.jfklibrary.org/asset-viewer/archives/jfkwha-001) as public domain.
-The piece here came with faster-whisper's tests, as `jfk.flac`.
+The piece here came with faster-whisper's tests, as `jfk.flac`, which is still in the history of this
+repository.
+
+## Speech for the engine's tests
+
+`crates/nano/tests/data/librispeech.wav` is six sentences of
+[LibriSpeech](https://www.openslr.org/12) by V. Panayotov, G. Chen, D. Povey and S. Khudanpur, under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), joined into one file. The
+[README beside it](crates/nano/tests/data/README.md) says which. It is not part of Murmur's download.
 
 ## The speech model
 
