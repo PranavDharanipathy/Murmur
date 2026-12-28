@@ -67,9 +67,9 @@ Freeing a buffer, a module or a recording first waits for the queue.
   whole card.
 
 Block shapes (`fastest` in `model.rs`) were chosen on one card. They change the time, and through
-the order of sums sometimes the last bits of a number. `cargo run --release -p nano --example engine`
-has the commands `shapes` and `profile` to choose them anew, but needs reference files that are not
-in the repository.
+the order of sums sometimes the last bits of a number. To choose them anew for another card, run
+`cargo run --release -p nano --example engine -- MODEL_FOLDER shapes`, or `profile` to see what each
+kernel takes.
 
 ## 1. Linux with an NVIDIA card
 

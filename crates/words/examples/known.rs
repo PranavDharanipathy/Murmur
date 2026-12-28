@@ -39,7 +39,7 @@ mod run {
     type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
     const ROOM: Room =
         Room { longest: MOST, texts: TEXTS, pieces: 16 * TILES, extra: PROMPT.len() + 1 };
-    const EXTRA: &str = include_str!("names.rs");
+    const EXTRA: &str = include_str!("../../bench/data/extra_names.txt");
 
     struct Row {
         recording: usize,
@@ -93,9 +93,7 @@ mod run {
         };
         let mut used: HashSet<String> = list.iter().map(|n| normalize(&n.0)).collect();
         used.extend(refs.iter().flat_map(|r| r.split(' ').map(String::from)));
-        let at = EXTRA.find("Abernathy").ok_or("no extra names")?;
-        let extra = EXTRA[at..].split('"').next().unwrap_or("").split([' ', '\\', '\n', '\r']);
-        let extra = extra.filter(|n| !n.is_empty() && used.insert(normalize(n))).take(more);
+        let extra = EXTRA.split_whitespace().filter(|n| used.insert(normalize(n))).take(more);
         list.extend(extra.map(|n| (n.to_string(), vec![])));
 
         let tokenizer = Rc::new(Tokenizer::load(&model.join("tokenizer.json"))?);

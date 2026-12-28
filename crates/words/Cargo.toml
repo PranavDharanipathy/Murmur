@@ -7,7 +7,7 @@ repository.workspace = true
 publish = false
 
 [features]
-# only for examples/names.rs, to run it with the real engine
+# only for examples/known.rs, to run it with the real engine
 engine = ["dep:nano"]
 
 [dependencies]
