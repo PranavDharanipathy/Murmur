@@ -5,28 +5,46 @@
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
 **Speech to text on your own computer.** Murmur writes down what you say, and what is said in sound
-files. It is free and open source, and your sound and text never leave the computer.
+files. It is free and open source, and your sound and text never leave the computer. It is also fast: on
+the test laptop, a 77-minute recording took [less than 20 seconds](#how-fast-and-how-right).
 
 **You need** Windows 11 and an NVIDIA RTX card of the 30, 40 or 50 series. So far it has been tested
-on one computer only, a laptop with an RTX 5070. It writes English.
+on one computer only, a laptop with an RTX 5070. It writes English. Not sure which card you have? Press
+Ctrl+Shift+Esc, choose Performance, and read the name under GPU.
 
-Paste these into PowerShell, one after the other:
+Open the Start menu, type `PowerShell` and press Enter. Then, one after the other:
 
-```powershell
-irm https://pranavdharanipathy.github.io/Murmur/install.ps1 | iex
-murmur setup
-murmur transcribe FILE
-```
+1. **Get the program**, for your user account only, without administrator rights.
+   [Read the script](docs/install.ps1) first, if you like.
 
-1. The first line installs one small program for your user account, without administrator rights.
-   [Read the script](docs/install.ps1) before you run it, if you like.
-2. `murmur setup` gets the speech model and NVIDIA's kernel compiler, about 1 GB. It says so first,
-   and asks.
-3. Put the name of a recording in place of `FILE`. For 11 seconds of a speech of 1961 Murmur writes:
+   ```powershell
+   irm https://pranavdharanipathy.github.io/Murmur/install.ps1 | iex
+   ```
+
+2. **Get the speech model**, and a small tool from NVIDIA that prepares Murmur for your graphics card:
+   about 1 GB, into Murmur's own folder. Setup checks your card, says what it will download, and asks. With
+   `y` you also accept [NVIDIA's terms](https://docs.nvidia.com/cuda/eula/) for that tool, which only an
+   adult may do.
+
+   ```powershell
+   murmur setup
+   ```
+
+3. **Write down a recording.** Right-click its file, choose "Copy as path", and paste that in place of the
+   path here. Keep the quotation marks. No recording at hand?
+   [Take this one](docs/install.md#5-the-first-text).
+
+   ```powershell
+   murmur transcribe "C:\Users\you\Downloads\My talk.mp3"
+   ```
+
+For 11 seconds of a speech of 1961, Murmur writes:
 
 ```
 And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.
 ```
+
+To dictate, type `murmur dictate`. The words appear in that window, and you copy them from there.
 
 Something wrong? `murmur doctor` checks everything and names the next step.
 [Every step explained](docs/install.md), also by hand and without the script.
@@ -36,8 +54,6 @@ Something wrong? `murmur doctor` checks everything and names the next step.
 ```
 Install Murmur on this computer. Fetch https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/docs/install.md, read all of it, and follow it. Ask me before you download anything or use the microphone.
 ```
-
-![Murmur: speech to text on your own computer. Lines of sound flow together into written words.](docs/card.png)
 
 ## What you can do
 
@@ -77,9 +93,9 @@ All commands, options, JSON fields and exit codes: [docs/commands.md](docs/comma
 
 ## How fast, and how right
 
-Measured on one laptop (RTX 5070 Laptop with 8 GB, Ryzen AI 9 HX 370, Windows 11), one short phrase at
-a time, in turns with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and its model
-large-v3-turbo:
+On the test laptop (RTX 5070 Laptop with 8 GB, Ryzen AI 9 HX 370, Windows 11), a 77-minute mp3 took
+between 13.7 and 18.8 seconds. Short phrases were measured one at a time, in turns with
+[faster-whisper](https://github.com/SYSTRAN/faster-whisper) and its model large-v3-turbo:
 
 | | | faster-whisper | Murmur |
 |---|---|---|---|
@@ -89,24 +105,20 @@ large-v3-turbo:
 | **Books read aloud**, 368 phrases | typical | 208.7 ms | 4.4 ms |
 | | slowest 5% | 259.0 ms | 6.7 ms |
 | | wrong words, of 4540 | 198 | 138 |
-| **Books, new speakers**, 390 phrases | typical | 210.1 ms | 4.3 ms |
-| | slowest 5% | 254.1 ms | 6.2 ms |
-| | wrong words, of 4927 | 124 | 102 |
 | **First text on the screen**, 32 phrases | typical | 627.7 ms | 4.8 ms |
 | | slowest 5% | 725.2 ms | 9.0 ms |
 
-"Slowest 5%" is the time at which the slowest 5% begin: one phrase in twenty took longer. In the worst of
-3267 single runs on phrases, Murmur was 26.8 times as fast.
+"Slowest 5%" is the time at which the slowest 5% begin: one phrase in twenty took longer.
 
-Please read this with care. It holds for short phrases with the engine already loaded, on that laptop.
-For whole files the two were not compared. Murmur uses another, smaller model, and that it gets fewer
-words wrong is mostly the merit of that model. The calls come from Earnings-22 and the books from
-LibriSpeech. The model was trained further on other calls and other readers from these two collections, so
-other kinds of recordings may turn out differently. Much of the gain in the first text comes from writing
-while somebody still talks. [How it was measured, and what the numbers do not
-show](docs/benchmarks.md).
+- This holds for short phrases on that laptop, with the engine already loaded. Whole files were not
+  compared.
+- Murmur uses another, smaller model. That it gets fewer words wrong is mostly the merit of that model. It
+  was trained further on other recordings from the same two collections, so other kinds of speech may turn
+  out differently.
+- Murmur's first text is a draft, written while somebody still talks, and may be put right a moment later.
+  faster-whisper's is final, and about 320 ms of its time is the pause that it waits for.
 
-For a feeling: a 77-minute mp3 took between 13.7 and 18.8 seconds on the same laptop.
+[How it was measured, a third set, and what the numbers do not show](docs/benchmarks.md).
 
 ## What it cannot do yet
 
@@ -128,7 +140,7 @@ For a feeling: a 77-minute mp3 took between 13.7 and 18.8 seconds on the same la
 
 Murmur has no server, no account and no statistics. The network is used twice, both times because you
 asked: the installer gets the program from GitHub, and `murmur setup` gets the speech model from GitHub
-and NVIDIA's compiler from PyPI. While Murmur transcribes, dictates or checks itself, it does not use
+and NVIDIA's tool, a compiler, from PyPI. While Murmur transcribes, dictates or checks itself, it does not use
 the network at all. What you dictate stays in memory until its phrase is written, and is not saved.
 [The details](docs/privacy.md).
 
