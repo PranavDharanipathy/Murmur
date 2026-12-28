@@ -90,7 +90,7 @@ impl Weights {
         let mut file = File::open(path).map_err(|e| say(e.to_string()))?;
         let bytes = file.metadata()?.len();
         let mut size = [0; 8];
-        file.read_exact(&mut size)?;
+        file.read_exact(&mut size).map_err(|e| say(e.to_string()))?;
         let size = u64::from_le_bytes(size);
         if size > bytes.saturating_sub(8) || size > 100 << 20 {
             return Err(say("not a safetensors file".into()));
@@ -144,6 +144,88 @@ impl Weights {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use std::io::Write;
+    use std::path::PathBuf;
+
+    // Each case owns a tiny fixture, removed even when an assertion fails.
+    struct Fixture(PathBuf);
+
+    impl Fixture {
+        fn new(name: &str, bytes: &[u8]) -> Self {
+            let path = std::env::temp_dir()
+                .join(format!("murmur-weights-{}-{name}.safetensors", std::process::id()));
+            let mut file = File::create_new(&path).unwrap();
+            let fixture = Self(path);
+            let written = file.write_all(bytes);
+            drop(file);
+            written.unwrap();
+            fixture
+        }
+
+        fn refused(&self) -> String {
+            let error = Weights::open(&self.0).err().expect("damaged file was accepted");
+            let message = error.to_string();
+            assert!(message.starts_with(&format!("{}: ", self.0.display())), "{message}");
+            message
+        }
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    fn encoded(head: &str, data: &[u8]) -> Vec<u8> {
+        let mut bytes = (head.len() as u64).to_le_bytes().to_vec();
+        bytes.extend_from_slice(head.as_bytes());
+        bytes.extend_from_slice(data);
+        bytes
+    }
+
+    #[test]
+    fn names_an_empty_file() {
+        Fixture::new("empty", &[]).refused();
+    }
+
+    #[test]
+    fn names_a_short_size_word() {
+        Fixture::new("short", &[1, 2, 3]).refused();
+    }
+
+    #[test]
+    fn refuses_header_past_end() {
+        let file = Fixture::new("length", &20u64.to_le_bytes());
+        assert!(file.refused().contains("not a safetensors file"));
+    }
+
+    #[test]
+    fn refuses_non_json_header() {
+        Fixture::new("not-json", &encoded("not JSON", &[])).refused();
+    }
+
+    #[test]
+    fn refuses_offsets_past_end() {
+        let head = r#"{"x":{"dtype":"BF16","shape":[1,2],"data_offsets":[0,4]}}"#;
+        let file = Fixture::new("offsets", &encoded(head, &[0, 1]));
+        assert!(file.refused().contains("x is damaged"));
+    }
+
+    #[test]
+    fn refuses_a_shape_that_does_not_match_offsets() {
+        let head = r#"{"x":{"dtype":"BF16","shape":[1,3],"data_offsets":[0,4]}}"#;
+        let file = Fixture::new("shape", &encoded(head, &[0, 1, 2, 3]));
+        assert!(file.refused().contains("x is damaged"));
+    }
+
+    #[test]
+    fn opens_a_valid_tensor() {
+        let head = r#"{"x":{"dtype":"BF16","shape":[1,2],"data_offsets":[0,4]}}"#;
+        let file = Fixture::new("valid", &encoded(head, &[0x80, 0x3f, 0, 0x40]));
+        let mut weights = Weights::open(&file.0).unwrap();
+        assert_eq!(weights.floats("x", 2).unwrap(), [1.0, 2.0]);
+    }
 
     #[test]
     fn rounds_to_even() {
