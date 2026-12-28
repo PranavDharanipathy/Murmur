@@ -54,6 +54,9 @@ jobs:
               throw "the tag is $env:GITHUB_REF_NAME, but crates/murmur has version $version"
             }
             if (-not $text) { throw "CHANGELOG.md has nothing under $heading" }
+            if (-not (Select-String -Quiet -Path CHANGELOG.md -Pattern ('^' + [regex]::Escape($heading) + ' - \d{4}-\d\d-\d\d$'))) {
+              throw "CHANGELOG.md has no date after $heading"
+            }
             git merge-base --is-ancestor HEAD origin/main
             if ($LASTEXITCODE) { throw 'the tagged commit is not on main' }
           }
