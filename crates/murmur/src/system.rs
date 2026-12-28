@@ -50,6 +50,7 @@ mod windows {
         fn GetConsoleProcessList(list: *mut u32, room: u32) -> u32;
         fn LoadLibraryExW(name: *const u16, file: Handle, flags: u32) -> Handle;
         fn GetProcAddress(library: Handle, name: *const c_char) -> *mut c_void;
+        fn SetDefaultDllDirectories(flags: u32) -> i32;
     }
 
     pub fn wide(text: &std::ffi::OsStr) -> Vec<u16> {
@@ -81,11 +82,15 @@ mod windows {
         {
             let _ = std::fs::remove_file(path);
         }
-        // Without the usual goodbyes of libraries: the card's driver may be in the middle of work.
-        // Windows closes everything, also the microphone
+        end_now(130)
+    }
+
+    /// Without the usual goodbyes of libraries: the card's driver may be in the middle of work.
+    /// Windows closes everything, also the microphone.
+    pub fn end_now(code: u8) -> ! {
         // SAFETY: ends this process.
-        unsafe { TerminateProcess(GetCurrentProcess(), 130) };
-        1
+        unsafe { TerminateProcess(GetCurrentProcess(), code.into()) };
+        std::process::abort()
     }
 
     /// Ctrl-C, and a closed window, end the program with 130.
@@ -102,9 +107,18 @@ mod windows {
         unsafe { GetConsoleProcessList(list.as_mut_ptr(), 2) == 1 }
     }
 
+    const SYSTEM_FOLDER: u32 = 0x800;
+
+    /// Libraries that are loaded by their name alone, also by other libraries, come from Windows' own
+    /// folder and never from the folder of the program, the current one or PATH. For those that the
+    /// program itself names, build.rs says the same.
+    pub fn only_windows_own_libraries() {
+        // SAFETY: only changes where Windows looks.
+        unsafe { SetDefaultDllDirectories(SYSTEM_FOLDER) };
+    }
+
     /// A function of a library in Windows' own folder.
     pub fn find(library: &str, name: &CStr) -> Option<*mut c_void> {
-        const SYSTEM_FOLDER: u32 = 0x800;
         let library: Vec<u16> = library.encode_utf16().chain([0]).collect();
         // SAFETY: both names end with 0. The library stays loaded.
         unsafe {
@@ -148,6 +162,10 @@ mod other {
         None
     }
     pub fn end_on_ctrl_c() {}
+    pub fn end_now(code: u8) -> ! {
+        std::process::exit(code.into())
+    }
+    pub fn only_windows_own_libraries() {}
     pub fn has_own_window() -> bool {
         false
     }

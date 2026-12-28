@@ -4,11 +4,11 @@ use crate::cut::{Cutter, Piece, RATE, Rules, quietest};
 use crate::end::{Code, Result, SCHEMA, Stop, of_file};
 use crate::files::List;
 use crate::folders::{Folders, shown};
-use crate::open;
-use crate::sound::Sound;
+use crate::sound::{self, Sound};
 use crate::system::unfinished;
+use crate::{open, say};
 use live::hear::Detector;
-use live::texts::{read_names, stuck};
+use live::texts::{read_names, read_text, stuck};
 use serde_json::json;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -127,23 +127,65 @@ fn write(piece: Piece, hears: &mut Hears) -> Result<Vec<Segment>> {
 /// Where the text goes: the screen, or a file that gets its name when it is complete.
 struct Output {
     to: Box<dyn Write>,
+    /// Where the text is until then, and its name.
     file: Option<(PathBuf, PathBuf)>,
+    /// Whether all the text of at least one sound file is in it.
+    worth: bool,
+}
+
+/// Whether this is no file on a disk but a device, such as NUL, which knows no other names.
+fn is_device(path: &Path) -> bool {
+    if cfg!(windows) {
+        std::path::absolute(path)
+            .is_ok_and(|p| p.as_os_str().to_string_lossy().starts_with(r"\\.\"))
+    } else {
+        std::fs::metadata(path).is_ok_and(|m| !m.is_file() && !m.is_dir())
+    }
+}
+
+/// Whether a file could be replaced now. Not after an hour of work.
+fn replaceable(file: &Path) -> std::result::Result<(), &'static str> {
+    let Ok(about) = std::fs::metadata(file) else { return Ok(()) };
+    if about.permissions().readonly() {
+        return Err("it is write-protected");
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const DELETE: u32 = 0x1_0000;
+        const IN_USE: i32 = 32;
+        let open = std::fs::OpenOptions::new().access_mode(DELETE).open(file);
+        if let Err(e) = open {
+            return Err(match e.raw_os_error() {
+                Some(IN_USE) => "another program has it open",
+                _ => "Windows does not allow it",
+            });
+        }
+    }
+    Ok(())
 }
 
 impl Output {
     fn open(file: Option<&Path>) -> Result<Output> {
         let Some(file) = file else {
-            return Ok(Output { to: Box::new(std::io::stdout()), file: None });
+            return Ok(Output { to: Box::new(std::io::stdout()), file: None, worth: false });
         };
+        let cannot = |path: &Path, why: &dyn std::fmt::Display| {
+            let what = format!("cannot write {}: {why}", shown(path));
+            Stop::new(Code::Arguments, what, "choose another file with --output")
+        };
+        if is_device(file) {
+            let to = std::fs::OpenOptions::new().write(true).open(file);
+            let to = Box::new(to.map_err(|e| cannot(file, &e))?);
+            return Ok(Output { to, file: None, worth: false });
+        }
+        replaceable(file).map_err(|why| cannot(file, &why))?;
         let mut aside = file.as_os_str().to_os_string();
         aside.push(format!(".{}.part", std::process::id()));
         let aside = PathBuf::from(aside);
-        let to = std::fs::File::create_new(&aside).map_err(|e| {
-            let what = format!("cannot write {}: {e}", shown(&aside));
-            Stop::new(Code::Arguments, what, "choose another file with --output")
-        })?;
+        let to = std::fs::File::create_new(&aside).map_err(|e| cannot(&aside, &e))?;
         unfinished(Some(aside.clone()));
-        Ok(Output { to: Box::new(to), file: Some((aside, file.into())) })
+        Ok(Output { to: Box::new(to), file: Some((aside, file.into())), worth: false })
     }
 
     fn line(&mut self, line: &str) -> Result<()> {
@@ -157,12 +199,38 @@ impl Output {
         })
     }
 
+    /// Gives the file its name.
     fn end(mut self) -> Result<()> {
         self.to = Box::new(std::io::sink()); // closes the file
         let Some((aside, file)) = self.file.take() else { return Ok(()) };
-        std::fs::rename(&aside, &file).map_err(|e| of_file("naming", &file, &e))?;
+        unfinished(None); // from here on nothing deletes the text
+        // a search or virus scanner may look into the file for a moment
+        for wait in [50, 200, 750] {
+            if std::fs::rename(&aside, &file).is_ok() {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(wait));
+        }
+        std::fs::rename(&aside, &file).map_err(|e| {
+            let why = replaceable(&file).err().map_or(e.to_string(), String::from);
+            let (file, aside) = (shown(&file), shown(&aside));
+            let what = format!(
+                "the text is complete, but {file} cannot be replaced: {why}. The text is in {aside}"
+            );
+            Stop::new(Code::Unexpected, what, format!("give {aside} another name"))
+        })
+    }
+
+    /// Something went wrong for good. The text of files that were done by then stays.
+    fn broken(mut self, stop: Stop) -> Stop {
+        if !self.worth {
+            return stop;
+        }
+        self.to = Box::new(std::io::sink());
+        let Some((aside, _)) = self.file.take() else { return stop };
         unfinished(None);
-        Ok(())
+        let what = format!("{}. The text up to there is in {}", stop.what, shown(&aside));
+        Stop { what, ..stop }
     }
 }
 
@@ -179,13 +247,14 @@ impl Drop for Output {
 type Names = Vec<(String, Vec<String>)>;
 
 fn names(file: &Path) -> Result<Names> {
-    let text = std::fs::read_to_string(file).map_err(|e| {
+    let text = read_text(file).map_err(|e| {
         let what = format!("cannot read the names in {}: {e}", shown(file));
-        Stop::new(
-            Code::Arguments,
-            what,
-            "a names file is plain text (UTF-8) with a name on each line",
-        )
+        let next = if file.exists() {
+            "save it as plain text in UTF-8, with a name on each line"
+        } else {
+            "give the whole path, in quotation marks if it has spaces"
+        };
+        Stop::new(Code::Arguments, what, next)
     })?;
     let (names, said) = read_names(&text);
     let ways = |n: &String| said.iter().find(|s| s.0 == *n).map(|s| s.1.clone());
@@ -196,11 +265,12 @@ fn names(file: &Path) -> Result<Names> {
 /// first trouble comes back at the end.
 pub fn run(options: &Options) -> Result<()> {
     let names = options.names.as_deref().map_or(Ok(vec![]), names)?;
+    let files = &sound::all_named(&options.files);
     let same = |a: &Path, b: &Path| {
         std::fs::canonicalize(a).is_ok_and(|a| std::fs::canonicalize(b).is_ok_and(|b| a == b))
     };
     if let Some(output) = &options.output {
-        if options.files.iter().chain(&options.names).any(|f| same(f, output)) {
+        if files.iter().chain(&options.names).any(|f| same(f, output)) {
             return Err(Stop::arguments(
                 "--output would replace a file that is read",
                 "transcribe",
@@ -211,17 +281,34 @@ pub fn run(options: &Options) -> Result<()> {
         }
     }
     let mut output = Output::open(options.output.as_deref())?;
+    match write_all(options, files, &names, &mut output) {
+        Ok(None) => output.end(),
+        // if nothing at all came out, an older file with this name stays
+        Ok(Some(stop)) if !output.worth => Err(stop),
+        Ok(Some(stop)) => output.end().and(Err(stop)),
+        Err(stop) => Err(output.broken(stop)),
+    }
+}
+
+/// Returns the first trouble with a file.
+fn write_all(
+    options: &Options,
+    files: &[PathBuf],
+    names: &Names,
+    output: &mut Output,
+) -> Result<Option<Stop>> {
+    let several = files.len() > 1;
     let mut trouble: Option<Stop> = None;
     // wrong names are told at once, not after the model is loaded
     let mut readable = vec![];
-    for path in &options.files {
+    for path in files {
         match Sound::open(path) {
             Ok(_) => readable.push(path),
-            Err(stop) => tell(options, &mut output, path, stop, &mut trouble)?,
+            Err(stop) => tell(options.json, several, output, path, stop, &mut trouble)?,
         }
     }
     if !readable.is_empty() {
-        let mut murmur = open::murmur(&Folders::find()?, &List::own(), &names, false)?;
+        let mut murmur = open::murmur(&Folders::find()?, &List::own(), names, false)?;
         for (i, path) in readable.into_iter().enumerate() {
             if i > 0 && !options.json {
                 output.line("")?;
@@ -239,12 +326,12 @@ pub fn run(options: &Options) -> Result<()> {
                     "start": round(s.start), "end": round(s.end), "text": s.text,
                 });
                 texts.push(s.text);
-                output.line(&line.to_string())
+                output.line(&say::json(&line))
             });
             match done {
                 Ok(done) => {
                     if let Some(note) = done.note {
-                        eprintln!("note:  {note}");
+                        say::err(format!("note:  {note}"));
                     }
                     if options.json {
                         let line = json!({
@@ -253,40 +340,37 @@ pub fn run(options: &Options) -> Result<()> {
                             "text": texts.join(" "),
                             "took_seconds": round(began.elapsed().as_secs_f64()),
                         });
-                        output.line(&line.to_string())?;
+                        output.line(&say::json(&line))?;
                     } else if count == 0 {
-                        eprintln!("note:  nobody speaks in {}", shown(path));
+                        say::err(format!("note:  nobody speaks in {}", shown(path)));
                     }
+                    output.worth = true;
                 }
                 Err(stop) if stop.code == Code::Sound => {
-                    tell(options, &mut output, path, stop, &mut trouble)?;
+                    tell(options.json, several, output, path, stop, &mut trouble)?;
                 }
                 Err(stop) => return Err(stop),
             }
         }
     }
-    match trouble {
-        // nothing at all came out: leave no empty file behind
-        Some(stop) if options.files.len() == 1 => Err(stop),
-        Some(stop) => output.end().and(Err(stop)),
-        None => output.end(),
-    }
+    Ok(trouble)
 }
 
 /// A file that cannot be read. With several files the text of the others goes on.
 fn tell(
-    options: &Options,
+    json: bool,
+    several: bool,
     output: &mut Output,
     path: &Path,
     stop: Stop,
     trouble: &mut Option<Stop>,
 ) -> Result<()> {
-    if options.files.len() > 1 {
-        eprintln!("{stop}");
-        if options.json {
+    if several {
+        say::err(&stop);
+        if json {
             let mut line = stop.json();
             line["file"] = json!(path.display().to_string());
-            output.line(&line.to_string())?;
+            output.line(&say::json(&line))?;
         }
         let what = format!("not all files could be read, the first one was: {}", stop.what);
         trouble.get_or_insert(Stop { what, ..stop });
@@ -377,6 +461,57 @@ mod tests {
         }
         assert_eq!(std::fs::read_dir(&*folder).unwrap().count(), 1);
         assert_eq!(Output::open(Some(&folder.join("no/x"))).err().unwrap().code, Code::Arguments);
+        // work that was done before something broke is not thrown away
+        for (worth, left) in [(false, 1), (true, 2)] {
+            let mut output = Output::open(Some(&file)).unwrap();
+            output.line("three").unwrap();
+            output.worth = worth;
+            let stop = output.broken(Stop::odd("broken"));
+            assert_eq!(stop.what.contains(".part"), worth, "{stop}");
+            assert_eq!(std::fs::read_dir(&*folder).unwrap().count(), left);
+        }
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "two\n");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_text_that_cannot_get_its_name_is_not_lost() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let folder = folder("no name");
+        let file = folder.join("text.txt");
+        std::fs::write(&file, "old").unwrap();
+        let hold = || std::fs::OpenOptions::new().read(true).share_mode(3).open(&file).unwrap();
+        let protect = |on| {
+            let mut to = std::fs::metadata(&file).unwrap().permissions();
+            to.set_readonly(on);
+            std::fs::set_permissions(&file, to).unwrap();
+        };
+        // told before the work begins
+        let held = hold();
+        let stop = Output::open(Some(&file)).err().unwrap();
+        assert!(stop.code == Code::Arguments && stop.what.contains("has it open"), "{stop}");
+        drop(held);
+        protect(true);
+        let stop = Output::open(Some(&file)).err().unwrap();
+        assert!(stop.what.contains("write-protected"), "{stop}");
+        protect(false);
+        assert_eq!(std::fs::read_dir(&*folder).unwrap().count(), 1);
+        // or while it went on
+        let mut output = Output::open(Some(&file)).unwrap();
+        output.line("new").unwrap();
+        let aside = output.file.clone().unwrap().0;
+        let held = hold();
+        let stop = output.end().unwrap_err();
+        let name = aside.file_name().unwrap().to_str().unwrap();
+        assert!(stop.what.contains(name) && stop.what.contains("has it open"), "{stop}");
+        drop(held);
+        assert_eq!(std::fs::read_to_string(&aside).unwrap(), "new\n");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "old");
+        // a device takes the text as it comes
+        for name in ["NUL", "nul", r"\\.\NUL"] {
+            let mut output = Output::open(Some(Path::new(name))).unwrap();
+            assert!(output.file.is_none() && output.line("x").is_ok() && output.end().is_ok());
+        }
     }
 
     #[test]

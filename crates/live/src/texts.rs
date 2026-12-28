@@ -32,6 +32,28 @@ pub fn after(text: &str, head: &str, share: f64) -> String {
     words[best.unwrap_or(words.len())..].join(" ")
 }
 
+/// A text file as people have it: UTF-8, or UTF-16 with its mark, as Windows' Notepad calls
+/// "Unicode" and as Windows PowerShell 5.1 writes files.
+pub fn read_text(path: &std::path::Path) -> Result<String, String> {
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let wide = |of: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = bytes[2..].as_chunks().0.iter().map(|b| of(*b)).collect();
+        String::from_utf16(&units).map_err(|_| "this UTF-16 text is damaged".to_string())
+    };
+    match &bytes[..] {
+        [0xff, 0xfe, ..] => wide(u16::from_le_bytes),
+        [0xfe, 0xff, ..] => wide(u16::from_be_bytes),
+        all if all.contains(&0) => Err("this is no plain text in UTF-8".into()),
+        _ => String::from_utf8(bytes).map_err(|e| {
+            let before = &e.as_bytes()[..e.utf8_error().valid_up_to()];
+            let line = before.split(|b| *b == b'\n').count();
+            format!(
+                "line {line} has a letter that is not in UTF-8. An older Windows encoding (ANSI)?"
+            )
+        }),
+    }
+}
+
 /// Names from a file, one per line. How a name is said comes after "=", several ways with commas
 /// between them: `Caoimhe = kweeva, keeva`.
 pub fn read_names(text: &str) -> (Vec<String>, Vec<(String, Vec<String>)>) {
@@ -98,6 +120,43 @@ mod tests {
         assert_eq!(put_again(far, &names), far);
         assert_eq!(put_again("\u{e9}\u{e9}\u{e9} new", &names), "\u{e9}\u{e9}\u{e9} Niamh");
         assert_eq!(put_again("", &names), "");
+    }
+
+    /// A file that goes with this, also if the test fails.
+    struct Gone(std::path::PathBuf);
+    impl Drop for Gone {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    #[test]
+    fn text_files_in_their_usual_forms() {
+        let file =
+            std::env::temp_dir().join(format!("murmur-live-text-{}.txt", std::process::id()));
+        let file = Gone(file);
+        let read = |bytes: &[u8]| {
+            std::fs::write(&file.0, bytes).unwrap();
+            read_text(&file.0)
+        };
+        let text = "Zo\u{eb}\r\nCaoimhe = kweeva\r\n\u{1f600}";
+        let wide = |of: fn(u16) -> [u8; 2]| -> Vec<u8> {
+            ['\u{feff}']
+                .into_iter()
+                .chain(text.chars())
+                .collect::<String>()
+                .encode_utf16()
+                .flat_map(of)
+                .collect()
+        };
+        assert_eq!(read(text.as_bytes()).unwrap(), text);
+        assert_eq!(read(&wide(u16::to_le_bytes)).unwrap(), text);
+        assert_eq!(read(&wide(u16::to_be_bytes)).unwrap(), text);
+        assert_eq!(read_names(&read(b"\xef\xbb\xbfAnn\n").unwrap()).0, ["Ann"]);
+        assert!(read(b"Ann\nZo\xeb\n").unwrap_err().starts_with("line 2 "));
+        assert!(read(&wide(u16::to_le_bytes)[2..]).is_err());
+        std::fs::remove_file(&file.0).unwrap();
+        assert!(read_text(&file.0).is_err());
     }
 
     #[test]

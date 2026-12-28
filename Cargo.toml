@@ -2,6 +2,10 @@
 members = ["crates/*"]
 resolver = "3"
 
+[workspace.package]
+license = "MIT"
+repository = "https://github.com/PranavDharanipathy/Murmur"
+
 # Places in the code are enough to read a failure, and the rest of the debug information takes a
 # quarter of the time to build
 [profile.dev]

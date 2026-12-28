@@ -61,11 +61,13 @@ mod library {
     }
 
     const ONLY_SYSTEM_FOLDER: u32 = 0x800;
-    const ITS_OWN_FOLDER_FIRST: u32 = 0x8;
+    const ITS_OWN_FOLDER: u32 = 0x100;
 
+    /// Looks in no other folders, such as the current one: somebody else may write there.
+    /// A library that is not of the system needs its full path.
     pub fn open(name: &OsStr, system: bool) -> Option<*mut c_void> {
         let wide: Vec<u16> = name.encode_wide().chain([0]).collect();
-        let flags = if system { ONLY_SYSTEM_FOLDER } else { ITS_OWN_FOLDER_FIRST };
+        let flags = if system { 0 } else { ITS_OWN_FOLDER } | ONLY_SYSTEM_FOLDER;
         // SAFETY: the name ends in a zero, and the reserved argument is null.
         let library = unsafe { LoadLibraryExW(wide.as_ptr(), null_mut(), flags) };
         (!library.is_null()).then_some(library)
@@ -223,6 +225,15 @@ functions!(Compiler {
 
 fn check(code: c_int, what: &str) -> Result<()> {
     if code == 0 { Ok(()) } else { fail(format!("{what} failed with driver error {code}")) }
+}
+
+/// The first answer of the driver, which comes even if there is no card for it.
+fn started(code: c_int) -> Result<()> {
+    const NO_CARD: c_int = 100;
+    if code == NO_CARD {
+        return fail("no NVIDIA card was found");
+    }
+    check(code, "starting the driver")
 }
 
 /// Everything that ends when the last user of the card is gone.
@@ -421,7 +432,7 @@ impl Card {
         let mut name = [0u8; 256];
         // SAFETY: plain driver calls with pointers to local variables and their sizes.
         unsafe {
-            check((d.init)(0), "starting the driver")?;
+            started((d.init)(0))?;
             check((d.version)(&mut driver), "asking the driver version")?;
             check((d.device)(&mut device, 0), "finding a card")?;
             check((d.attribute)(&mut major, 75, device), "asking the card")?;
@@ -453,7 +464,7 @@ impl Gpu {
         const SPIN: c_uint = 1; // waiting costs a processor core, but wakes up at once
         // SAFETY: plain driver calls with pointers to local variables.
         unsafe {
-            check((d.init)(0), "starting the driver")?;
+            started((d.init)(0))?;
             check((d.version)(&mut version), "asking the driver version")?;
             check((d.device)(&mut device, 0), "finding a card")?;
             check((d.attribute)(&mut major, 75, device), "asking the card")?;

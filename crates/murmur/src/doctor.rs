@@ -4,16 +4,17 @@
 use crate::cut::Rules;
 use crate::end::{Code, Result, SCHEMA, Stop};
 use crate::files::{List, State};
-use crate::folders::{Folders, shown};
+use crate::folders::{Folders, shown, without_names};
 use crate::transcribe::{self, Segment};
-use crate::{open, system};
+use crate::{open, say, system};
 use nano::gpu::Gpu;
 use serde_json::json;
 use std::time::Instant;
 use words::errors::WordErrors;
 use words::normalizer::normalize;
 
-/// 11 s from President Kennedy's inaugural address of 1961, a work of the US government.
+/// 11 s from President Kennedy's inaugural address of 1961: public domain, see
+/// THIRD_PARTY_NOTICES.md.
 pub const RECORDING: &[u8] = include_bytes!("../data/check.wav");
 const SAID: &str = "And so, my fellow Americans, ask not what your country can do for you, ask what \
     you can do for your country.";
@@ -29,19 +30,19 @@ struct Report {
 impl Report {
     fn check(&mut self, name: &str, found: Result<String>) -> bool {
         let (ok, value, next) = match &found {
-            Ok(value) => (true, value.clone(), None),
-            Err(stop) => (false, stop.what.clone(), Some(stop.next.clone())),
+            Ok(value) => (true, without_names(value), None),
+            Err(stop) => (false, without_names(&stop.what), Some(without_names(&stop.next))),
         };
         if self.json {
             let line = json!({
                 "schema": SCHEMA, "type": "check", "name": name, "ok": ok, "value": value,
                 "next": next,
             });
-            println!("{line}");
+            say::out(say::json(&line));
         } else {
-            println!("{} {name:<12} {value}", if ok { "ok    " } else { "WRONG " });
+            say::out(format!("{} {name:<12} {value}", if ok { "ok    " } else { "WRONG " }));
             if let Some(next) = next {
-                println!("{:<19} next: {next}", "");
+                say::out(format!("{:<19} next: {next}", ""));
             }
         }
         if let Err(stop) = found {
@@ -128,6 +129,7 @@ pub fn writes_right(folders: &Folders) -> Result<String> {
     // through a file, like any other
     let name = format!("murmur-check-{}.wav", std::process::id());
     let path = std::env::temp_dir().join(name);
+    system::unfinished(Some(path.clone())); // Ctrl-C deletes it too
     let write = std::fs::write(&path, RECORDING);
     write.map_err(|e| crate::end::of_file("writing", &path, &e))?;
     let mut segments: Vec<Segment> = vec![];
@@ -139,6 +141,7 @@ pub fn writes_right(folders: &Folders) -> Result<String> {
         });
     let took = began.elapsed();
     let _ = std::fs::remove_file(&path);
+    system::unfinished(None);
     done?;
     let text = segments.iter().map(|s| &*s.text).collect::<Vec<_>>().join(" ");
     let wrong = differs(&text);
@@ -188,14 +191,15 @@ pub fn run(json: bool) -> Result<u8> {
     let writes = able && report.check("test", writes_right(&folders));
     let code = report.first.as_ref().map_or(0, |s| s.code as u8);
     if json {
-        println!("{}", json!({"schema": SCHEMA, "type": "result", "ok": code == 0, "code": code}));
+        let line = json!({"schema": SCHEMA, "type": "result", "ok": code == 0, "code": code});
+        say::out(say::json(&line));
     } else {
         let all = match (code, writes) {
             (0, _) => "Murmur works.",
             (_, true) => "Murmur works, but not all is as it should be.",
             _ => "Murmur does not work yet.",
         };
-        println!("{all}");
+        say::out(all);
     }
     Ok(code)
 }

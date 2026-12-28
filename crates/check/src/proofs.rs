@@ -130,10 +130,24 @@ impl Lock {
 mod tests {
     use super::*;
 
-    fn store(name: &str) -> Store {
+    /// A store that is deleted with this, also if the test fails.
+    struct Own(Store);
+    impl std::ops::Deref for Own {
+        type Target = Store;
+        fn deref(&self) -> &Store {
+            &self.0
+        }
+    }
+    impl Drop for Own {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0.0);
+        }
+    }
+
+    fn store(name: &str) -> Own {
         let dir = std::env::temp_dir().join(format!("proofs-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        Store(dir)
+        Own(Store(dir))
     }
 
     #[test]
@@ -167,7 +181,6 @@ mod tests {
         assert!(s.get(&a).is_some());
         assert_eq!((s.refute(&a), s.refute(&a)), (Ok(true), Ok(false)));
         assert_eq!(s.get(&a), None);
-        fs::remove_dir_all(&s.0).unwrap();
     }
 
     #[test]
@@ -182,14 +195,13 @@ mod tests {
         s.put(&c, &on(&[a])).unwrap();
         assert_eq!(s.refute(&c), Ok(true));
         assert!([a, b, c].iter().all(|k| s.get(k).is_none()));
-        fs::remove_dir_all(&s.0).unwrap();
     }
 
     #[test]
     fn a_lock_has_one_holder() {
         let s = store("lock");
-        let held = Lock::wait(s.0.join("lock"), "this").unwrap();
-        let (file, start) = (s.0.join("lock"), Instant::now());
+        let held = Lock::wait(s.0.0.join("lock"), "this").unwrap();
+        let (file, start) = (s.0.0.join("lock"), Instant::now());
         let other = std::thread::spawn(move || {
             let _lock = Lock::wait(file, "this").unwrap();
             start.elapsed()
@@ -197,6 +209,5 @@ mod tests {
         std::thread::sleep(Duration::from_millis(60));
         drop(held);
         assert!(other.join().unwrap() >= Duration::from_millis(60));
-        fs::remove_dir_all(&s.0).unwrap();
     }
 }

@@ -130,6 +130,11 @@ impl Lock {
     /// None: another program has it.
     pub fn take(home: &Path) -> Result<Option<Lock>> {
         let path = home.join(LOCK);
+        // the lock is always empty, and goes with the program
+        if std::fs::metadata(&path).is_ok_and(|m| m.len() > 0 || m.is_dir()) {
+            let what = format!("{} is in the way, and not Murmur's", shown(&path));
+            return Err(Stop::new(Code::Files, what, "move it away, then run the same again"));
+        }
         let mut open = OpenOptions::new();
         open.write(true).create(true).truncate(false);
         #[cfg(windows)]
@@ -175,7 +180,25 @@ pub mod tests {
 
     impl Drop for Folder {
         fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
+            // a virus scanner may still hold something in it for a moment
+            for _ in 0..40 {
+                if std::fs::remove_dir_all(&self.0).is_ok() || !self.0.exists() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            // the last one takes the folder of all tests with it
+            let _ = self.0.parent().map(std::fs::remove_dir);
+        }
+    }
+
+    /// Deletes what tests left that were stopped an hour ago or earlier.
+    fn clear(all: &Path) {
+        for entry in std::fs::read_dir(all).into_iter().flatten().flatten() {
+            let age = entry.metadata().and_then(|m| m.modified()).ok().map(|t| t.elapsed());
+            if age.is_some_and(|a| a.is_ok_and(|a| a.as_secs() > 3600)) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
         }
     }
 
@@ -183,10 +206,12 @@ pub mod tests {
         use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
         static COUNT: AtomicUsize = AtomicUsize::new(0);
         let (program, count) = (std::process::id(), COUNT.fetch_add(1, Relaxed));
-        let name = format!("murmur-test-{program}-{count}-{name} \u{e9}\u{4e2d}");
-        let path = std::env::temp_dir().join(name);
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let all = std::env::temp_dir().join("murmur-tests");
+        static FIRST: std::sync::Once = std::sync::Once::new();
+        FIRST.call_once(|| clear(&all));
+        let path = all.join(format!("{program}-{count}-{name} \u{e9}\u{4e2d}"));
+        // another test may just have deleted the folder of all
+        assert!((0..100).any(|_| std::fs::create_dir_all(&path).is_ok()), "{}", path.display());
         Folder(path)
     }
 
@@ -250,5 +275,7 @@ pub mod tests {
         assert!(!home.join(LOCK).exists());
         assert!(Lock::take(&home).unwrap().is_some());
         assert!(Lock::take(&home.join("none")).is_err());
+        std::fs::write(home.join(LOCK), "mine").unwrap();
+        assert!(Lock::take(&home).is_err() && home.join(LOCK).exists());
     }
 }

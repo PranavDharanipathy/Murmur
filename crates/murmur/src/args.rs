@@ -68,12 +68,16 @@ usage: murmur transcribe FILE... [--json] [--output FILE] [--names FILE]
 
 Writes the text of sound files, one line for each piece between pauses. WAV files are read directly,
 and mp3, m4a, flac, aac, wma, mp4 and whatever else Windows can play through Windows. Any length.
-English only.
+English only. `*` and `?` in the name of a file stand for other letters: *.mp3
 
   --json          one JSON object on each line: every piece with its start and end in seconds, then
-                  the whole file
+                  the whole file. Plain ASCII, so that every program reads it right
   --output FILE   writes to this file instead of the screen
-  --names FILE    names to expect, one per line, with how they are said: Caoimhe = kweeva";
+  --names FILE    names to expect, one per line, with how they are said: Caoimhe = kweeva
+
+The text is UTF-8. Windows PowerShell 5.1 spoils letters such as \u{e9} if it passes the text on, with
+`>`, `|` or `$text = murmur ...`. So keep the text with --output FILE.
+If the end of a file seems to be missing, a note says so, but not for every kind of file.";
 
 const DICTATE: &str = "\
 usage: murmur dictate [options]

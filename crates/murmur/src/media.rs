@@ -27,6 +27,7 @@ mod windows {
     use crate::sound::{Source, mix};
     use crate::system::{find, wide};
     use std::ffi::c_void;
+    use std::io::Read as _;
     use std::path::Path;
     use std::ptr::null_mut;
 
@@ -102,6 +103,15 @@ mod windows {
         /// Moments given so far at this rate, and the time in seconds when that began.
         given: u64,
         since: f64,
+        /// Silence that comes before the sound in `held`. It is given out in small pieces: a few
+        /// bytes of a file can ask for an hour of it.
+        silence: usize,
+        held: Vec<f32>,
+        /// A WAV file has no gaps, but for packed ones Windows gives times that are wrong.
+        no_gaps: bool,
+        /// Seconds of sound that the file promises, if it does.
+        promised: Option<f64>,
+        ended: bool,
     }
 
     impl Media {
@@ -118,6 +128,9 @@ mod windows {
             // the plain form of the path: Media Foundation does not know the one with \\?\
             let path = std::path::absolute(path).map_err(|e| e.to_string())?;
             let name = wide(path.as_os_str());
+            let mut head = [0; 4];
+            let read = std::fs::File::open(&path).and_then(|mut f| f.read_exact(&mut head));
+            let no_gaps = read.is_ok() && &head == b"RIFF";
             // SAFETY: the types are those of Windows' documentation; the name ends with 0; all objects
             // are used on this thread only, and `Object` gives each back once.
             unsafe {
@@ -144,10 +157,26 @@ mod windows {
                 type SetType = unsafe extern "system" fn(Any, u32, *mut u32, Any) -> Code;
                 let set = reader.function::<SetType>(7);
                 check(set(reader.0, FIRST_SOUND, null_mut(), wanted.0))?;
-                let mut media = Media { reader, rate: 0, channels: 0, given: 0, since: 0.0 };
+                let mut media = Media {
+                    promised: length(&reader).filter(|_| !no_gaps),
+                    reader,
+                    rate: 0,
+                    channels: 0,
+                    given: 0,
+                    since: 0.0,
+                    silence: 0,
+                    held: vec![],
+                    no_gaps,
+                    ended: false,
+                };
                 media.look()?;
                 Ok(media)
             }
+        }
+
+        /// The time in the file at which the next sound begins.
+        fn now(&self) -> f64 {
+            self.since + self.given as f64 / f64::from(self.rate.max(1))
         }
 
         /// Reads the rate and the channels, which may change in the middle of a file.
@@ -167,12 +196,33 @@ mod windows {
                 return Err("this sound has a form that cannot be".into());
             }
             if rate != self.rate {
-                self.since += self.given as f64 / f64::from(self.rate.max(1));
+                self.since = self.now();
                 self.given = 0;
             }
             (self.rate, self.channels) = (rate, channels as usize);
             Ok(())
         }
+    }
+
+    /// How long the file says it is. Some kinds of files do not say it, and Windows guesses.
+    fn length(reader: &Object) -> Option<f64> {
+        /// PROPVARIANT, of which only one kind is read here: a number of 64 bits.
+        #[repr(C)]
+        struct Value {
+            kind: u16,
+            none: [u16; 3],
+            number: u64,
+            more: u64,
+        }
+        type Get = unsafe extern "system" fn(Any, u32, *const Guid, *mut Value) -> Code;
+        const THE_FILE: u32 = 0xffff_ffff;
+        const NUMBER: u16 = 21;
+        const DURATION: Guid =
+            Guid(0x6c99_0d33, 0xbb8e, 0x477a, [0x85, 0x98, 0x0d, 0x5d, 0x96, 0xfc, 0xd8, 0x8a]);
+        let mut value = Value { kind: 0, none: [0; 3], number: 0, more: 0 };
+        // SAFETY: as in `open`; a number needs no freeing.
+        let got = unsafe { reader.function::<Get>(12)(reader.0, THE_FILE, &DURATION, &mut value) };
+        (got >= 0 && value.kind == NUMBER).then_some(value.number as f64 / 1e7)
     }
 
     impl Source for Media {
@@ -192,6 +242,16 @@ mod windows {
             const FAILED: u32 = 1;
             const ENDED: u32 = 2;
             const CHANGED: u32 = 0x20;
+            if self.silence > 0 {
+                let part = self.silence.min(self.rate as usize);
+                self.silence -= part;
+                to.resize(to.len() + part, 0.0);
+                return Ok(Some(self.rate));
+            }
+            if !self.held.is_empty() {
+                to.append(&mut self.held);
+                return Ok(Some(self.rate));
+            }
             loop {
                 let (mut flags, mut at, mut sample) = (0, 0i64, null_mut());
                 // SAFETY: as in `open`; the numbers outlive the call.
@@ -209,19 +269,17 @@ mod windows {
                 }
                 let Some(sample) = sample else {
                     if flags & ENDED != 0 {
+                        self.ended = true;
                         return Ok(None);
                     }
                     continue;
                 };
                 // A gap in the file is silence, so that all times stay right
-                let now = self.since + self.given as f64 / f64::from(self.rate);
-                let gap = at as f64 / 1e7 - now;
-                if (0.1..3600.0).contains(&gap) {
-                    let silence = (gap * f64::from(self.rate)) as usize;
-                    to.resize(to.len() + silence, 0.0);
-                    self.given += silence as u64;
+                let gap = at as f64 / 1e7 - self.now();
+                if (0.1..3600.0).contains(&gap) && !self.no_gaps {
+                    self.silence = (gap * f64::from(self.rate)) as usize;
+                    self.given += self.silence as u64;
                 }
-                let before = to.len();
                 // SAFETY: as in `open`. The bytes are there until `Unlock`; they are read as single
                 // numbers, wherever they lie.
                 unsafe {
@@ -232,15 +290,27 @@ mod windows {
                     if !bytes.is_null() {
                         let bytes = std::slice::from_raw_parts(bytes, size as usize);
                         let one = |b: &[u8; 4]| f32::from_le_bytes(*b);
-                        mix(bytes.as_chunks().0.iter().map(one), self.channels, to);
+                        mix(bytes.as_chunks().0.iter().map(one), self.channels, &mut self.held);
                     }
                     whole.function::<Unlock>(4)(whole.0);
                 }
-                self.given += (to.len() - before) as u64;
-                if !to.is_empty() {
-                    return Ok(Some(self.rate));
+                self.given += self.held.len() as u64;
+                if self.silence > 0 || !self.held.is_empty() {
+                    return self.next(to);
                 }
             }
+        }
+
+        fn note(&self) -> Option<String> {
+            let (came, promised) = (self.now(), self.promised?);
+            // the length of some files is only a guess, and sound may end a little before the film
+            let short = self.ended && promised - came > 1.0f64.max(0.02 * promised);
+            short.then(|| {
+                format!(
+                    "only {came:.0} of {promised:.0} seconds have sound. If there should be more, \
+                     the file is cut off or damaged"
+                )
+            })
         }
     }
 }

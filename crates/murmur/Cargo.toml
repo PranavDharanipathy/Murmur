@@ -3,8 +3,8 @@ name = "murmur"
 description = "Speech to text on your own computer, a moment after you stop talking"
 version = "0.1.0"
 edition = "2024"
-license = "MIT"
-repository = "https://github.com/PranavDharanipathy/Murmur"
+license.workspace = true
+repository.workspace = true
 publish = false
 
 [features]
