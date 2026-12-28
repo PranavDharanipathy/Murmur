@@ -62,8 +62,9 @@ fn fits(name: &[char], pattern: &[char]) -> bool {
 }
 
 /// Puts in the files for names such as `*.wav`, which the consoles of Windows leave to the
-/// programs. No file there can have such a name.
-pub fn all_named(names: &[PathBuf]) -> Result<Vec<PathBuf>> {
+/// programs. No file there can have such a name. One that fits nothing stays as it is, and is told
+/// later like any other file that is missing.
+pub fn all_named(names: &[PathBuf]) -> Vec<PathBuf> {
     let small =
         |t: &std::ffi::OsStr| -> Vec<char> { t.to_string_lossy().to_lowercase().chars().collect() };
     let mut all = vec![];
@@ -84,13 +85,12 @@ pub fn all_named(names: &[PathBuf]) -> Result<Vec<PathBuf>> {
             .map(|e| folder.map_or(e.file_name().into(), |f| f.join(e.file_name())))
             .collect();
         if found.is_empty() {
-            let what = format!("there is no file {}", shown(path));
-            return Err(Stop::new(Code::Sound, what, "check the name of the file"));
+            found.push(path.clone());
         }
         found.sort_by_key(|p| p.file_name().map(small));
         all.extend(found);
     }
-    Ok(all)
+    all
 }
 
 impl Sound {
@@ -98,7 +98,11 @@ impl Sound {
         let name = shown(path);
         let look = |what: String| Stop::new(Code::Sound, what, "check the name of the file");
         let about = std::fs::metadata(path).map_err(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => look(format!("there is no file {name}")),
+            std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidFilename => Stop::new(
+                Code::Sound,
+                format!("there is no file {name}"),
+                "give the whole path, in quotation marks if it has spaces",
+            ),
             _ => look(format!("{name}: {e}")),
         })?;
         if about.is_dir() {
@@ -222,19 +226,22 @@ mod tests {
             std::fs::write(folder.join(name), "").unwrap();
         }
         std::fs::create_dir(folder.join("e.wav")).unwrap();
-        let of = |names: &[&str]| -> Result<Vec<String>> {
+        let of = |names: &[&str]| -> Vec<String> {
             let paths: Vec<PathBuf> = names.iter().map(|n| folder.join(n)).collect();
             let name = |p: &PathBuf| p.strip_prefix(&*folder).unwrap().to_str().unwrap().into();
-            Ok(all_named(&paths)?.iter().map(name).collect())
+            all_named(&paths).iter().map(name).collect()
         };
-        assert_eq!(of(&["*.wav"]).unwrap(), ["A1.WAV", "a2.wav", "b.wav"]);
-        assert_eq!(of(&["c.mp3", "a?.w*"]).unwrap(), ["c.mp3", "A1.WAV", "a2.wav"]);
-        assert_eq!(of(&["*.*"]).unwrap().len(), 5);
-        assert_eq!(of(&["*a*v"]).unwrap().len(), 3);
-        assert_eq!(of(&["none"]).unwrap(), ["none"]); // told later, with the others
-        assert_eq!(of(&["*.flac"]).unwrap_err().code, Code::Sound);
-        assert_eq!(of(&["?"]).unwrap(), ["d"]);
-        assert_eq!(of(&["no/*.wav"]).unwrap_err().code, Code::Sound);
+        assert_eq!(of(&["*.wav"]), ["A1.WAV", "a2.wav", "b.wav"]);
+        assert_eq!(of(&["c.mp3", "a?.w*"]), ["c.mp3", "A1.WAV", "a2.wav"]);
+        assert_eq!(of(&["*.*"]).len(), 5);
+        assert_eq!(of(&["*a*v"]).len(), 3);
+        assert_eq!(of(&["none"]), ["none"]); // told later, with the others
+        for none in ["*.flac", "no/*.wav"] {
+            assert_eq!(of(&[none, "d"]), [none, "d"]);
+            let stop = Sound::open(&folder.join(none)).err().unwrap();
+            assert!(stop.code == Code::Sound && stop.what.contains("there is no file"), "{stop}");
+        }
+        assert_eq!(of(&["?"]), ["d"]);
     }
 
     #[cfg(windows)]

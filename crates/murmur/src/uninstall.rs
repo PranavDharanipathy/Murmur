@@ -93,7 +93,8 @@ pub fn run(yes: bool, keep_model: bool, dry_run: bool) -> Result<()> {
         say::err("Nothing was deleted.");
         return Ok(());
     }
-    if !agrees("Delete them?", yes, "uninstall")? {
+    let next = "show the person `murmur uninstall --dry-run`, ask, then: murmur uninstall --yes";
+    if !agrees("Delete them?", yes, "uninstall", next)? {
         say::err("Nothing was deleted.");
         return Ok(());
     }

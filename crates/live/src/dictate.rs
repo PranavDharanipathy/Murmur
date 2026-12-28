@@ -31,7 +31,7 @@ pub const OPTIONS: &str = "\
   --deadline MS      shows an unfinished text after this time
   --first-after N    quiet blocks of 32 ms before the first text (1)
   --pad N            lets the first text hear N more blocks like the last quiet one (0)
-  --captions 0       writes and shows the text only now and then while you talk, to save power
+  --captions 0       shows no text while you talk, only when you pause, to save power
                      (1, but 0 on battery)
   --instant N        shows a draft at once if at most N blocks of sound follow it (2), and then
                      checks it; 0: never
@@ -172,7 +172,7 @@ pub fn check(args: &Args) -> Result<(), Trouble> {
     args.rules(Rules::murmur()).map_err(Trouble::Use)?;
     args.keep_common().map_err(Trouble::Use)?;
     if !std::io::stdin().is_terminal() {
-        // a file or another program must never start the microphone
+        // keeps out a file or a pipe. A program that opens a real console could still press Enter
         return wrong("dictate only works in a console");
     }
     if !system::prepare_console() {

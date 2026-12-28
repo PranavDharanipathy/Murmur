@@ -260,7 +260,7 @@ fn names(file: &Path) -> Result<Names> {
 /// first trouble comes back at the end.
 pub fn run(options: &Options) -> Result<()> {
     let names = options.names.as_deref().map_or(Ok(vec![]), names)?;
-    let files = &sound::all_named(&options.files)?;
+    let files = &sound::all_named(&options.files);
     let same = |a: &Path, b: &Path| {
         std::fs::canonicalize(a).is_ok_and(|a| std::fs::canonicalize(b).is_ok_and(|b| a == b))
     };

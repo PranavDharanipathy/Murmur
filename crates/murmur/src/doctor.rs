@@ -13,7 +13,8 @@ use std::time::Instant;
 use words::errors::WordErrors;
 use words::normalizer::normalize;
 
-/// 11 s from President Kennedy's inaugural address of 1961, a work of the US government.
+/// 11 s from President Kennedy's inaugural address of 1961: public domain, see
+/// THIRD_PARTY_NOTICES.md.
 pub const RECORDING: &[u8] = include_bytes!("../data/check.wav");
 const SAID: &str = "And so, my fellow Americans, ask not what your country can do for you, ask what \
     you can do for your country.";

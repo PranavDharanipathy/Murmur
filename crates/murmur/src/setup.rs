@@ -13,6 +13,7 @@ use std::ffi::OsString;
 use std::fs::File;
 use std::io::{BufReader, IsTerminal};
 use std::path::Path;
+use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
 /// Tells the person, or another program, what goes on.
@@ -63,6 +64,8 @@ impl Says {
     }
 }
 
+const TERMS: &str = "https://docs.nvidia.com/cuda/eula/";
+
 /// Bytes for people, as shops count them.
 pub fn size(bytes: u64) -> String {
     match bytes {
@@ -72,14 +75,15 @@ pub fn size(bytes: u64) -> String {
     }
 }
 
-/// Whether a person at the console says yes. Without one, `--yes` has to say it.
-pub fn agrees(question: &str, yes: bool, command: &str) -> Result<bool> {
+/// Whether a person at the console says yes. Without one, `--yes` has to say it, and `next` tells
+/// another program to ask the person first.
+pub fn agrees(question: &str, yes: bool, command: &str, next: &str) -> Result<bool> {
     if yes {
         return Ok(true);
     }
     if !std::io::stdin().is_terminal() {
         let what = format!("nobody is here to agree: {command} without a console needs --yes");
-        return Err(Stop::new(Code::Arguments, what, format!("murmur {command} --yes")));
+        return Err(Stop::new(Code::Arguments, what, next));
     }
     say::err_open(format!("{question} [y/N] "));
     let mut answer = String::new();
@@ -205,8 +209,8 @@ fn files(
     }
     if need.compiler {
         says.line(&format!(
-            "  NVIDIA's kernel compiler, {}, from {address}\n    NVIDIA's terms cover it: \
-             https://docs.nvidia.com/cuda/eula/",
+            "  NVIDIA's kernel compiler, {}, from {address}\n    NVIDIA's terms cover it, and only \
+             an adult may accept them: {TERMS}",
             size(compiler)
         ));
     }
@@ -217,7 +221,7 @@ fn files(
         json!({
             "bytes": model + compiler, "model": names, "model_from": base,
             "compiler": need.compiler, "compiler_from": address,
-            "compiler_terms": "https://docs.nvidia.com/cuda/eula/",
+            "compiler_terms": TERMS,
             "folder": folders.home.display().to_string(),
         }),
     );
@@ -234,7 +238,16 @@ fn files(
         let next = "make room, or set MURMUR_HOME to a folder on another disk";
         return Err(Stop::new(Code::Unexpected, what, next));
     }
-    if !agrees("Go on?", yes, "setup")? {
+    let (question, next) = if need.compiler {
+        (
+            "Do you accept NVIDIA's terms, and shall Murmur go on?",
+            "ask the person whether they agree to the download and to NVIDIA's terms, then: \
+             murmur setup --yes",
+        )
+    } else {
+        ("Go on?", "ask the person whether they agree to the download, then: murmur setup --yes")
+    };
+    if !agrees(question, yes, "setup", next)? {
         return Ok(None);
     }
     let mut made = Made::begin(&folders.home)?;
@@ -333,6 +346,25 @@ fn take_out(list: &List, package: &Path, folder: &Path, made: &mut Made) -> Resu
     std::fs::remove_file(package).map_err(|e| of_file("deleting", package, &e))
 }
 
+/// Does work that may take a minute on a busy computer, and tells now and then that it goes on.
+fn alive<T>(says: &mut Says, every: Duration, work: impl FnOnce() -> T) -> T {
+    says.event("prepare", json!({"seconds": 0}));
+    let (done, wait) = std::sync::mpsc::channel::<()>();
+    std::thread::scope(|scope| {
+        scope.spawn(move || {
+            let began = Instant::now();
+            while wait.recv_timeout(every) == Err(RecvTimeoutError::Timeout) {
+                let seconds = began.elapsed().as_secs();
+                says.line(&format!("  still at work, {seconds} s"));
+                says.event("prepare", json!({"seconds": seconds}));
+            }
+        });
+        let result = work();
+        drop(done); // wakes the other thread, which ends
+        result
+    })
+}
+
 /// Compiles the kernels and writes a short text with them.
 fn prepare(folders: &Folders, says: &mut Says, got: Option<bool>) -> Result<()> {
     let Some(new) = got else {
@@ -342,9 +374,8 @@ fn prepare(folders: &Folders, says: &mut Says, got: Option<bool>) -> Result<()> 
     if new {
         says.line("Preparing the graphics card. This takes a moment the first time.");
     }
-    says.event("prepare", json!({}));
     let began = Instant::now();
-    doctor::writes_right(folders)?;
+    alive(says, Duration::from_secs(10), || doctor::writes_right(folders))?;
     let took = began.elapsed().as_secs_f64();
     says.line(if new { "Murmur is ready. Try:" } else { "All is there and works. Try:" });
     says.line("  murmur transcribe FILE\n  murmur dictate");
@@ -418,6 +449,12 @@ mod tests {
         // folders that the person chose are never filled
         (folders.model.own, folders.compiler.own) = (false, false);
         assert_eq!(count(&folders, &made), Ok((0, false)));
+    }
+
+    #[test]
+    fn long_work_shows_signs_of_life() {
+        let mut says = Says { json: false, moving: false, last: None };
+        assert_eq!(alive(&mut says, Duration::from_secs(3600), || 5), 5); // ends at once
     }
 
     #[test]
