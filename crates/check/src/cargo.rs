@@ -159,6 +159,9 @@ fn read_metadata(root: &Path, all: &Value) -> Result<Vec<Crate>, String> {
         for t in list(&p["targets"]) {
             let kind = text(&t["kind"][0]);
             let kind = match kind.as_str() {
+                // Its files are in the crate's keys. Nothing here sees what else it reads, so it
+                // may only use files of its own crate
+                "custom-build" => continue,
                 "lib" | "rlib" => "lib",
                 "bin" | "test" | "example" | "bench" => &kind,
                 // Their results can depend on anything
@@ -281,7 +284,12 @@ impl Built {
             let is_library = f.extension().is_some_and(|e| e == "rlib" || e == "rmeta");
             let name = name.strip_prefix("lib").filter(|_| is_library).unwrap_or(&name);
             // a program is copied out of deps/, and its note stays there
-            let places = [format!("{name}.d"), format!("deps/{}.d", name.replace('-', "_"))];
+            let plain = name.replace('-', "_");
+            // a build script lies in a folder that ends with the number of its note
+            let folder = f.parent().and_then(Path::file_name).unwrap_or_default().to_string_lossy();
+            let number = folder.rsplit('-').next().unwrap_or_default();
+            let places =
+                [format!("{name}.d"), format!("deps/{plain}.d"), format!("{plain}-{number}.d")];
             places.iter().find_map(|p| fs::read_to_string(f.with_file_name(p)).ok())
         });
         let note = note.ok_or(format!("rustc does not say what {} was built from", self.name))?;
@@ -338,7 +346,11 @@ mod tests {
                     "targets": [{"kind": [kind], "name": "x", "src_path": "/p/x/a.rs"}]}]})
         };
         assert_eq!(read_metadata(Path::new("/p"), &all("lib")).unwrap()[0].dir, "x/");
-        assert!(read_metadata(Path::new("/p"), &all("custom-build")).is_err());
+        assert!(read_metadata(Path::new("/p"), &all("proc-macro")).is_err());
+        // a build script is no target of its own, but part of its crate
+        assert!(
+            read_metadata(Path::new("/p"), &all("custom-build")).unwrap()[0].targets.is_empty()
+        );
         assert!(read_metadata(Path::new("/q"), &all("lib")).is_err());
         let mut foreign = all("lib");
         let other = json!({"id": "j", "name": "y", "source": null});

@@ -223,6 +223,16 @@ fn needs_are_part_of_the_key() {
     d.expect("prove a/own", 1, "1 failed"); // no model at all
 }
 
+#[test]
+fn a_build_script_is_part_of_its_crate() {
+    let script = "fn main() { println!(\"cargo:rerun-if-changed=build.rs\"); }\n";
+    let d = rust(&[("crates/a/build.rs", script)]);
+    d.expect("prove a/lib", 0, "1 passed");
+    d.expect("prove a/lib", 0, "1 unchanged");
+    d.write("crates/a/build.rs", "fn main() { panic!(\"not built\") }\n");
+    d.expect("prove a/lib", 1, "FAILED to build the tests");
+}
+
 /// Tests that are ignored for what they need run where it is, and prove nothing where it is not.
 #[test]
 fn ignored_tests_run_if_their_needs_are_there() {
