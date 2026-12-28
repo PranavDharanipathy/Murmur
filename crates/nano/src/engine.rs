@@ -25,6 +25,22 @@ pub const END: u32 = 3;
 /// Word pieces in the longest text.
 pub const MOST: usize = ROOM - PROMPT.len();
 
+// The numbers from here to `BEHIND` were chosen by measuring on one card, an RTX 5070 Laptop (8 GB), in
+// December 2026, with other recordings than the published benchmark has, some of them other parts of
+// the same calls (lab/REPORT.md, sections 16 and 19 to 21).
+//
+// These decide what the text is: `SURE`, `SCORED_S` and `DENSE`, by which the guard drops a text, and
+// `LOOSE`, by which a draft may settle a mark or a capital, and so now and then a word after it.
+// `CLEAR` must stay above -0.69, the logarithm of one half, or the text could depend on the order in
+// which numbers are added. tests/made_up_words.rs tests the guard.
+//
+// All others only decide what is offered as a draft and how much of it is checked in one step. The
+// model checks every piece, so a bad value costs time, and on another card other values may be
+// quicker. With `LOOSE` at 0 they cannot change the text: tests/engine.rs compares drafts of all
+// kinds, also spoilt ones, with what the model writes piece by piece. With `LOOSE` as it is, another
+// draft can settle a mark in another way: when all of them were changed at once, 4 of the 1089 texts
+// of that benchmark got another mark or capital, and none another word.
+
 /// Below these the guard drops a text: the detector's highest value, and how much better the text
 /// fits the sound than no text does. The second pair is for texts without a short answer in them.
 const SURE: [(f32, f32); 2] = [(0.1, 2.0), (0.25, 3.0)];
@@ -111,8 +127,8 @@ fn fit_tiles(lens: &mut [usize], fixed: usize, longest: usize) {
     }
 }
 
-/// The same faint noise for every phrase: PyTorch's normal numbers for seed 0, so that both
-/// engines hear the same.
+/// The same faint noise for every phrase: PyTorch's normal numbers for seed 0, so that
+/// the scores can be compared with those of the model in PyTorch.
 fn noise(count: usize) -> Vec<f32> {
     let mut state = [0u32; 624];
     for i in 1..624u32 {
