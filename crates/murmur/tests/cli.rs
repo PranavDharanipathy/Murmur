@@ -132,12 +132,13 @@ fn nothing_of_a_decoder_comes_into_the_output() {
 #[test]
 fn a_reader_that_is_gone_changes_no_exit_code() {
     let home = Home::new("gone");
+    // no card, or no model; on other systems it says first that this is not Windows
+    let doctor: &[i32] = if cfg!(windows) { &[3, 4] } else { &[1] };
     for (args, codes) in [
         (&["--help"][..], &[0][..]),
         (&["--version"], &[0]),
-        // no card, or no model
-        (&["doctor"], &[3, 4]),
-        (&["doctor", "--json"], &[3, 4]),
+        (&["doctor"], doctor),
+        (&["doctor", "--json"], doctor),
         (&["uninstall", "--yes"], &[0]),
         (&["transcribe", "none.wav", "--json"], &[5]),
         (&["sing"], &[2]),
