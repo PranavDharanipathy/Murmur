@@ -8,18 +8,17 @@ this project says about itself, so this page shows how to test each claim, and w
 | Your recordings stay on your computer | [use Murmur offline](#use-it-offline) | 5 minutes | that nothing would be sent later, when you are online again. For that, [watch its connections](#watch-its-connections) |
 | The download was built from the public source code | [checksum and build attestation](#is-the-download-genuine) | 2 to 10 minutes | that the code is harmless, or that anyone else has reviewed it |
 | It works on your card | `murmur doctor` | 1 minute | how good the text is. For that, transcribe a recording you know well and count the mistakes |
-| It is faster than faster-whisper, and made fewer word errors in these tests | [run one Python file on public recordings](#speed-and-word-errors) | 15 minutes, plus a 350 MB download | the same for your kind of recordings, or in comparison with other programs |
-| The published numbers match the measurements | [recompute them](#recompute-the-published-numbers) | 1 minute | that the measurements themselves were done well |
+| It is faster than faster-whisper, and made fewer word errors in these tests | [run one Python file on public recordings](#speed-and-word-errors) | a few minutes for Murmur alone, after a 350 MB download. The comparison downloads several GB more, and nobody has timed the whole of it | the same for your kind of recordings, or in comparison with other programs |
+| The published numbers match the measurements | [recompute them](#recompute-the-published-numbers) | 1 minute | that the measurements themselves were done well. Some numbers are not covered |
 | It reports failures instead of hiding them | [three quick tests](#three-quick-tests) | 2 minutes | that it notices every wrong word. It does not |
 | It can be removed completely | [uninstall it](install.md#uninstall) and check that both Murmur folders in `%LOCALAPPDATA%` are gone | 2 minutes | |
 
-## Who has tested it so far
+## Who has checked this
 
-| who | computer | what |
-|---|---|---|
-| the maintainer's own tests | one laptop, RTX 5070 Laptop (8 GB), Windows 11 | the numbers, the network connections and the three quick tests |
+So far there are only tests on the maintainer's laptop (RTX 5070 Laptop with 8 GB, Windows 11). There is no
+independent check yet.
 
-Nobody else has reported a test yet. If you try Murmur, please [send a
+If you try Murmur, please [send a
 report](https://github.com/PranavDharanipathy/Murmur/issues/new?template=3-hardware.yml), especially if it
 went badly. All reports, good and bad, are [listed
 here](https://github.com/PranavDharanipathy/Murmur/issues?q=is%3Aissue+label%3Ahardware).
@@ -30,24 +29,40 @@ here](https://github.com/PranavDharanipathy/Murmur/issues?q=is%3Aissue+label%3Ah
 2. Turn on airplane mode, and unplug the network cable if there is one.
 3. Run `murmur doctor`, and then transcribe a recording of your own.
 
-You should see `Murmur works.` and your text. This exact test has not been done on the test laptop. The next
-one has.
+You should see `Murmur works.` and your text. This is the strongest of these tests, but it has not been done on
+the test laptop yet: that computer was online during all tests so far.
 
 ### Watch its connections
 
-These commands start Murmur and ask Windows for its network connections until it has finished. Use a long
-recording, so that there is time to check many times:
+[`lab/watch_connections.py`](../lab/watch_connections.py) starts Murmur and asks Windows for its TCP
+connections and UDP ports, hundreds of times a second, until it has finished. It is a short file that needs
+only Python:
+
+```powershell
+curl.exe -fsSLO https://raw.githubusercontent.com/PranavDharanipathy/Murmur/main/lab/watch_connections.py
+python watch_connections.py murmur transcribe "D:\Talks\My talk.mp3" --output talk.txt
+```
+
+At the end it should say `Found no TCP connection and no UDP port of this program.` With `--control` in place
+of the command, it shows what it can detect: on the test laptop it saw 100 of 100 connections that were open
+for 5 ms each. To see what a connection looks like, use a program that does go online in place of `murmur`.
+
+On the test laptop, a build from shortly before the release transcribed all 2864 recordings of LibriSpeech
+dev-other while the script looked 34385 times in 99 seconds. It found nothing ([its
+output](../lab/results/connections.txt)).
+
+Without Python, PowerShell can do a rougher version:
 
 ```powershell
 $m = Start-Process murmur -ArgumentList 'transcribe "D:\Talks\My talk.mp3"' -PassThru -NoNewWindow
 while (-not $m.HasExited) { Get-NetTCPConnection -OwningProcess $m.Id -ErrorAction SilentlyContinue }
 ```
 
-You should only see the text. A connection would appear as a line with addresses and ports. To see what that
-looks like, use a program that does go online in place of `murmur`.
+You should only see the text. This loop looks only about twice a second and shows only TCP, so it can easily
+miss a short connection.
 
-On the test laptop, a build from shortly before the release ran for 25 seconds while the list of all
-connections was read 992 times. murmur.exe never appeared in it.
+Neither method sees traffic that Windows handles for a program, such as looking up the address of a server, or
+anything that happens at another time. That is why being offline is the stronger test.
 
 ## Is the download genuine
 
@@ -85,12 +100,18 @@ correct texts. It only gets the audio, copied to a separate folder as `1.flac`, 
    python check_yourself.py LibriSpeech/test-clean --minutes 5 --seed "a word of your own"
    ```
 
-4. To compare it with faster-whisper, which downloads several GB:
+   Five minutes of speech are enough for a look at the speed, but not for judging the word errors.
+
+4. To compare it with faster-whisper, use an hour of speech:
 
    ```powershell
    pip install faster-whisper "av<19" nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"
-   python check_yourself.py LibriSpeech/test-clean --minutes 5 --compare large-v3-turbo
+   python check_yourself.py LibriSpeech/test-clean --minutes 60 --compare large-v3-turbo
    ```
+
+   This downloads faster-whisper, NVIDIA's libraries and the model large-v3-turbo (1.6 GB), several GB in
+   total. For 60 minutes of speech, faster-whisper needed about 147 seconds on the test laptop, and Murmur about
+   14. Loading comes on top, and the first run also has to download the model.
 
    This `pip` command has not been tested on a clean computer: the published runs used faster-whisper from its
    source code. Without `"av<19"`, faster-whisper 1.2.1 could not open files on the test laptop.
@@ -98,11 +119,20 @@ correct texts. It only gets the audio, copied to a separate folder as `1.flac`, 
 The script writes a table, and a file with the correct text, both transcripts and both times for every
 sentence. Your seed decides which sentences are used. Without `--minutes` it uses all of them.
 
+**With little speech, chance decides who has fewer word errors.** This can be seen in the published run with
+all 2864 recordings of LibriSpeech dev-other, in which Murmur made fewer. In 52 of 400 samples of 5 minutes,
+Murmur made more word errors than faster-whisper. With 60 minutes this happened in 0 of 400. The script prints
+a 95% interval for the difference. If it includes zero, that run does not show which program makes fewer word
+errors, and the script says so.
+
 So far this project has not used test-clean for anything, neither testing nor training, so there is no
 expected result. It is not fully known what Cohere and OpenAI trained their models on.
 
 The same script produced [the published results for whole files](benchmarks.md#whole-files), and [every
-sentence of those runs](../lab/results/README.md) is in the repository.
+sentence of those runs](../lab/results/README.md) is in the repository. Those runs used LibriSpeech dev-other
+and dev-clean-2. Earlier versions of Murmur were compared on some of these recordings, so the word errors may
+look slightly better than they are. The further training of Murmur's model used other readers, from the part
+train-other-500.
 
 ## What it gets wrong
 
@@ -125,7 +155,8 @@ by hand: they are the first ten when the recordings are sorted by the SHA-256 of
 | 2506-11278-0034 | but are there no kindly natures no tender hearts no souls humble simple and truth loving | But are there no kindly natures, no tender hearts, no souls humble, simple, and truth-loving? |
 <!-- end -->
 
-These are the five sentences out of all 2864 with the most errors:
+Out of all 2864, these are the three sentences with the most errors. The [complete
+list](../lab/results/check-yourself/dev-other.csv) has every sentence:
 
 <!-- counted: worst -->
 | recording | correct text | Murmur wrote |
@@ -133,8 +164,6 @@ These are the five sentences out of all 2864 with the most errors:
 | 6123-59150-0027 | on two opposite pages of the idiot one finds the following characters brought in by name general **epanchin** prince s adelaida ivanovna lizaveta **prokofyevna** yevgeny pavlovitch **radomsky** princess **byelokonsky** **aglaia** prince **myshkin** kolya **ivolgin** **ippolit** **varya** **ferdyshchenko** **nastasya** **filippovna** nina alexandrovna ganya **ptitsyn** and general **ivolgin** | On two opposite pages of the Idiot, one finds the following characters brought in by name General **Lipanchin,** Prince S, Adelaida Ivanovna, Lizaveta **Prokofievna,** Yevgeny Pavlovitch **Radonsky,** Princess **Bielekwonsky,** **Aglaya,** Prince **Mishkin,** Kolya **Ivogon,** **Hippolyte,** **Vaja,** **Ferdishchenko,** **Nastasia** **Philipovna,** Nina Alexandrovna, Ganya, **Titsin,** and General **Ivogon.** |
 | 4572-112375-0009 | restored to fame by rama's grace to empire **o'er** the **vanar** race from ceaseless dread and toil set free restored to **ruma** and to me by grief and care and exile tried **new** to the bliss so long **denied** like **visvamitra** once **alas** he marks not how the seasons pass | Restored to fame by Rama's grace, to empire **over** the **Barna** race, from ceaseless dread and toil set free, restored to **rumor** and to me. By grief and care and exile tried, **kneel** to the bliss so long **did** **night,** like **Vishamitra** once **allows,** he marks not how the seasons pass. |
 | 6267-53049-0019 | penelope was surprised as much as the tender sisterly heart could **wish** when doris flashed out upon her triumphantly **on** the evening **of** the party with the black skirt nicely pressed and **re** **hung** and the prettiest waist imaginable a waist that was a positive creation of dainty rose **besprinkled** silk with a girdle and **knots** of black velvet | Penelope was surprised as much as the tender, sisterly heart could **wished** when Doris flashed out upon her. Triumphantly, **and** the evening **on** the party with the black skirt nicely pressed and **rehung,** and the prettiest waist imaginable, a waist that was a positive creation. Of dainty rose, **best** **sprinkled** silk, with a girdle and **nods** of black velvet. |
-| 1585-131718-0030 | to sigmund **bergmann** who had worked previously with **edison** on telephone **apparatus** and phonographs and was already making **edison** **specialties** in a small way in a loft on **wooster** street new york was assigned the task of constructing sockets fixtures meters safety fuses and numerous other details | To Sigmund **Bergman,** who had worked previously with **Addison** on telephone **paradise** and phonographs. and was already making **out** **of** **some** **specialities** in a small way in a loft on **Worcester** Street, New York, was assigned the task of constructing sockets, fixtures, meters, safety fuses, and numerous other details. |
-| 5849-50964-0005 | come **nellie** called **missus** **mc** **laughlin** **i** **am** ready **where** **is** your hat | Come, **Nelly,** called **misses** **McLaughlin.** **I'm** ready. **Where's** your hat? |
 <!-- end -->
 
 The recordings and correct texts are from [LibriSpeech](https://www.openslr.org/12) by V. Panayotov, G. Chen,
@@ -149,8 +178,14 @@ In a copy of the repository, run:
 python lab/recount.py
 ```
 
-It reads the [raw files](../lab/results/README.md), rebuilds the tables in the README, on the website and in
-the [benchmarks](benchmarks.md), and fails if a page says something different. CI runs it for every change.
+It reads the [raw files](../lab/results/README.md) and rebuilds the marked tables in the README, on the
+website, on this page and in the [benchmarks](benchmarks.md). It also checks every time in milliseconds, and a
+list of sentences such as the ones about seconds and word errors at the top of the README. If one of them says
+something different, it fails. CI runs it for every change.
+
+It does not check everything. The table of [other engines](benchmarks.md#other-engines) comes from an older
+part of the lab report, and other numbers in the text, such as sizes, are not compared with anything. The
+script prints this list at the end.
 
 For audiobooks it also counts the word errors again from the texts. **For the business calls this is not
 possible**, because the words of those calls are not published here, only the counts.

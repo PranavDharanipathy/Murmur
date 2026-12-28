@@ -2,12 +2,13 @@
 
 These results were measured on December 27, 2026, on one laptop, in comparison with
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and its model large-v3-turbo. The [raw
-data](../lab/results/README.md) is in the repository, and `python lab/recount.py` rebuilds every table on this
-page from it, except the one under [Other engines](#other-engines). You can also [run the comparison
-yourself](evidence.md#speed-and-word-errors).
+data](../lab/results/README.md) is in the repository. `python lab/recount.py` rebuilds every table on this page
+from it, except the one under [Other engines](#other-engines), and checks a few of the sentences. You can also
+[run the comparison yourself](evidence.md#speed-and-word-errors).
 
 In all tables:
 
+- "Median" is the middle value: half of the files or phrases took less time, and half took more.
 - "95% within" means that 95% of the files or phrases took no longer than this. One in twenty took longer.
 - "Word errors" are the words that were replaced, left out or added, compared with a transcript made by
   people.
@@ -18,6 +19,9 @@ In all tables:
 long it takes until each text arrives. The time includes opening and decoding the file, finding speech and
 transcribing it. It does not include loading the model. Both programs got the same files and took turns, after
 every 100 short files or every long one.
+
+Loading comes on top. In ten runs on the test laptop, `murmur transcribe` with an 11-second file took between
+1.8 and 2.2 seconds from start to end, and almost all of that is loading.
 
 Measured this way, Murmur was 11 times as fast as faster-whisper on short files, and 6 to 10 times as fast on
 long ones.
@@ -67,35 +71,43 @@ Difference in word error, Murmur minus faster-whisper: -0.96 to -0.26 points (95
 
 ### Long files
 
-For this run, all recordings of one reader were joined into one file, for the first six readers of dev-other:
+LibriSpeech has only short recordings, so these files were made by joining them: each file has all sentences
+of one reader, 5 to 10 minutes long. The readers are the first six of dev-other, sorted by name. These are not
+natural long recordings.
 
 <!-- counted: dev-other-joined -->
-6 recordings, 6 readers, 54.7 minutes, 8490 words.
+6 files, each made by joining the sentences of one reader, 54.7 minutes, 8490 words.
 
-| | median | 95% within | total | word errors | replaced / left out / added |
+| | median | slowest | total | word errors | replaced / left out / added |
 |---|---|---|---|---|---|
 | Murmur | 1212.8 ms | 1259.8 ms | 6.7 s | 322 (3.79%) | 256 / 27 / 39 |
 | faster-whisper | 11774.0 ms | 15534.6 ms | 67.6 s | 367 (4.32%) | 279 / 43 / 45 |
 
-Difference in word error, Murmur minus faster-whisper: -1.28 to +0.20 points (95% confidence interval, resampling whole readers).
+Difference in word error, Murmur minus faster-whisper: -1.28 to +0.20 points (95% confidence interval, resampling whole readers). It includes zero, so these recordings do not show which program makes fewer word errors.
 <!-- end -->
 
 The same files, with faster-whisper in its batched mode for long files (batches of 8):
 
 <!-- counted: dev-other-joined-batches -->
-6 recordings, 6 readers, 54.7 minutes, 8490 words.
+6 files, each made by joining the sentences of one reader, 54.7 minutes, 8490 words.
 
-| | median | 95% within | total | word errors | replaced / left out / added |
+| | median | slowest | total | word errors | replaced / left out / added |
 |---|---|---|---|---|---|
 | Murmur | 1085.5 ms | 1120.2 ms | 5.9 s | 322 (3.79%) | 256 / 27 / 39 |
 | faster-whisper | 6487.1 ms | 6732.5 ms | 35.7 s | 336 (3.96%) | 275 / 29 / 32 |
 
-Difference in word error, Murmur minus faster-whisper: -0.68 to +0.29 points (95% confidence interval, resampling whole readers).
+Difference in word error, Murmur minus faster-whisper: -0.68 to +0.29 points (95% confidence interval, resampling whole readers). It includes zero, so these recordings do not show which program makes fewer word errors.
 <!-- end -->
 
-These runs used a build of Murmur from shortly before the release, with the model that `murmur setup`
-downloads. The script normalizes all texts in the same simple way. It counts a number written in digits as an
-error, for both programs.
+These two runs do not show faster-whisper at its fastest. In a separate check with the first three of these
+files, it took about 8% less time with batches of 16 than with batches of 8, about 10% less with 8-bit weights
+(`int8_float16`), and about 17% less with both. Other programs kept the processor busy during that check, and
+Murmur was only 3 to 4 times as fast instead of 6: a busy processor slows Murmur down more than
+faster-whisper. The raw data of that check is not in the repository.
+
+All runs above used a build of Murmur from shortly before the release, with the model that `murmur setup`
+downloads. Its checksum differs from that of the released program. The script normalizes all texts in the same
+simple way. It counts a number written in digits as an error, for both programs.
 
 ## The engine alone, one phrase at a time
 
@@ -146,7 +158,8 @@ counted once in all texts, the errors fall to 586 and 469 of 4873 words, and the
 
 ### Time to the first text in dictation
 
-This is the time from the last sound to the first text on the screen, for 32 phrases in the live program:
+This is the time from the last sound to the first text on the screen, for 32 phrases. The recordings were
+played to the live program at normal speed, as a microphone would deliver them, after 8 seconds of silence:
 
 <!-- counted: first -->
 | | median | 95% within | slowest |
@@ -203,14 +216,14 @@ tables.
 
 ## Caveats
 
-- **Only one computer was tested.** Times on yours will be different. On a busy computer both engines are
-  slower.
+- **Only one computer was tested.** Times on yours will be different. On a busy computer both programs are
+  slower, and Murmur loses more of its lead: see the check under [Long files](#long-files).
 - **Most of the accuracy comes from the model, not from Murmur.** Murmur uses a smaller model than
   faster-whisper, based on [Cohere Transcribe 2.0
   Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano). The further training for Murmur helped
   only a little: on 20 other calls it reduced the word errors from 27920 to 27698, out of 144806 words.
 - **Other kinds of speech may turn out differently.** The further training used other calls and other readers
-  from the same two collections.
+  from the same two collections. For LibriSpeech that was the part train-other-500.
 - **The test recordings were not new to the project.** Earlier versions of Murmur were compared on them, so
   the results may be slightly too good. Some settings for drafts were chosen on other parts of the same six
   calls. That can affect the speed, but not the words.
@@ -229,10 +242,10 @@ tables.
 
 faster-whisper is widely used, but it is not the fastest engine. An [older
 measurement](../lab/REPORT.md#15-every-model-plain-and-murmur-rebuilt) on the same laptop, which was busier
-then, used the same phrases. The table shows the typical time for one phrase and the word errors, for books /
+then, used the same phrases. The table shows the median time for one phrase and the word errors, for books /
 calls:
 
-| | typical time | word errors |
+| | median time | word errors |
 |---|---|---|
 | faster-whisper, large-v3-turbo | 214-227 / 217-232 ms | 4.4% / 13.9-14.0% |
 | [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) | 64-69 / 75-92 ms | 4.4% / 13.0% |

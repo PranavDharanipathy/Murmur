@@ -1,11 +1,17 @@
-"""Recomputes the published numbers from the raw files in lab/results.
+"""Recomputes published numbers from the raw files in lab/results.
 
     python lab/recount.py            fails if a page disagrees with the raw files
     python lab/recount.py --write    writes the tables into the pages
 
-It needs only Python 3.9 or newer: no card, no model, no recordings. The tables in the pages are
-between <!-- counted: NAME --> and <!-- end -->. Sentences with numbers are listed in SENTENCES, and
-any other time in ms on a page must be one of the computed ones.
+It needs only Python 3.9 or newer: no card, no model, no recordings. It checks three things:
+
+- the tables between <!-- counted: NAME --> and <!-- end -->. TABLES says which ones each page must
+  have, exactly once.
+- the sentences in SENTENCES, which must stand in the page with the computed numbers.
+- every time in ms on a page in TABLES. It must be one of the computed times, or be listed in
+  NOT_COUNTED with the place that it comes from.
+
+It does not check any other number: see NOT_CHECKED, which it prints at the end.
 """
 
 import csv
@@ -21,8 +27,18 @@ from check_yourself import differences, slowest, table, words
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "lab" / "results"
-PAGES = ["README.md", "CHANGELOG.md", "docs/benchmarks.md", "docs/evidence.md"]
-PAGES += ["docs/index.html"]
+# The tables that each page must have
+TABLES = {
+    "README.md": ["example", "files"],
+    "CHANGELOG.md": [],
+    "docs/benchmarks.md": [
+        *["dev-other", "dev-clean-2", "dev-clean-2-beam-1"],
+        *["dev-other-joined", "dev-other-joined-batches"],
+        *["speed", "words", "kinds", "first"],
+    ],
+    "docs/evidence.md": ["samples", "worst"],
+    "docs/index.html": ["site-example", "site-bars", "site-files"],
+}
 SETS = {
     "unscripted": "Business calls",
     "other": "Books read aloud, 33 readers",
@@ -58,6 +74,7 @@ def phrase_times():
         ]
         found[name] = dict(
             phrases=len(phrases),
+            runs=sum(map(len, phrases.values())),
             typical=[median(m) for m in middle],
             slow=[percentile(m, 95) for m in middle],
             least=min(a / b for p in phrases.values() for a, b in p),
@@ -87,6 +104,7 @@ def wrong_words():
             recordings=len(own),
             worse=sum(g > 0 for g in gaps),
             once=[sum(int(r[k]) for r in own) for k in ("fw_once", "murmur_once")],
+            words_once=sum(int(r["words_once"]) for r in own),
             range=(percentile(seen, 2.5), percentile(seen, 97.5)),
             **{e: [sum(map(sum, c)), *map(sum, zip(*c))] for e, c in counts.items()},
         )
@@ -119,7 +137,7 @@ def marked(text, others):
 
 
 def samples(items):
-    """The first ten sentences in the order of the SHA-256 of their names, and the five worst."""
+    """The first ten sentences in the order of the SHA-256 of their names, and the three worst."""
 
     def lines(some):
         out = ["| recording | correct text | Murmur wrote |", "|---|---|---|"]
@@ -133,7 +151,7 @@ def samples(items):
 
     order = sorted(items, key=lambda s: hashlib.sha256(s["name"].encode()).digest())
     worst = sorted(order, key=lambda s: -s["murmur_wrong"][0])
-    return lines(order[:10]), lines(worst[:5])
+    return lines(order[:10]), lines(worst[:3])
 
 
 def example(items, name="1650-173552-0009"):
@@ -188,7 +206,22 @@ def everything():
         )
         split = [" / ".join(map(str, w[e][1:])) for e in ("fw", "murmur")]
         kinds.append(f"| {title} | {split[0]} | {split[1]} |")
-        v[name] = dict(**w)
+        gap = w["fw"][0] - w["murmur"][0]
+        shrinks = 1 - (w["once"][0] - w["once"][1]) / gap
+        v[name] = dict(
+            **w,
+            ratio=ratio[0],
+            least_ms=t["typical"][1],
+            one_in=IN_WORDS.get(round(w["words"] / w["murmur"][0])),
+            shrinks="a third" if 0.3 < shrinks < 0.37 else f"{100 * shrinks:.0f}%",
+        )
+    v["phrases"] = dict(
+        runs=sum(t["runs"] for t in times.values()),
+        low=min(v[n]["ratio"] for n in SETS),
+        high=max(v[n]["ratio"] for n in SETS),
+        low_ms=min(v[n]["least_ms"] for n in SETS),
+        high_ms=max(v[n]["least_ms"] for n in SETS),
+    )
     live = [[float(r[k]) for r in rows("forecast-live.csv")] for k in LIVE]
     first = ["| | median | 95% within | slowest |", "|---|---|---|---|"]
     for label, x in zip(("faster-whisper, final text", "Murmur, first draft"), live):
@@ -203,8 +236,18 @@ def everything():
         tables[path.stem] = table(items)
         v[path.stem.replace("-", "_")] = facts(items)
         if path.stem == "dev-other":
+            v["by_chance"] = {f"m{m}": small_samples(items, m) for m in (5, 60)}
             tables["samples"], tables["worst"] = samples(items)
             tables["example"], tables["site-example"] = example(items)
+    joined, batches = v["dev_other_joined"], v["dev_other_joined_batches"]
+    v["long"] = dict(
+        minutes=joined["minutes"],
+        files=joined["files"],
+        murmur=joined["murmur"]["total"],
+        default=joined["other"]["total"],
+        batches=batches["other"]["total"],
+    )
+    v["watched"] = watched()
     tables["site-files"] = site_files(v)
     tables["site-bars"] = site_bars(v["dev_other"])
     tables["files"] = files(v)
@@ -212,6 +255,29 @@ def everything():
 
 
 LIVE = ("faster_whisper_first_ms", "murmur_first_ms")
+IN_WORDS = {8: "eight", 9: "nine", 10: "ten", 11: "eleven", 12: "twelve"}
+SEEDS = 400
+
+
+def small_samples(items, minutes):
+    """In how many samples of this size Murmur has more word errors. They are picked as in
+    check_yourself.py, with the numbers from 0 to SEEDS - 1 as seeds."""
+    all_ = [
+        (s["name"], float(s["seconds"]), s["murmur_wrong"][0] - s["other_wrong"][0])
+        for s in items
+    ]
+    more = 0
+    for seed in range(SEEDS):
+        total = gap = 0
+        for _, seconds, wrong in sorted(
+            all_, key=lambda s: hashlib.sha256(f"{seed}{s[0]}".encode()).digest()
+        ):
+            if total >= 60 * minutes:
+                break
+            total += seconds
+            gap += wrong
+        more += gap > 0
+    return more
 
 
 def facts(items):
@@ -225,10 +291,24 @@ def facts(items):
             typical=1000 * median(times),
             slow=1000 * slowest(times),
             total=sum(times),
+            hour=sum(times) / found["minutes"] * 60,
             share=100 * wrong / found["words"],
         )
+    found["one_in"] = found["words"] / sum(s["murmur_wrong"][0] for s in items)
+    found["shortest"], found["longest"] = (
+        f(float(s["seconds"]) for s in items) / 60 for f in (min, max)
+    )
     found["ratio"] = found["other"]["total"] / found["murmur"]["total"]
     return found
+
+
+def watched():
+    """The output of watch_connections.py: first the control, then Murmur."""
+    text = (RESULTS / "connections.txt").read_text(encoding="utf-8")
+    _, looks = re.findall(r"Looked (\d+) times in ([\d.]+) s", text)
+    assert "Found no TCP connection and no UDP port" in text
+    seen = re.search(r"Saw (\d+) of 100 connections", text)[1]
+    return dict(looks=looks[0], seconds=float(looks[1]), seen=seen)
 
 
 def files(v):
@@ -243,10 +323,13 @@ def files(v):
     out.append(f"| | 95% within | {o['slow']:.0f} ms | {m['slow']:.0f} ms |")
     out.append(f"| | word errors | {o['share']:.1f}% | {m['share']:.1f}% |")
     o, m = j["other"], j["murmur"]
-    head = f"**{j['files']} long files**, {j['minutes']:.0f} minutes in total"
-    both = f"{o['total']:.0f} s, or {b['other']['total']:.0f} s in batches"
+    head = (
+        f"**{j['files']} long files**, {j['shortest']:.0f} to {j['longest']:.0f} minutes each, "
+        "made by joining sentences"
+    )
+    both = f"{o['total']:.0f} s, or {b['other']['total']:.0f} s in batches of 8"
     out.append(f"| {head} | total time | {both} | {m['total']:.1f} s |")
-    both = f"{o['share']:.1f}%, or {b['other']['share']:.1f}% in batches"
+    both = f"{o['share']:.1f}%, or {b['other']['share']:.1f}% in batches of 8"
     out.append(f"| | word errors | {both} | {m['share']:.1f}% |")
     return "\n".join(out)
 
@@ -286,11 +369,16 @@ def site_bars(s, top=500):
 
 # Sentences that the pages must contain, with the computed values filled in.
 LONG = (
-    "{dev_other_joined[minutes]:.0f} minutes of audiobooks in "
-    "{dev_other_joined[murmur][total]:.0f} seconds, not counting the time to load. faster-whisper "
-    "needed {dev_other_joined_batches[other][total]:.0f} to "
-    "{dev_other_joined[other][total]:.0f} seconds"
+    "{long[minutes]:.0f} minutes of audiobook sentences, joined into {long[files]} files, in "
+    "{long[murmur]:.0f} seconds, not counting the time to load. faster-whisper needed "
+    "{long[default]:.0f} seconds with its default settings and {long[batches]:.0f} seconds in "
+    "batches of 8"
 )
+MISTAKES = (
+    "about one word in {dev_other[one_in]:.0f} was wrong in audiobooks, and one in "
+    "{unscripted[one_in]} in business calls"
+)
+ENGINE = "the engine alone takes {phrases[low_ms]:.0f} to {phrases[high_ms]:.0f} ms"
 OUTSIDE = (
     "Murmur was {dev_other[ratio]:.0f} times as fast as faster-whisper on short files, and "
     "{dev_other_joined_batches[ratio]:.0f} to {dev_other_joined[ratio]:.0f} times as fast on "
@@ -302,68 +390,109 @@ SPLIT = (
 )
 ONCE = (
     "If a word said twice in a row is counted once in all texts, the errors fall to "
-    "{unscripted[once][0]} and {unscripted[once][1]}"
+    "{unscripted[once][0]} and {unscripted[once][1]} of {unscripted[words_once]} words, and the "
+    "gap shrinks by {unscripted[shrinks]}"
 )
 WORSE = (
     "{unscripted[recordings]} business calls, and Murmur did worse on "
     "{unscripted[worse]} of them"
 )
 SENTENCES = {
-    "README.md": [LONG],
+    "README.md": [LONG, MISTAKES, ENGINE],
     "CHANGELOG.md": [LONG],
-    "docs/benchmarks.md": [OUTSIDE, SPLIT, ONCE, WORSE],
-    "docs/index.html": [LONG],
+    "docs/benchmarks.md": [
+        *[OUTSIDE, SPLIT, ONCE, WORSE],
+        "all {dev_other[files]} recordings of LibriSpeech dev-other",
+        "all {dev_clean_2[files]} recordings of dev-clean-2",
+        "the worst of all {phrases[runs]} single runs",
+    ],
+    "docs/evidence.md": [
+        "all {dev_other[files]} recordings of LibriSpeech dev-other",
+        "In {by_chance[m5]} of 400 samples of 5 minutes, Murmur made more word errors than "
+        "faster-whisper. With 60 minutes this happened in {by_chance[m60]} of 400",
+        "For 60 minutes of speech, faster-whisper needed about "
+        "{dev_other[other][hour]:.0f} seconds on the test laptop, and Murmur about "
+        "{dev_other[murmur][hour]:.0f}",
+        "Out of all {dev_other[files]}, these are the three",
+        "transcribed all {dev_other[files]} recordings of LibriSpeech dev-other while the script "
+        "looked {watched[looks]} times in {watched[seconds]:.0f} seconds",
+        "it saw {watched[seen]} of 100 connections",
+    ],
+    "docs/index.html": [LONG, MISTAKES],
+    "lab/REPORT.md": [
+        "Murmur was {phrases[low]:.0f} to {phrases[high]:.0f} times as fast",
+        "On whole files it was {dev_other_joined_batches[ratio]:.0f} to {dev_other[ratio]:.0f} "
+        "times as fast",
+    ],
 }
+NOT_CHECKED = """\
+Not checked: the table of other engines in docs/benchmarks.md, which comes from section 15 of the
+report; the report itself, apart from two sentences; the word counts of the business calls, whose
+texts are not published; sizes of files and memory; and any other number in a sentence that is not
+listed in SENTENCES."""
+A_TIME = r"((?:\d+(?:\.\d+)?(?:-| / | to | and ))*\d+(?:\.\d+)?)(?:\u00a0| )ms\b"
+
+
+def times_in(text):
+    """Every number of ms, also the first ones in "4 to 5 ms" and "211.4 / 4.7 ms"."""
+    return {
+        n for t in re.findall(A_TIME, text) for n in re.findall(r"\d+(?:\.\d+)?", t)
+    }
 
 
 def main():
     tables, v = everything()
     bad = []
-    counted = set(re.findall(r"\d+(?:\.\d+)?(?= ms)", "\n".join(tables.values())))
-    counted |= set(re.findall(r"\d+\.\d(?= / \d+\.\d ms)", tables["speed"]))
-    for page in PAGES:
+    counted = times_in("\n".join(tables.values()))
+    block = r"([ \t]*<!-- counted: ([\w-]+) -->)\n(.*?)([ \t]*<!-- end -->)"
+    for page in dict.fromkeys([*TABLES, *SENTENCES]):
         path = ROOT / page
         old = path.read_text(encoding="utf-8")
+        there = [name for _, name, _, _ in re.findall(block, old, flags=re.S)]
+        if sorted(there) != sorted(TABLES.get(page, [])):
+            bad.append(f"{page}: has the tables {there}, not {TABLES.get(page, [])}")
+            continue
 
         def fill(found):
             return f"{found[1]}\n{tables[found[2]]}\n{found[4]}"
 
-        block = r"([ \t]*<!-- counted: ([\w-]+) -->)\n(.*?)([ \t]*<!-- end -->)"
         new = re.sub(block, fill, old, flags=re.S)
         if new != old and "--write" in sys.argv:
             path.write_text(new, encoding="utf-8", newline="\n")
         elif new != old:
             bad.append(f"{page}: a table does not match the raw files")
         plain = " ".join(
-            re.sub(r"<!--.*?-->|<[^>]+>|\*\*", "", new, flags=re.S).split()
+            re.sub(r"<!--.*?-->|</?[a-z][^>]*>|\*\*", "", new, flags=re.S).split()
         )
-        for sentence in SENTENCES.get(page, []):
-            if (wanted := sentence.format(**v)) not in plain:
-                bad.append(f'{page}: does not contain "{wanted}"')
-        for ms in (
-            set(re.findall(r"\d+(?:\.\d+)?(?=(?:\u00a0| )ms\b)", plain)) - counted
-        ):
-            if ms not in NOT_COUNTED.get(page, {}):
-                bad.append(f"{page}: {ms} ms is not in the raw files")
+        wanted = [s.format(**v) for s in SENTENCES.get(page, [])]
+        bad += [f'{page}: does not contain "{s}"' for s in wanted if s not in plain]
+        if page not in TABLES:
+            continue
+        for s in wanted:
+            plain = plain.replace(s, "")
+        for ms in sorted(times_in(plain) - counted - set(NOT_COUNTED.get(page, {}))):
+            bad.append(f"{page}: {ms} ms is not in the raw files")
     if bad:
         sys.exit("\n".join(bad))
-    print(f"{len(tables)} tables and all sentences match the raw files.")
+    print(
+        f"{sum(map(len, TABLES.values()))} tables and {sum(map(len, SENTENCES.values()))} "
+        f"sentences match the raw files.\n{NOT_CHECKED}"
+    )
 
 
 # Times in ms that do not come from these files, and what they are.
+SECTION_15 = "section 15 of the report"
 NOT_COUNTED = {
-    "README.md": {"5": "the median for one phrase, 4.3 to 4.7 ms, rounded"},
     "docs/index.html": {
         "32": "an example of the output of doctor",
-        "500": "the scale of the bars",
+        **dict.fromkeys(["0", "500"], "the scale of the bars"),
     },
+    "docs/evidence.md": {"5": "how long a connection of the control was open"},
     "docs/benchmarks.md": {
         "320": "the pause, section 17 of the report",
         "300": "a setting of the voice detector",
         "200": "a setting of the voice detector",
-        "232": "section 15 of the report",
-        "92": "section 15 of the report",
-        "356": "section 15 of the report",
+        **dict.fromkeys("214 227 217 232 64 69 75 92 238 356".split(), SECTION_15),
     },
 }
 

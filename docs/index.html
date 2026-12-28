@@ -115,21 +115,21 @@ Murmur works.</pre>
 <section class="rule" id="text">
   <div class="wrap">
     <h2>What the text looks like</h2>
-    <p class="intro">An ordinary sentence from an audiobook. The words that Murmur got wrong are marked.</p>
+    <p class="intro">A sentence from an audiobook with several names that Murmur got wrong. They are marked.</p>
     <dl class="sample">
       <!-- counted: site-example -->
 <div><dt>Read aloud</dt><dd>a single report of a signaling gun followed and the troops who were already spread out on different sides of moscow moved into the city through <mark>tver kaluga</mark> and <mark>dorogomilov</mark> gates</dd></div>
 <div><dt>Murmur wrote</dt><dd>A single report of a signaling gun followed, and the troops who were already spread out on different sides of Moscow moved into the city through <mark>Ver, Koluga,</mark> and <mark>Dargomolev</mark> gates.</dd></div>
       <!-- end -->
     </dl>
-    <p class="under">This is one of <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#what-it-gets-wrong">ten samples</a> that were picked by a fixed rule, not by hand. The recording is from <a href="https://www.openslr.org/12">LibriSpeech</a> (CC BY 4.0).</p>
+    <p class="under">It is one of <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#what-it-gets-wrong">ten samples</a>. The ten were picked by a fixed rule; most of the others have no mistakes. The recording and the text that was read are from <a href="https://www.openslr.org/12">LibriSpeech</a> (CC BY 4.0), whose texts have no punctuation.</p>
   </div>
 </section>
 
 <section class="rule" id="speed">
   <div class="wrap">
-    <h2>How fast it is</h2>
-    <p class="intro">On the test laptop, Murmur transcribed 55 minutes of audiobooks in 7 seconds, not counting the time to load. <a href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> needed 36 to 68 seconds with its model large-v3-turbo.</p>
+    <h2>Speed on the test laptop</h2>
+    <p class="intro">Murmur transcribed 55 minutes of audiobook sentences, joined into 6 files, in 7 seconds, not counting the time to load. <a href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> needed 68 seconds with its default settings and 36 seconds in batches of 8, using its model large-v3-turbo.</p>
 
     <div class="scale" aria-hidden="true">
       <h3>Time for a file with one sentence</h3>
@@ -151,15 +151,17 @@ Murmur works.</pre>
 <tr><th scope="row">word errors</th><td>4.4%</td><td>3.4%</td></tr>
 </tbody>
 <tbody>
-<tr class="set"><th colspan="3" scope="rowgroup">6 long files <small>55 minutes in total</small></th></tr>
-<tr><th scope="row">total time</th><td>68 s, or 36 s in batches</td><td>6.7 s</td></tr>
-<tr><th scope="row">word errors</th><td>4.3%, or 4.0% in batches</td><td>3.8%</td></tr>
+<tr class="set"><th colspan="3" scope="rowgroup">6 long files <small>5 to 10 minutes each, made by joining sentences</small></th></tr>
+<tr><th scope="row">total time</th><td>68 s, or 36 s in batches of 8</td><td>6.7 s</td></tr>
+<tr><th scope="row">word errors</th><td>4.3%, or 4.0% in batches of 8</td><td>3.8%</td></tr>
 </tbody>
       <!-- end -->
     </table>
 
     <div class="notes">
-      <p>Both programs were already loaded. Word errors are words that were replaced, left out or added. “In batches” is faster-whisper’s own mode for long files. All of this was measured on one laptop, so your numbers will differ.</p>
+      <p>Both programs were already loaded. Word errors are words that were replaced, left out or added. “In batches” is faster-whisper’s own mode for long files. For the long files, the difference in word errors may be chance. All of this was measured on one laptop, so your numbers will differ.</p>
+      <p>Loading comes on top of these times. It took about 2 seconds from starting Murmur to the text of an 11-second file.</p>
+      <p>Murmur’s model was trained further on other readers from LibriSpeech, and earlier versions of Murmur were compared on some of these recordings, so its word errors may look slightly better here than they are. Other kinds of speech may turn out differently.</p>
       <p>For a single short phrase, as in dictation, the difference is much larger, because Whisper always processes a 30-second window. Murmur also uses a different, smaller model, and most of its accuracy comes from that model. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md#other-engines">Other engines</a> are closer to Murmur in speed than faster-whisper is.</p>
       <p><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md">All results, the method and the caveats</a>. You can also <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md">check these claims yourself</a>.</p>
     </div>
@@ -172,6 +174,7 @@ Murmur works.</pre>
     <div class="prose">
       <p>Murmur needs an NVIDIA card, RTX 30 or newer. Only an RTX&nbsp;5070 laptop has been tested; the other cards should work, but nobody has tried them yet. There is no version for AMD, Intel, Mac or Linux, and it does not run without a graphics card.</p>
       <p>It makes mistakes. In the tests about one word in 30 was wrong in audiobooks, and one in ten in business calls, so check anything that matters. It only knows English, and it does not tell you who is speaking.</p>
+      <p>On the test laptop, Windows could not read .ogg, .opus and .aiff files, so convert them to WAV first. Nobody has tried Murmur on Windows 10.</p>
       <p>Dictation stays in its own console window; it cannot type into other programs yet. The program is not signed, so <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#if-windows-warns-you">Windows may warn you</a> when you start it.</p>
     </div>
   </div>
@@ -219,8 +222,8 @@ Murmur works.</pre>
         <p>Murmur is made by <a href="https://github.com/PranavDharanipathy">PranavDharanipathy</a>. The code is under the <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/LICENSE">MIT License</a>. The speech model is under Apache 2.0 (Cohere’s part) and CC BY-SA 4.0 (Murmur’s changes). NVIDIA’s compiler is under NVIDIA’s own terms and is not part of Murmur.</p>
       </div>
       <div>
-        <p>Murmur began as a copy of <a href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> by SYSTRAN. Its model is a modified version of <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2.0 Nano</a> by Cohere and Cohere Labs, trained further on <a href="https://github.com/revdotcom/speech-datasets/tree/main/earnings22">Earnings-22</a> by Rev and <a href="https://www.openslr.org/12">LibriSpeech</a> by V. Panayotov, G. Chen, D. Povey and S. Khudanpur.</p>
-        <p>The <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/THIRD_PARTY_NOTICES.md">third-party notices</a> have the full list. None of the people and companies named there made, sponsored or endorsed Murmur.</p>
+        <p>Murmur began as a copy of <a href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> by SYSTRAN. Its model is a modified version of <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2.0 Nano</a> by Cohere and Cohere Labs, trained further on <a href="https://github.com/revdotcom/speech-datasets/tree/main/earnings22">Earnings-22</a> by Rev and <a href="https://www.openslr.org/12">LibriSpeech</a> by V. Panayotov, G. Chen, D. Povey and S. Khudanpur. It finds speech with <a href="https://github.com/snakers4/silero-vad">Silero VAD</a> by the Silero Team, and uses text rules from OpenAI’s <a href="https://github.com/openai/whisper">Whisper</a>.</p>
+        <p>The <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/THIRD_PARTY_NOTICES.md">third-party notices</a> have the full list. None of the people and companies named there made, sponsored or endorsed Murmur. Murmur claims no rights in the text you make with it.</p>
       </div>
     </div>
   </div>

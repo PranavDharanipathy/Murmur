@@ -7,8 +7,11 @@ With --compare it also runs faster-whisper on the card, if that is installed:
     pip install faster-whisper "av<19" nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"
 
     python check_yourself.py LibriSpeech/test-clean --minutes 5
-    python check_yourself.py LibriSpeech/test-clean --compare large-v3-turbo
+    python check_yourself.py LibriSpeech/test-clean --minutes 60 --compare large-v3-turbo
     python check_yourself.py --recount sentences.csv
+
+Five minutes of speech are enough for a look at the speed. To compare word errors, use 60 minutes or
+more: with less, chance can easily decide which program comes out ahead.
 
 What it does, in this order:
 1. Picks sentences. With --minutes it takes them in the order of the SHA-256 of --seed plus the
@@ -197,7 +200,13 @@ class FasterWhisper:
             s["other_s"] = time.perf_counter() - clock
 
 
+ENOUGH = 20  # with fewer files, "95% within" would only be the slowest one
+
+
 def slowest(times):
+    """The time within which 95% of the files were done, or the slowest of a few files."""
+    if len(times) < ENOUGH:
+        return max(times)
     return sorted(times)[int(0.95 * len(times))]
 
 
@@ -220,11 +229,13 @@ def table(items):
             f"| {replaced} / {left} / {added} |"
         )
     sound = sum(float(s["seconds"]) for s in items)
+    what = f"{len(items)} recordings, {len({s['speaker'] for s in items})} readers"
+    if all(s["name"] == s["speaker"] for s in items):
+        what = f"{len(items)} files, each made by joining the sentences of one reader"
     lines = [
-        f"{len(items)} recordings, {len({s['speaker'] for s in items})} readers, "
-        f"{sound / 60:.1f} minutes, {spoken} words.",
+        f"{what}, {sound / 60:.1f} minutes, {spoken} words.",
         "",
-        "| | median | 95% within | total | word errors "
+        f"| | median | {'95% within' if len(items) >= ENOUGH else 'slowest'} | total | word errors "
         "| replaced / left out / added |",
         "|---|---|---|---|---|---|",
         *rows,
@@ -236,7 +247,23 @@ def table(items):
             f"Difference in word error, Murmur minus faster-whisper: {low:+.2f} to {high:+.2f} "
             "points (95% confidence interval, resampling whole readers).",
         ]
+        if low <= 0 <= high:
+            lines[-1] += (
+                " It includes zero, so these recordings do not show which program makes fewer "
+                "word errors."
+            )
     return "\n".join(lines)
+
+
+def advice(items):
+    """A line for a comparison that is too small to say anything about word errors."""
+    minutes = sum(float(s["seconds"]) for s in items) / 60
+    if not items[0].get("other_s") or minutes >= 60:
+        return ""
+    return (
+        f"\n\nToo little speech to compare word errors: {minutes:.0f} minutes. The speed can be "
+        "compared, but for the word errors use --minutes 60 or more."
+    )
 
 
 def by_chance(items, draws=2000):
@@ -316,7 +343,8 @@ def main():
     o = p.parse_args()
     if o.recount:
         with open(o.recount, encoding="utf-8", newline="") as f:
-            print(table(list(csv.DictReader(f))))
+            items = list(csv.DictReader(f))
+        print(table(items) + advice(items))
         return
     if not (o.speech and o.murmur):
         p.error("give a folder of LibriSpeech, and --murmur if it is not in your PATH")
@@ -342,7 +370,13 @@ def main():
     chosen = f"--minutes {o.minutes or 'all'} --seed '{o.seed}' --join {o.join}"
     facts = [" ".join(Path(f).name for f in o.speech) + ", " + chosen, *notes]
     facts += computer(program, o.compare)
-    summary = table(items) + "\n\n" + "\n".join("    " + f for f in facts) + "\n"
+    summary = (
+        table(items)
+        + advice(items)
+        + "\n\n"
+        + "\n".join("    " + f for f in facts)
+        + "\n"
+    )
     print(summary)
     Path(o.out, "summary.md").write_text(summary, encoding="utf-8")
     with open(

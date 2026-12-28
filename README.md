@@ -8,9 +8,9 @@ Murmur is a free, open-source speech-to-text program for Windows PCs with an NVI
 audio files and takes dictation, in English. Everything runs on your own computer, so your recordings and your
 text never leave it.
 
-It is also fast. On the test laptop it transcribed 55 minutes of audiobooks in 7 seconds, not counting the
-time to load. faster-whisper needed 36 to 68 seconds. You can [check this and the other claims
-yourself](docs/evidence.md).
+It is also fast. On the test laptop it transcribed 55 minutes of audiobook sentences, joined into 6 files, in
+7 seconds, not counting the time to load. faster-whisper needed 68 seconds with its default settings and 36
+seconds in batches of 8. You can [check this and the other claims yourself](docs/evidence.md).
 
 ## What you need
 
@@ -76,7 +76,7 @@ options and exit codes.
 
 ## What the text looks like
 
-Here is an ordinary sentence from an audiobook. The words Murmur got wrong are in bold:
+Here is a sentence from an audiobook with several names that Murmur got wrong. They are in bold:
 
 <!-- counted: example -->
 > Read aloud: a single report of a signaling gun followed and the troops who were already spread out on different sides of moscow moved into the city through **tver kaluga** and **dorogomilov** gates
@@ -84,8 +84,9 @@ Here is an ordinary sentence from an audiobook. The words Murmur got wrong are i
 > Murmur wrote: A single report of a signaling gun followed, and the troops who were already spread out on different sides of Moscow moved into the city through **Ver, Koluga,** and **Dargomolev** gates.
 <!-- end -->
 
-This is one of [ten samples](docs/evidence.md#what-it-gets-wrong) that were picked by a fixed rule, not by
-hand. The recording is from [LibriSpeech](https://www.openslr.org/12) (CC BY 4.0).
+It is one of [ten samples](docs/evidence.md#what-it-gets-wrong). The ten were picked by a fixed rule; most of
+the others have no mistakes. The recording and the text that was read are from
+[LibriSpeech](https://www.openslr.org/12) (CC BY 4.0), whose texts have no punctuation.
 
 ## Speed and accuracy
 
@@ -99,14 +100,22 @@ recordings are LibriSpeech audiobooks.
 | **2864 short files**, one sentence each | median time | 249 ms | 20 ms |
 | | 95% within | 331 ms | 45 ms |
 | | word errors | 4.4% | 3.4% |
-| **6 long files**, 55 minutes in total | total time | 68 s, or 36 s in batches | 6.7 s |
-| | word errors | 4.3%, or 4.0% in batches | 3.8% |
+| **6 long files**, 5 to 10 minutes each, made by joining sentences | total time | 68 s, or 36 s in batches of 8 | 6.7 s |
+| | word errors | 4.3%, or 4.0% in batches of 8 | 3.8% |
 <!-- end -->
 
 "95% within" means that one file in twenty took longer. Word errors are words that were replaced, left out or
-added. "In batches" is faster-whisper's own mode for long files.
+added. "In batches" is faster-whisper's own mode for long files. For the long files, the difference in word
+errors may be chance.
 
-For a single short phrase, as in dictation, the engine alone takes about 5 ms. There the difference is much
+Loading comes on top of these times. On the test laptop it took about 2 seconds from starting Murmur to the
+text of an 11-second file. If you give it several files at once, it loads only once.
+
+Murmur's model was trained further on other readers from LibriSpeech, and earlier versions of Murmur were
+compared on some of these recordings, so its word errors may look slightly better here than they are. Other
+kinds of speech may turn out differently.
+
+For a single short phrase, as in dictation, the engine alone takes 4 to 5 ms. There the difference is much
 larger, because Whisper always processes a 30-second window. Murmur also uses a different, smaller model, and
 most of its accuracy comes from that model. Other engines are closer to Murmur in speed than faster-whisper
 is. [The benchmarks](docs/benchmarks.md) have all the results, the method and the caveats.
@@ -118,6 +127,9 @@ does not run without a graphics card.
 
 It makes mistakes. In the tests about one word in 30 was wrong in audiobooks, and one in ten in business
 calls, so check anything that matters. It only knows English, and it does not tell you who is speaking.
+
+On the test laptop, Windows could not read .ogg, .opus and .aiff files, so convert them to WAV first. Nobody
+has tried Murmur on Windows 10.
 
 Dictation stays in its own console window; it cannot type into other programs yet. The program is not signed,
 so [Windows may warn you](docs/install.md#if-windows-warns-you) when you start it.
@@ -148,7 +160,10 @@ Murmur is made by [PranavDharanipathy](https://github.com/PranavDharanipathy). T
 License](LICENSE).
 
 It began as a copy of [faster-whisper](https://github.com/SYSTRAN/faster-whisper) by SYSTRAN; the engine in
-`crates/` is new. The speech model is a separate download, a modified version of [Cohere Transcribe 2.0
+`crates/` is new. faster-whisper's Python library is still in
+[`legacy/faster-whisper`](legacy/faster-whisper/README.md), for comparisons. Murmur finds speech with [Silero
+VAD](https://github.com/snakers4/silero-vad) by the Silero Team, and uses text rules from OpenAI's
+[Whisper](https://github.com/openai/whisper). The speech model is a separate download, a modified version of [Cohere Transcribe 2.0
 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere and Cohere Labs. Cohere's part
 is under Apache 2.0, and Murmur's changes are under CC BY-SA 4.0. The model was trained further on
 [Earnings-22](https://github.com/revdotcom/speech-datasets/tree/main/earnings22) by Rev and
@@ -156,4 +171,4 @@ is under Apache 2.0, and Murmur's changes are under CC BY-SA 4.0. The model was 
 compiler is under NVIDIA's own terms and is not part of Murmur.
 
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) has the full list. None of the people and companies named
-there made, sponsored or endorsed Murmur.
+there made, sponsored or endorsed Murmur. Murmur claims no rights in the text you make with it.

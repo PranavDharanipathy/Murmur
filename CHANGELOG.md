@@ -55,8 +55,9 @@ how to install by hand.
 
 ### Speed
 
-On that laptop, Murmur transcribed 55 minutes of audiobooks in 7 seconds, not counting the time to load.
-faster-whisper needed 36 to 68 seconds with its model large-v3-turbo. [All results and their
+On that laptop, Murmur transcribed 55 minutes of audiobook sentences, joined into 6 files, in 7 seconds, not
+counting the time to load. faster-whisper needed 68 seconds with its default settings and 36 seconds in
+batches of 8, using its model large-v3-turbo. [All results and their
 caveats](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md) and [how to check them
 yourself](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md).
 
@@ -73,8 +74,9 @@ from this repository:
 
 Murmur began as a copy of [faster-whisper](https://github.com/SYSTRAN/faster-whisper) by SYSTRAN. Its speech
 model is a modified version of [Cohere Transcribe 2.0
-Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere and Cohere Labs. None of them
-made or endorsed Murmur. All licences are in
+Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere and Cohere Labs. It finds speech
+with [Silero VAD](https://github.com/snakers4/silero-vad) and uses text rules from OpenAI's
+[Whisper](https://github.com/openai/whisper). None of them made or endorsed Murmur. All licences are in
 [THIRD_PARTY_NOTICES.md](https://github.com/PranavDharanipathy/Murmur/blob/main/THIRD_PARTY_NOTICES.md).
 
 If you try Murmur on your card, please [report how it

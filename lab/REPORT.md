@@ -87,7 +87,7 @@ In human speech the list lowered faster-whisper's word error (2.09 to 1.63%) but
 
 ## 6. Experiments
 
-`lab/results/experiments.jsonl` holds every plan, result, failure and aborted round.
+`lab/archive/experiments.jsonl` holds every plan, result, failure and aborted round.
 
 ## 7. Rounds 5 to 7, December 23
 
@@ -454,19 +454,19 @@ Results: `lab/results/guess-benchmark.csv` and `guess-live.csv`, times only.
 
 ## 21. Drafts from several guesses, December 27
 
-These numbers need the model files of release `model-1`, which `murmur setup` gets. With Cohere's original files, both the speed and the word errors are worse.
+These numbers need the model files of release `model-1`, which `murmur setup` downloads. With Cohere's original files, both the speed and the word errors are worse.
 
-Goal: every phrase at least 25 times as fast as faster-whisper, and every first text 30 times as soon. Met below on this laptop.
+Goal: every phrase at least 25 times as fast as faster-whisper, and every first text at least 30 times as early. Both were met on this laptop.
 
-**Fewer rounds.** `forecast.rs` keeps several likely ways to go on from what the guess layer heard, checks them side by side in one step, and learns within the phrase from the model's own answers. A table of pieces that usually follow each other is made once from the model and kept in the cache folder. After each check the rest of the draft is mended. The model needs about 1.9 rounds for a phrase of a call and 1.6 for one of a book.
+**Fewer rounds.** `forecast.rs` keeps several likely continuations of what the guess layer heard and checks them side by side in one step. Within a phrase it learns from the model's own answers. A table of tokens that often follow each other is computed once from the model and kept in the cache folder. After each check, the rest of the draft is corrected. The model needs about 1.9 rounds for a phrase from a call and 1.6 for one from a book.
 
-**Cheaper rounds and hearing.** The decoder's weights take 12 bits in place of 16. Kernels have block shapes for each length of a phrase, ask early for the weights of the next one, and the first check is thought out while the card still works on what the decoder looks at. The guard against made-up words no longer needs a step of its own.
+**Faster rounds and a faster encoder.** The decoder's weights take 12 bits instead of 16. The kernels use a block shape chosen for the length of the phrase, and prefetch the weights that the next kernel needs. The first check is prepared on the processor while the card is still working on the encoder's output for the decoder. The guard against made-up words no longer needs a separate step.
 
-**Marks.** A draft may now settle a capital, or which punctuation mark stands in a place, when the model finds both about as likely. It never puts a mark for a word or a word for a mark, and changes no mark after a digit. So a text can differ from the model's own in a comma or a capital, and seldom in a later word because of that: on 2024 separate phrases 7 had other words. With the tolerance at 0 the texts are the model's own.
+**Punctuation and capitals.** A draft may now decide between two punctuation marks, or between a capital and a small letter, when the model finds both about equally likely. It never replaces a word with a mark or a mark with a word, and it does not change a mark after a digit. So a text can differ from the model's own in a comma or a capital, and occasionally in a later word because of that: of 2024 separate phrases, 7 had different words. With the tolerance set to 0, the texts are the model's own.
 
-**Trained hearing.** The last 6 of the encoder's 24 layers and the guess layer were trained further on this laptop, on [Earnings-22](https://github.com/revdotcom/speech-datasets/tree/main/earnings22) by Rev (CC BY-SA 4.0) and [LibriSpeech](https://www.openslr.org/12) (CC BY 4.0). A correction from a transcript counted only where a larger model of the same family, Cohere Transcribe 2.0, also found it likelier. None of the benchmark's calls or readers was in this further training (what Cohere's original model learned from is not known here), nor were six more calls kept for later tests. On 20 other calls that were not used to choose the model, cut as the live app cuts them, wrong words went from 27920 to 27698 of 144806. That is a small gain. It leaves 10 of 13999 phrases there empty that the public model writes; fewer are empty in all (159, before 188).
+**Further training.** The last 6 of the encoder's 24 layers and the guess layer were trained further on this laptop, on [Earnings-22](https://github.com/revdotcom/speech-datasets/tree/main/earnings22) by Rev (CC BY-SA 4.0) and [LibriSpeech](https://www.openslr.org/12) (CC BY 4.0). A correction from a transcript was only used where a larger model of the same family, Cohere Transcribe 2.0, also found it more likely. None of the benchmark's calls or readers was in this further training (what Cohere's original model learned from is not known here), nor were six more calls kept for later tests. On 20 other calls that were not used to choose the model, cut as the live app cuts them, word errors went from 27920 to 27698 out of 144806 words. That is a small gain. It leaves 10 of the 13999 phrases there empty for which the public model writes something, but fewer are empty in total (159 instead of 188).
 
-**Full speed, for both.** Windows runs programs without a window in front so that they save power. The engine now asks for full speed for its thread, and `lab/baseline.py` asks the same for faster-whisper's whole program.
+**Full speed, for both.** Windows runs programs that have no window in front in a power-saving mode. The engine now asks for full speed for its thread, and `lab/baseline.py` asks the same for faster-whisper's whole program.
 
 Benchmark, 3 rounds in turns, faster-whisper / Murmur. "One phrase" is the least gain with the middle run of each phrase, "one run" the least of all 3267 single runs:
 
@@ -478,14 +478,14 @@ Benchmark, 3 rounds in turns, faster-whisper / Murmur. "One phrase" is the least
 
 **First text**, measured as in section 20, 32 phrases, ms, typical / slowest 5% / slowest: faster-whisper 627.7 / 725.2 / 728.0, Murmur 4.8 / 9.0 / 10.1. The least gain on one phrase was 62. As there, much of this comes from showing text while somebody still talks.
 
-**Accuracy**, wrong words, faster-whisper / section 20 / now: calls 695 / 530 / 518 of 4990, books 198 / 142 / 138 of 4540, new speakers 124 / 104 / 102 of 4927. Hard names: 47 of 48. No false names. The guard keeps text on no sound where it did not before, of 724 sounds; one of speech played backwards is now rightly left empty. All 312 short answers, such as yes and no, have the same words as before.
+**Accuracy**, wrong words, faster-whisper / section 20 / now: calls 695 / 530 / 518 of 4990, books 198 / 142 / 138 of 4540, new speakers 124 / 104 / 102 of 4927. Hard names: 47 of 48. No false names. On the 724 sounds of the guard's test, it lets no text through that it did not let through before; one sound, speech played backwards, is now correctly left empty. All 312 short answers, such as yes and no, have the same words as before.
 
 **What these numbers do not show.**
-- They hold for this laptop and these recordings. The card's clock changes, and a single run can take 1 ms longer than the one before. The run before this version's last two changes had one of 3267 single runs at 24.7. The 56 phrases of the names test, outside the 1089, had a least gain of 32.1 in one run each; an earlier version of this work had two of them under 25.
-- The three sets have been used for reports since the early sections, and versions were compared on them on the way here. One rule for drafts was dropped after its results on them. So they are no longer unseen, and the gain in word errors may be a little flattering. The settings of the drafts and the training were chosen on other recordings.
-- An earlier trained model had fewer wrong words on clips cut by the transcript, but on phrases cut as in the live app it left 108 of 13999 empty that the public model writes. Its test clips had been filtered. It was replaced.
+- They hold for this laptop and these recordings. The card's clock changes, and a single run can take 1 ms longer than the one before. In the run before this version's last two changes, one of the 3267 single runs was at 24.7. The 56 phrases of the names test, outside the 1089, had a least gain of 32.1 in one run each; an earlier version of this work had two of them under 25.
+- The three sets have been used for reports since the early sections, and versions were compared on them on the way here. One rule for drafts was dropped after its results on them. So they are no longer unseen, and the gain in word errors may be slightly too good. The settings of the drafts were chosen on other recordings, but these include other parts of the same six calls, with the same people: see the correction in section 20. That can affect the speed on the calls, but not the words. The settings of the training were chosen on other recordings.
+- An earlier trained model had fewer wrong words on clips cut by the transcript, but on phrases cut as in the live app it left 108 of 13999 empty that the public model writes. Its test clips had been filtered. So it was replaced.
 
-Tried and dropped: a one-layer decoder that mends the draft before each check (16% fewer rounds on the slowest phrases, but 0.8 ms slower), a small layer that guesses the piece after a mistake (11% fewer rounds, no time gained), letting a draft settle words, training all of the last layers on filtered clips, and starting a step on the card before its rows are known.
+Tried and dropped: a one-layer decoder that corrects the draft before each check (16% fewer rounds on the slowest phrases, but 0.8 ms slower), a small layer that guesses the piece after a mistake (11% fewer rounds, no time gained), letting a draft decide words, training all of the last layers on filtered clips, and starting a step on the card before its rows are known.
 
 Results: `lab/results/forecast-*.csv`, explained in [results/README.md](results/README.md). For the calls there are counts, and no words.
 
