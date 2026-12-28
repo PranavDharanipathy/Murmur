@@ -185,17 +185,20 @@ impl<'a> Session<'a> {
         out.into_iter().map(|g| g.1).collect()
     }
 
-    /// The time of every phrase in every run, a column for each engine, without what was said.
-    /// A time that is missing leaves its place empty.
-    pub fn csv(&self) -> String {
+    /// The first line of the CSV: a column for each engine.
+    pub fn csv_head(&self) -> String {
         let column = |m: &Measured| -> String {
             let name = m.name.to_lowercase();
             let words = name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
             words.chain(["ms"]).collect::<Vec<_>>().join("_")
         };
-        let mut out = String::from("set,phrase,run");
-        self.all.iter().for_each(|m| out += &format!(",{}", column(m)));
-        out.push('\n');
+        self.all.iter().fold("set,phrase,run".into(), |head, m| format!("{head},{}", column(m)))
+    }
+
+    /// The time of every phrase in every run, without what was said. A time that is missing leaves
+    /// its place empty.
+    pub fn csv(&self) -> String {
+        let mut out = String::new();
         let times: Vec<HashMap<_, f64>> = self
             .all
             .iter()

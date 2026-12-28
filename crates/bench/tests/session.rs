@@ -175,11 +175,47 @@ fn times_and_scores_two_engines() {
     let csv = place.good(&["csv", "real"]);
     let rows: Vec<&str> = csv.lines().collect();
     assert_eq!((rows.len(), rows[0]), (1 + 2 * 12, "set,phrase,run,slow_ms,quick_ms"));
-    let last: Vec<&str> = rows[24].split(',').collect();
-    assert_eq!(last[..3], ["x", "11", "1"]);
-    let ms = |i: usize| last[i].parse::<f64>().unwrap();
-    assert!(ms(3) >= 40.0 && (2.0..40.0).contains(&ms(4)), "{last:?}");
     assert!(!csv.contains("Niamh") && !csv.contains("coffee"));
+    // every time is the one that was measured for this phrase, run and engine
+    let mut expected = vec![];
+    for phrase in 0..12 {
+        for run in 0..2 {
+            let ms = |engine: &str| {
+                let is_it = |l: &&&Value| {
+                    l["name"] == engine
+                        && l["run"] == run
+                        && l["recording"] == format!("r{}", phrase / 2)
+                        && l["phrase"] == phrase % 2
+                };
+                let found: Vec<_> = phrases.iter().filter(is_it).collect();
+                assert_eq!(found.len(), 1, "{engine} {phrase} {run}");
+                found[0]["ms"].as_f64().unwrap()
+            };
+            expected.push(format!("x,{phrase},{run},{:.2},{:.2}", ms("slow"), ms("quick")));
+        }
+    }
+    assert_eq!(rows[1..], expected);
+}
+
+/// Several sets in one file make one table with one heading.
+#[test]
+fn a_csv_of_several_sessions_is_one_table() {
+    let place = Place::new("csv");
+    let (slow, quick) = (place.config("slow", "-"), place.config("quick", "-"));
+    let both = ["run", "x", "x", "--engine", &slow, "--engine", &quick, "--repeats", "1"];
+    place.good(&[&both[..], &["--out", "two"]].concat());
+    let csv = place.good(&["csv", "two"]);
+    let rows: Vec<&str> = csv.lines().collect();
+    assert_eq!((rows.len(), rows[0]), (1 + 2 * 12, "set,phrase,run,slow_ms,quick_ms"));
+    assert!(rows[1..].iter().all(|r| r.starts_with("x,")), "{csv}");
+
+    // other engines would need other columns
+    place.good(&["run", "x", "--engine", &quick, "--repeats", "1", "--out", "one"]);
+    let mixed = ["two", "one"].map(|f| std::fs::read_to_string(place.file(f)).unwrap()).concat();
+    std::fs::write(place.file("mixed"), mixed).unwrap();
+    let out = place.run(&["csv", "mixed"]);
+    let error = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && error.contains("the engines change"), "{error}");
 }
 
 /// A faster-whisper that does not start is shown, also with a list of names.

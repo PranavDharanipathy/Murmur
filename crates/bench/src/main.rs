@@ -252,10 +252,24 @@ fn work() -> Fallible<()> {
             println!("{}", s.write());
             Ok(())
         }),
-        ("csv", [file]) => each_session(&args, file, |s| {
-            print!("{}", s.csv());
-            Ok(())
-        }),
+        ("csv", [file]) => {
+            // One table for the whole file, so the columns must stay the same
+            let mut head = None;
+            each_session(&args, file, |s| {
+                let own = s.csv_head();
+                match &head {
+                    None => println!("{own}"),
+                    Some(first) if *first != own => {
+                        let set = &s.set.name;
+                        return Err(format!("the engines change at the set {set}: {own}"));
+                    }
+                    _ => {}
+                }
+                head = Some(own);
+                print!("{}", s.csv());
+                Ok(())
+            })
+        }
         ("first", [file]) => {
             print!("{}", first::report(&read_lines(Path::new(file))?, args.roles())?);
             Ok(())
