@@ -71,8 +71,8 @@ workflow](../.github/workflows/release.yml). `murmur setup` compares the speech 
 
 ## Speed and word errors
 
-[`lab/check_yourself.py`](../lab/check_yourself.py) is a single file, short enough to read before you run it.
-It starts the `murmur.exe` you installed and times it from outside with its own clock. Murmur never sees the
+[`lab/check_yourself.py`](../lab/check_yourself.py) is a single file that you can read before you run it. It
+starts the `murmur.exe` you installed and times it from outside with its own clock. Murmur never sees the
 correct texts. It only gets the audio, copied to a separate folder as `1.flac`, `2.flac` and so on.
 
 1. Download the script:
