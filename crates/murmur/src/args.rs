@@ -60,7 +60,8 @@ NVIDIA's package on PyPI), checks both, and prepares the graphics card. It first
 will download, and asks. If it is interrupted, run it again and it continues where it stopped. If
 nothing is missing, it only checks that everything works.
 
-  --yes    does not ask for confirmation. Needed in scripts
+  --yes    does not ask for confirmation. Needed in scripts. It also accepts NVIDIA's terms for the
+           compiler, which only an adult may do: https://docs.nvidia.com/cuda/eula/
   --json   prints one JSON object per line
   MURMUR_DOWNLOADS=ADDRESS   downloads all files from ADDRESS/NAME instead, such as from a mirror";
 

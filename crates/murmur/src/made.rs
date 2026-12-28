@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 pub const NOTES: &str = "murmur-files.txt";
 const TITLE: &str = "What Murmur made here. `murmur uninstall` deletes only this.\n";
-const LOCK: &str = "murmur-setup.lock";
+pub const LOCK: &str = "murmur-setup.lock";
 
 pub struct Made {
     home: PathBuf,

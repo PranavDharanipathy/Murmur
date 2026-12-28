@@ -12,6 +12,7 @@ pub mod files;
 pub mod folders;
 pub mod http;
 pub mod inflate;
+pub mod itself;
 pub mod made;
 pub mod media;
 pub mod open;

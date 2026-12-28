@@ -7,7 +7,7 @@ use crate::folders::{COMPILER, Folders, MODEL, Place, shown, without_names};
 use crate::http::{System, Url, Web};
 use crate::inflate::unpack;
 use crate::made::{Lock, Made};
-use crate::{doctor, open, say, system};
+use crate::{doctor, itself, open, say, system};
 use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::fs::File;
@@ -368,7 +368,7 @@ fn alive<T>(says: &mut Says, every: Duration, work: impl FnOnce() -> T) -> T {
             let began = Instant::now();
             while wait.recv_timeout(every) == Err(RecvTimeoutError::Timeout) {
                 let seconds = began.elapsed().as_secs();
-                says.line(&format!("  still working, {seconds} s"));
+                says.line(&format!("  still preparing, {seconds} s so far"));
                 says.event("prepare", json!({"seconds": seconds}));
             }
         });
@@ -385,7 +385,7 @@ fn prepare(folders: &Folders, says: &mut Says, got: Option<bool>) -> Result<()> 
         return Err(Stop::new(Code::Unexpected, "Murmur is not set up", "murmur setup"));
     };
     if new {
-        says.line("Preparing the graphics card. This takes a moment the first time.");
+        says.line("Preparing the graphics card. The first time, this can take a minute or longer.");
     }
     let began = Instant::now();
     alive(says, Duration::from_secs(10), || doctor::writes_right(folders))?;
@@ -395,7 +395,8 @@ fn prepare(folders: &Folders, says: &mut Says, got: Option<bool>) -> Result<()> 
     } else {
         "Everything is installed and working. Try:"
     });
-    says.line("  murmur transcribe FILE\n  murmur dictate");
+    let murmur = itself::command();
+    says.line(&format!("  {murmur} transcribe FILE\n  {murmur} dictate"));
     let took = (took * 10.0).round() / 10.0;
     says.event("done", json!({"downloaded": new, "prepare_seconds": took}));
     Ok(())

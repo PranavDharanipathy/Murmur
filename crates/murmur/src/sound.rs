@@ -61,8 +61,14 @@ fn fits(name: &[char], pattern: &[char]) -> bool {
     pattern[p..].iter().all(|c| *c == '*')
 }
 
+/// Whether a name stands for several files. No file of Windows can have such a name.
+fn is_pattern(path: &Path) -> bool {
+    let odd = |name: &std::ffi::OsStr| name.to_string_lossy().contains(['*', '?']);
+    cfg!(windows) && path.file_name().is_some_and(odd)
+}
+
 /// Puts in the files for names such as `*.wav`, which the consoles of Windows leave to the
-/// programs. No file there can have such a name. One that fits nothing stays as it is, and is told
+/// programs. One that fits nothing stays as it is, and is told
 /// later like any other file that is missing.
 pub fn all_named(names: &[PathBuf]) -> Vec<PathBuf> {
     let small =
@@ -70,7 +76,7 @@ pub fn all_named(names: &[PathBuf]) -> Vec<PathBuf> {
     let mut all = vec![];
     for path in names {
         let name = path.file_name().map(small).unwrap_or_default();
-        if !cfg!(windows) || !name.iter().any(|c| "*?".contains(*c)) {
+        if !is_pattern(path) {
             all.push(path.clone());
             continue;
         }
@@ -98,6 +104,11 @@ impl Sound {
         let name = shown_file(path);
         let look = |what: String| Stop::new(Code::Sound, what, "check the name of the file");
         let about = std::fs::metadata(path).map_err(|e| match e.kind() {
+            _ if is_pattern(path) => Stop::new(
+                Code::Sound,
+                format!("no file matches {name}"),
+                "check the folder and the ending, such as \"D:\\Talks\\*.mp3\"",
+            ),
             std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidFilename => Stop::new(
                 Code::Sound,
                 format!("there is no file {name}"),
@@ -243,7 +254,7 @@ mod tests {
         for none in ["*.flac", "no/*.wav"] {
             assert_eq!(of(&[none, "d"]), [none, "d"]);
             let stop = Sound::open(&folder.join(none)).err().unwrap();
-            assert!(stop.code == Code::Sound && stop.what.contains("there is no file"), "{stop}");
+            assert!(stop.code == Code::Sound && stop.what.contains("no file matches"), "{stop}");
         }
         assert_eq!(of(&["?"]), ["d"]);
     }

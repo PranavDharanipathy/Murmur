@@ -4,9 +4,9 @@
 
 use crate::end::{Code, Result, Stop};
 use crate::folders::{COMPILER, Folders, KERNELS, MODEL, shown};
-use crate::made::{Lock, Made, NOTES, is_of_engine};
-use crate::say;
+use crate::made::{LOCK, Lock, Made, NOTES, is_of_engine};
 use crate::setup::{agrees, size};
+use crate::{itself, say};
 use std::path::{Path, PathBuf};
 
 /// What would go.
@@ -63,6 +63,31 @@ fn plan(home: &Path, keep_model: bool) -> Plan {
     plan
 }
 
+/// Those of the folders that will be empty, and so go. The others hold something else.
+fn emptied(plan: &Plan) -> Vec<&PathBuf> {
+    let mut go: Vec<&PathBuf> = vec![];
+    for folder in &plan.folders {
+        let goes = |path: PathBuf| {
+            plan.files.contains(&path) || go.contains(&&path) || path.ends_with(LOCK)
+        };
+        let all = std::fs::read_dir(folder).and_then(|entries| {
+            entries.map(|e| e.map(|e| goes(e.path()))).collect::<std::io::Result<Vec<_>>>()
+        });
+        if all.is_ok_and(|all| all.iter().all(|goes| *goes)) {
+            go.push(folder);
+        }
+    }
+    go
+}
+
+/// Such as `9 files (1024 MB) and 3 folders`.
+fn count(files: usize, bytes: u64, folders: usize) -> String {
+    let some = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
+    let files = (files > 0).then(|| format!("{} ({})", some(files, "file"), size(bytes)));
+    let folders = (folders > 0).then(|| some(folders, "folder"));
+    files.into_iter().chain(folders).collect::<Vec<_>>().join(" and ")
+}
+
 pub fn run(yes: bool, keep_model: bool, dry_run: bool) -> Result<()> {
     let folders = Folders::find()?;
     let home = &folders.home;
@@ -79,18 +104,18 @@ pub fn run(yes: bool, keep_model: bool, dry_run: bool) -> Result<()> {
         }
     }
     let first = plan(home, keep_model);
-    if first.files.is_empty() && first.folders.is_empty() {
+    let folders = emptied(&first);
+    if first.files.is_empty() && folders.is_empty() {
         say::err(format!("There are no Murmur files in {}.", shown(home)));
         return Ok(());
     }
     say::err(format!(
-        "This {} delete {} files ({}) from {}:",
+        "This {} delete {} from {}:",
         if dry_run { "would" } else { "will" },
-        first.files.len(),
-        size(first.bytes),
+        count(first.files.len(), first.bytes, folders.len()),
         shown(home)
     ));
-    for path in first.files.iter().chain(&first.folders) {
+    for path in first.files.iter().chain(folders) {
         say::err(format!("  {}", shown(path)));
     }
     if dry_run {
@@ -124,8 +149,8 @@ pub fn run(yes: bool, keep_model: bool, dry_run: bool) -> Result<()> {
             shown(home)
         ));
     }
-    if let Ok(program) = std::env::current_exe() {
-        say::err(format!("The program itself is {}. You can delete it.", shown(&program)));
+    if let Some(how) = itself::how_to_delete() {
+        say::err(how);
     }
     Ok(())
 }
@@ -207,6 +232,33 @@ mod tests {
         // and goes the next time
         assert_eq!(uninstall(&home, false), 0);
         assert!(!home.exists());
+    }
+
+    #[test]
+    fn only_folders_that_go_are_listed() {
+        let all = folder("listed");
+        let home = all.join("Murmur");
+        fill(&home);
+        let listed = |keep_model| {
+            let plan = plan(&home, keep_model);
+            let name = |p: &&PathBuf| p.strip_prefix(&*all).unwrap().display().to_string();
+            emptied(&plan).iter().map(name).collect::<Vec<_>>().join(" ").replace('\\', "/")
+        };
+        let _lock = Lock::take(&home).unwrap();
+        assert_eq!(listed(false), "Murmur/model Murmur/compiler Murmur/kernels Murmur");
+        assert_eq!(listed(true), "Murmur/compiler Murmur/kernels");
+        // with a file of somebody in it, a folder stays, and the one around it too
+        std::fs::write(home.join("compiler/letter.txt"), "theirs").unwrap();
+        assert_eq!(listed(false), "Murmur/model Murmur/kernels");
+    }
+
+    #[test]
+    fn files_and_folders_are_counted_apart() {
+        assert_eq!(count(9, 5_000_000, 3), "9 files (5 MB) and 3 folders");
+        assert_eq!(
+            (count(1, 5, 0), count(0, 0, 1)),
+            ("1 file (5 bytes)".into(), "1 folder".into())
+        );
     }
 
     #[test]
