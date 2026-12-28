@@ -294,7 +294,7 @@ The goal is that `murmur doctor --json` returns exit code 0. **Ask the person on
 A clear yes to the whole question is enough. If they do not want the PATH changed, use `-NoPath` in step 2. If
 they decline the downloads or NVIDIA's terms, or are not an adult, stop and install nothing.
 
-1. Install the program with the second way in step 2.
+1. Download and run `install-murmur.ps1`, as shown under [2. Install the program](#2-install-the-program).
 2. Use the full path of the program from then on, because an open console does not see the new PATH. After the
    person has agreed, run setup with `--yes`, because nobody can answer the question there:
 

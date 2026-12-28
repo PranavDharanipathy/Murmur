@@ -27,4 +27,4 @@ GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github
 Please do that if your report is about the maintainer.
 
 I will read every report, keep your name to myself, and respond in a way that fits: a private word, removing a
-comment, or a temporary or permanent ban. Nobody decides on a report about themselves.
+comment, or a temporary or permanent ban.
