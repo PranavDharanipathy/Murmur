@@ -22,6 +22,11 @@ measured on December 27, 2026.
 | faster-whisper | 627.7 ms | 725.2 ms | 728.0 ms |
 | Murmur | 4.8 ms | 9.0 ms | 10.1 ms |
 
+The two show different things. Murmur's first text is a draft and may be put right a moment later: in
+[an earlier test](../lab/REPORT.md#20-a-guess-of-the-whole-text-and-captions-december-25) that happened in 6
+of 32 phrases, and it was not counted again. faster-whisper's text is the final one, and about 320 ms of its
+time is the pause that it waits for.
+
 **Wrong words** (left out, added or replaced), against what people wrote down:
 
 | | faster-whisper | Murmur |
@@ -43,8 +48,9 @@ measured on December 27, 2026.
   priority and also at full processor speed. The times are the middle run of each phrase; the last
   column of the first table is the worst of all 3267 single runs.
 - **Speech:** calls from [Earnings-22](https://github.com/revdotcom/speech-datasets/tree/main/earnings22)
-  and readers from [LibriSpeech](https://www.openslr.org/12). None of these calls or readers was used
-  to train Murmur's model.
+  and readers from [LibriSpeech](https://www.openslr.org/12). None of these calls or readers was in
+  Murmur's further training. We do not know everything that Cohere and OpenAI trained their models on, and
+  it may include such public recordings.
 - **First text:** recordings played to the live program as a microphone would give them, after 8
   seconds of silence.
 
@@ -57,9 +63,8 @@ measured on December 27, 2026.
   merit of [Cohere Transcribe 2.0 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano),
   on which it is built. Its own further training made a small part: on 20 other calls, 27698 wrong words
   in place of 27920, of 144806.
-- **The pause.** The first table does not count the pause that ends a phrase. In the second one,
-  faster-whisper needs that pause and Murmur writes while somebody still talks. Much of that gain comes
-  from this, and not from a quicker engine.
+- **The pause.** The first table does not count the pause that ends a phrase. In the second one, much of the
+  gain comes from writing while somebody still talks, and not from a quicker engine.
 - **Other kinds of speech.** Murmur's model was trained further on other calls and other readers from the
   same two collections, so other kinds of recordings may turn out differently.
 - **Unseen recordings.** Earlier versions of Murmur were compared on the same three sets, so its
@@ -78,7 +83,7 @@ Not a comparison, only what was seen on the same laptop, while other programs ra
 
 | | |
 |---|---|
-| an 11-second file | 1.3 to 1.9 s, nearly all of it for loading |
+| an 11-second file | about 1.3 to 2.5 s, nearly all of it for loading. Longer when the computer is busy |
 | a 61-minute mp3 | 12.5 to 14.3 s |
 | a 77-minute mp3 | 13.7 to 18.8 s |
 
