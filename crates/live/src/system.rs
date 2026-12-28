@@ -61,7 +61,6 @@ mod windows {
         fn GetStdHandle(which: u32) -> Handle;
         fn GetConsoleMode(console: Handle, mode: *mut u32) -> i32;
         fn SetConsoleMode(console: Handle, mode: u32) -> i32;
-        fn SetConsoleOutputCP(page: u32) -> i32;
         fn GetConsoleScreenBufferInfo(console: Handle, info: *mut Console) -> i32;
         fn LoadLibraryExW(name: *const u16, file: Handle, flags: u32) -> Handle;
         fn GetProcAddress(library: Handle, name: *const i8) -> *mut c_void;
@@ -198,7 +197,6 @@ mod windows {
         // SAFETY: a wrong handle only makes these fail.
         unsafe {
             let out = output();
-            SetConsoleOutputCP(65001);
             GetConsoleMode(out, &mut mode) != 0 && SetConsoleMode(out, mode | 4) != 0
         }
     }
