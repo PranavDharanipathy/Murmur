@@ -214,7 +214,7 @@ start in a new window, and how to [remove Murmur](#remove-murmur). Then delete `
 
 ## If something goes wrong
 
-Every error of `murmur` has two lines, `error:` and `next:`. Agents: ask the person before you run
+Every error of `murmur` has two lines, `error:` and `next:`, and a third, `kept:`, if a text was kept. Agents: ask the person before you run
 `murmur setup`, also if `next:` names it. A message without these lines is not from Murmur but from
 PowerShell, for example because the path is wrong. The exit code says what kind it is:
 

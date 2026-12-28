@@ -24,8 +24,8 @@ short. To install it, see [install.md](install.md).
   next:  murmur setup
   ```
 
-  If a text was already written when something broke off, a third line `kept:` gives the whole path of
-  the file that it is in. That path can have your user name in it; the other two lines hide it.
+  If a part of a text was written to a file before something broke off, a third line `kept:` gives the
+  whole path of that file. It can have your user name in it; the folders in the other two lines hide it.
 
 - **Nobody is asked** if standard input is not a console. `setup` and `uninstall` then need `--yes`.
 - `-h` is `--help`, `-V` is `--version`, `murmur help COMMAND` is `murmur COMMAND --help`.
@@ -48,7 +48,7 @@ These numbers will keep their meaning.
 | 5 | a sound file is missing or cannot be read. With several files the others were still written | give the whole path, in quotation marks; make a WAV copy |
 | 6 | network, or a server gave something else than expected | `murmur setup` again, which goes on where it was |
 | 7 | the microphone does not work | Windows' settings for sound and privacy |
-| 130 | stopped with Ctrl-C | run the command again |
+| 130 | stopped with Ctrl-C. A text that `--output` had begun is kept | run the command again |
 
 ### JSON
 
@@ -57,14 +57,14 @@ goes away; new fields and new types may come at any time, so skip what you do no
 the fields means nothing. Letters outside English are written as `\u....`, which every JSON reader
 understands.
 
-With `--json`, an error is also an object on standard output, besides its two lines on standard error:
+With `--json`, an error is also an object on standard output, besides its lines on standard error:
 
 ```json
 {"code":5,"message":"there is no file no.wav","next":"give the whole path, in quotation marks if it has spaces","schema":1,"type":"error"}
 ```
 
 `code` is the exit code, `message` says what is wrong, and `next` is the next command or a piece of
-advice.
+advice. `kept` is there only if a text was kept, and is the whole path of its file.
 
 ## murmur setup
 
@@ -92,7 +92,7 @@ an adult may do. If everything is there, it only checks and tests.
 |---|---|
 | `plan` | `bytes` still to come, `model` (names of the files), `model_from`, `compiler` (true if NVIDIA's package is needed), `compiler_from`, `compiler_terms`, `folder`. Only if something is missing |
 | `progress` | `file`, `bytes` so far, `of`. At most every 5 seconds, and at the end of a file |
-| `trouble` | `file`, `message`. It tries again by itself |
+| `trouble` | `file`, `message`. It tries again by itself, or the server sends all of a file again |
 | `file` | `file`, `bytes`: this one is there and right |
 | `prepare` | the card is being prepared. `seconds` is 0 at first, and it comes again every 10 seconds until `done` |
 | `done` | `downloaded` (false if all was there), `prepare_seconds` |
@@ -109,7 +109,7 @@ Writes the text of one or more sound files, one line for each piece between paus
 | option | |
 |---|---|
 | `--json` | one JSON object on each line |
-| `--output FILE` | writes to this file instead of the screen. It appears when all of it is written, and replaces an older one. If that is not possible, Murmur says so before it begins, or at the end where the text is |
+| `--output FILE` | writes to this file instead of the screen. It appears when all of it is written, and replaces an older one. If that is not possible, Murmur says so before it begins, or [at the end](#if-the-work-breaks-off) |
 | `--names FILE` | [names to expect](#a-file-with-names) |
 
 **Which files:** WAV is read directly: 8, 16, 24 or 32 bits or real numbers, any number of channels, 1
@@ -145,9 +145,19 @@ Get-ChildItem *.mp3 | ForEach-Object { murmur transcribe $_.FullName --output "$
 With `--output` these lines go into the file. Only the error that ends the command still goes to
 standard output.
 
+### If the work breaks off
+
+If a sound file is damaged in its middle, the disk is full, or you press Ctrl-C, what `--output` has
+written by then stays in a file beside it, whose name ends in a number and `.part`. An older file with
+the name that you gave is not touched, and the line `kept:` says where the text is. The same happens if
+the text is complete, but the older file cannot be replaced. Nothing is left if no word was written yet.
+
+### Notes
+
 If nobody speaks in a file, there is no text and the exit code is 0. A `note:` on standard error says so;
 with `--json` there is no note, but `segments` is 0.
-A `note:` also tells when the end of a file seems to be missing, but not for every kind of file.
+A `note:` also tells when the end of a file seems to be missing, but only for files that state their length: mp4,
+m4a, wma, flac, webm, mkv, plain WAV, and mp3 with a table of contents.
 
 ### A file with names
 

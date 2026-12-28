@@ -184,8 +184,8 @@ Or tell PowerShell, for this window:
 
 ### The output file could not be replaced
 
-Another program, such as Word, has the old one open. The error says where the new text is. Nothing that was
-written is lost.
+Another program, such as Word, has the old one open. The new text is not lost: the line `kept:` of the
+error names the file that it is in. Close the other program, then give that file the name you want.
 
 ## Dictation
 
