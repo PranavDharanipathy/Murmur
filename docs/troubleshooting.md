@@ -130,7 +130,7 @@ The name may be right, but the console looks in another folder, or the name has 
 file, choose "Copy as path", and paste that after the command. Keep the quotation marks:
 
 ```powershell
-murmur transcribe "C:\Users\you\Downloads\My talk.mp3"
+murmur transcribe "D:\Talks\My talk.mp3"
 ```
 
 ### Windows does not know this kind of file

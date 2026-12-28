@@ -35,7 +35,7 @@ Open the Start menu, type `PowerShell` and press Enter. Then, one after the othe
    [Take this one](docs/install.md#5-the-first-text).
 
    ```powershell
-   murmur transcribe "C:\Users\you\Downloads\My talk.mp3"
+   murmur transcribe "D:\Talks\My talk.mp3"
    ```
 
 For 11 seconds of a speech of 1961, Murmur writes:

@@ -179,7 +179,7 @@ Right-click a recording of yours, choose "Copy as path", and paste that after `m
 quotation marks:
 
 ```powershell
-murmur transcribe "C:\Users\you\Downloads\My talk.mp3"
+murmur transcribe "D:\Talks\My talk.mp3"
 ```
 
 There is none at hand? This one has 11 seconds of President Kennedy's speech of 1961 (352 kB):
