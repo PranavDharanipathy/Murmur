@@ -44,8 +44,8 @@ how to install by hand.
 
 - Murmur has been tested on one computer: a laptop with an RTX 5070 (8 GB), driver 617.42 and Windows 11.
   Other RTX 30, 40 and 50 cards should work, but nobody has tried them.
-- This release was built and tested by GitHub on a machine without a graphics card. The tests of the engine
-  itself ran on the laptop mentioned above.
+- GitHub builds the download from the source code and runs the tests that need no graphics card. The tests of
+  the engine need a card. They were run on the laptop mentioned above, not by GitHub.
 - There is no version for AMD, Intel, Mac or Linux, for RTX 20 or older, or for computers without a graphics
   card.
 - It only transcribes English. The text contains mistakes and does not show who is speaking.
@@ -80,7 +80,7 @@ with [Silero VAD](https://github.com/snakers4/silero-vad) and uses text rules fr
 [THIRD_PARTY_NOTICES.md](https://github.com/PranavDharanipathy/Murmur/blob/main/THIRD_PARTY_NOTICES.md).
 
 If you try Murmur on your card, please [report how it
-went](https://github.com/PranavDharanipathy/Murmur/issues/new/choose), even if it did not start.
+went](https://github.com/PranavDharanipathy/Murmur/issues/new/choose).
 
 [Unreleased]: https://github.com/PranavDharanipathy/Murmur/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/PranavDharanipathy/Murmur/releases/tag/v0.1.0

@@ -102,9 +102,10 @@ murmur setup
 ```
 
 The server needs all files of the release
-[`model-1`](https://github.com/PranavDharanipathy/Murmur/releases/tag/model-1) and NVIDIA's package. Their
-names, addresses, sizes and checksums are listed in
-[`crates/murmur/data/files.txt`](../crates/murmur/data/files.txt).
+[`model-1`](https://github.com/PranavDharanipathy/Murmur/releases/tag/model-1) and NVIDIA's package, all in
+one folder: setup downloads each file from `ADDRESS/NAME`. The package keeps the name it has on PyPI,
+`nvidia_cuda_nvrtc_cu12-12.9.86-py3-none-win_amd64.whl`. The names, addresses, sizes and checksums are listed
+in [`crates/murmur/data/files.txt`](../crates/murmur/data/files.txt).
 
 ### The disk is full
 
@@ -135,6 +136,11 @@ as path", and paste that after the command, with the quotation marks:
 ```powershell
 murmur transcribe "D:\Talks\My talk.mp3"
 ```
+
+### No file matches ...
+
+You used `*` or `?`, and no file in that folder has such a name. Without a folder, Murmur looks in the one that
+the console is in. To name another one, write it before the pattern: `"D:\Talks\*.mp3"`.
 
 ### Windows cannot read this type of file
 

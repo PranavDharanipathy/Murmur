@@ -9,7 +9,7 @@ Murmur works on Windows 11 with an NVIDIA card, in English. It has been tested o
 
 1. **Test more cards.** Murmur needs reports from RTX 30, 40 and 50 cards, in desktops and laptops, and kernel
    settings that suit them. The hardware form under [New
-   issue](https://github.com/PranavDharanipathy/Murmur/issues/new/choose) takes about ten minutes.
+   issue](https://github.com/PranavDharanipathy/Murmur/issues/new/choose) should take about ten minutes.
 2. **Make the first steps easier**, with clearer messages and better documentation.
 
 ## Next

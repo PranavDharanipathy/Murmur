@@ -20,6 +20,11 @@ long it takes until each text arrives. The time includes opening and decoding th
 transcribing it. It does not include loading the model. Both programs got the same files and took turns, after
 every 100 short files or every long one.
 
+In each turn both programs get the first file twice, and only the second time counts. A turn has one long file,
+so every long file is given twice. For Murmur this makes little difference: in a separate check, whose raw data
+is not published, it took 8.4 to 8.6 seconds for the first pass over the six joined files of dev-other, and 8.4
+to 8.9 seconds for the second. This was not checked for faster-whisper.
+
 Measured this way, Murmur was 7.7 times as fast as faster-whisper on short files, and 3.2 to 7.2 times as fast
 on long ones, depending on the settings of faster-whisper. These are ratios of the total times.
 
@@ -27,7 +32,8 @@ The recordings are LibriSpeech test-clean: audiobooks, read clearly. Nothing in 
 before, neither for training nor for choosing settings nor for earlier measurements. They were measured once,
 with the finished program. The [plan](../lab/results/check-yourself/PLAN.md) was committed before that, and
 said that the result would be published whatever it was. It is not fully known what Cohere and OpenAI trained
-their models on, so nobody can say whether the models themselves had seen these books.
+their models on, so nobody can say whether the original models had seen these books, or other public
+recordings used on this page.
 
 ### Short files
 
@@ -256,10 +262,12 @@ and Windows 11, plugged in. Its processor was about 15% busy with other programs
   [`legacy/faster-whisper`](../legacy/faster-whisper/README.md), which has one local change to the batched
   mode. These runs did not use that mode.
 
-**Murmur.** The model that `murmur setup` downloads, without a list of names. The whole files were measured with
-version 0.1.0, built on the test laptop. [Its checksum](../lab/results/check-yourself/summary.md) is
-probably not that of the released file, which GitHub builds from the same source code. The phrases were
-measured with an earlier build.
+**Murmur.** The model that `murmur setup` downloads, without a list of names. The whole files were measured
+with version 0.1.0, built on the test laptop. [Its checksum](../lab/results/check-yourself/summary.md) is
+probably not that of the released file, which GitHub builds. After these measurements only messages of the
+program were changed, such as the help text. The measured program and one built after the changes wrote
+identical texts for all 2864 recordings of dev-other, and for the same recordings joined into 33 long files.
+The phrases were measured with an earlier build.
 
 **Timing of phrases.** The two engines took turns for three rounds, warmed up and without pauses between
 phrases. faster-whisper had at least the same priority as Murmur, and also ran at full processor speed. The
@@ -269,8 +277,7 @@ single runs.
 **Recordings.** The calls are from
 [Earnings-22](https://github.com/revdotcom/speech-datasets/tree/main/earnings22) and the books from
 [LibriSpeech](https://www.openslr.org/12). None of these calls or readers was used in Murmur's further
-training. It is not fully known what Cohere and OpenAI trained their models on, and it may include public
-recordings like these.
+training. The original models may have seen them: see [above](#whole-files).
 
 **Cutting into phrases.** The voice detector Silero cut the recordings once, before either engine saw them. A
 pause of 300 ms ends a phrase, 200 ms are added on each side, and no phrase is longer than 15 seconds. All
@@ -299,7 +306,9 @@ tables.
   drafts were chosen on other parts of the same six calls. That can affect the speed, but not the words.
 - **Pauses are not included.** The times for phrases leave out the pause that ends a phrase, and the time a
   card needs to wake up after a rest.
-- **Single runs vary.** In a run shortly before the last two changes, the smallest speedup was 24.7.
+- **Single runs vary.** For the phrases, the smallest speedup was 24.7 in a run shortly before the last two
+  changes. For the six long files of dev-other Murmur took 6.7 seconds one day and 10.3 the next. An older
+  build was as slow on the second day, so the program was not the reason.
 - **Punctuation can differ slightly from the model's own output.** To save time, Murmur may choose between two
   punctuation marks or capitalizations that the model finds about equally likely. Out of 2024 phrases, 7 had
   different words because of this.

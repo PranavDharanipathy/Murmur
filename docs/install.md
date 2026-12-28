@@ -81,7 +81,7 @@ The script has these options:
 | `-To FOLDER` | installs to this folder. Use the same folder again to update or uninstall |
 | `-NoPath` | leaves your PATH alone |
 | `-Uninstall` | deletes what the script installed, and its entry in your PATH |
-| `-From ADDRESS` | downloads from another address, for tests and mirrors |
+| `-From ADDRESS` | downloads from another address, for tests and mirrors: the zip and `SHA256SUMS.txt` from `ADDRESS/vX.Y.Z/`, and the list of versions from `ADDRESS/releases.json`, which has the same form as [GitHub's list](https://api.github.com/repos/PranavDharanipathy/Murmur/releases). With `-Version` the list is not needed |
 
 To use an option with the short way, write it like this:
 
@@ -114,8 +114,10 @@ Answer `y` to continue. This also accepts NVIDIA's terms for the compiler, and y
 them.
 
 Setup then verifies every file and prepares Murmur for your card. On the test laptop the preparation usually
-took 5 to 15 seconds, and more than a minute when the laptop was busy. When it says `Murmur is ready.`, you
-are done. If you run setup again later, it only checks the files and downloads nothing.
+took 5 to 15 seconds, but the first one can take a minute or longer: one took 55 seconds, and another more
+than a minute while the laptop was busy. When it says `Murmur is ready.`, you are done. If a new window would
+not find the command `murmur`, the last lines show the full path. If you run setup again later, it only checks
+the files and downloads nothing.
 
 ## 4. Check that it works
 
@@ -243,7 +245,8 @@ wherever these pages say `murmur`.
 ## Update
 
 Close Murmur and run the installer again, with the same options as the first time. Then run `murmur setup`. If
-the new version needs different model files, setup will say so. Otherwise it downloads nothing.
+the new version needs different model files, setup asks before it downloads them. Otherwise it only checks the
+files.
 
 If you installed by hand, unpack the new version next to the old one, try it, and then delete the old folder.
 
@@ -259,9 +262,10 @@ murmur uninstall
 1. `murmur uninstall` lists the files that setup downloaded or created in `%LOCALAPPDATA%\Murmur`, about 1 GB,
    and asks before it deletes them. It leaves all other files alone. `--dry-run` only shows the list, and
    `--keep-model` keeps the speech model.
-2. The installer's `-Uninstall` deletes the program and its entry in your PATH. If you installed with
-   `-To FOLDER`, add that here too. If it says "Murmur is not installed in", nothing was deleted, even though
-   the exit code is 0: check which folder you chose with `-To`.
+2. The installer's `-Uninstall` deletes the program and its entry in your PATH. If you installed with `-To
+   FOLDER`, add that here too. `murmur uninstall` prints the right command at the end. If it says "Murmur is
+   not installed in", nothing was deleted, even though the exit code is 0: check which folder you chose with
+   `-To`.
 
 If you still have the script, this does the same as step 2:
 
@@ -295,8 +299,9 @@ A clear yes to the whole question is enough. If they do not want the PATH change
 they decline the downloads or NVIDIA's terms, or are not an adult, stop and install nothing.
 
 1. Download and run `install-murmur.ps1`, as shown under [2. Install the program](#2-install-the-program).
-2. Use the full path of the program from then on, because an open console does not see the new PATH. After the
-   person has agreed, run setup with `--yes`, because nobody can answer the question there:
+2. From then on use the full path that the installer printed after `is installed:`, because an open console does
+   not see the new PATH. The commands here have the usual path; with `-To` it is different. After the person has
+   agreed, run setup with `--yes`, because nobody can answer the question there:
 
    ```powershell
    & "$env:LOCALAPPDATA\Programs\Murmur\murmur.exe" setup --yes

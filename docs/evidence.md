@@ -9,7 +9,7 @@ this project says about itself, so this page shows how to test each claim, and w
 | The download was built from the public source code | [checksum and build attestation](#is-the-download-genuine) | 2 to 10 minutes | that the code is harmless, or that anyone else has reviewed it |
 | It works on your card | `murmur doctor` | 1 minute | how good the text is. For that, transcribe a recording you know well and count the mistakes |
 | It is faster than faster-whisper, and made fewer word errors in these tests | [run one Python file on public recordings](#speed-and-word-errors) | a few minutes for Murmur alone, after a 350 MB download. The comparison downloads several GB more, and nobody has timed the whole of it | the same for your kind of recordings, or in comparison with other programs |
-| The published numbers match the measurements | [recompute them](#recompute-the-published-numbers) | 1 minute | that the measurements themselves were done well. Some numbers are not covered |
+| The published numbers match the measurements | [recompute them](#recompute-the-published-numbers) | a few minutes | that the measurements themselves were done well. Some numbers are not covered |
 | It reports failures instead of hiding them | [three quick tests](#three-quick-tests) | 2 minutes | that it notices every wrong word. It does not |
 | It can be removed completely | [uninstall it](install.md#uninstall) and check that both Murmur folders in `%LOCALAPPDATA%` are gone | 2 minutes | |
 
@@ -126,13 +126,17 @@ for the difference. If it includes zero, that run does not show which program ma
 script says so.
 
 The script also asks Windows for full processor speed and a higher priority for faster-whisper, because Murmur
-does that for itself. Without this, faster-whisper took about 6% longer on short files.
+does that for itself. Without this, faster-whisper took about 6% longer on short files. In each turn both
+programs get the first file twice, and only the second time counts: [more about
+that](benchmarks.md#whole-files).
 
 The project had not used test-clean for anything, neither testing nor training, until the final program was
 measured on it once. The [plan](../lab/results/check-yourself/PLAN.md) for that run was committed before, and
-[the results](benchmarks.md#whole-files) are published as they came out. With all of test-clean you should get
-about the same word errors for Murmur. The times depend on your computer. It is not fully known what Cohere and
-OpenAI trained their models on, and that may include these recordings.
+[the results](benchmarks.md#whole-files) are published as they came out. The dates in the git history come
+from the computer that made the commits, so they do not prove this order. You have to take this project's word
+for it, or repeat the measurement. With all of test-clean you should get about the same word errors for
+Murmur. The times depend on your computer. Whether the original models had seen these recordings [is not
+known](benchmarks.md#whole-files).
 
 [Every sentence of the published runs](../lab/results/README.md) is in the repository. The runs with dev-other
 are less independent: earlier versions of Murmur were compared on some of those recordings, so the word errors
@@ -186,7 +190,7 @@ python lab/recount.py
 It reads the [raw files](../lab/results/README.md) and rebuilds the marked tables in the README, on the
 website, on this page and in the [benchmarks](benchmarks.md). It also checks every time in milliseconds, and a
 list of sentences such as the ones about seconds and word errors at the top of the README. If one of them says
-something different, it fails. CI runs it for every change.
+something different, it fails. It prints nothing until it has finished. CI runs it for every change.
 
 It does not check everything. The table of [other engines](benchmarks.md#other-engines) comes from an older
 part of the lab report, and other numbers in the text, such as sizes, are not compared with anything. The

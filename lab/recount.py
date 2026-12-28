@@ -241,6 +241,10 @@ def everything():
         if path.stem == "dev-other":
             tables["samples"], tables["worst"] = samples(items)
             tables["example"], tables["site-example"] = example(items)
+    # all audiobooks: the runs of whole files, and the two sets of phrases
+    books = [x["one_in"] for x in v.values() if "minutes" in x]
+    books += [v[n]["words"] / v[n]["murmur"][0] for n in ("other", "final3")]
+    v["books"] = dict(least=min(books), most=max(books))
     joined, quickest = v["test_clean_joined"], v["test_clean_joined_quickest"]
     v["long"] = dict(
         hours=joined["minutes"] / 60,
@@ -406,7 +410,7 @@ LONG = (
     "the quickest settings that were found"
 )
 MISTAKES = (
-    "one word in {dev_other[one_in]:.0f} to one in {test_clean[one_in]:.0f} was wrong in "
+    "one word in {books[least]:.0f} to one in {books[most]:.0f} was wrong in "
     "audiobooks, and one in {unscripted[one_in]} in business calls"
 )
 LOADING = (

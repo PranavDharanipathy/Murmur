@@ -91,10 +91,11 @@ the others have no mistakes. The recording and the text that was read are from
 
 ## Speed and accuracy
 
-These are times for whole files, measured from outside the program, with both programs already loaded. Both
-ran on the same laptop (RTX 5070 Laptop, Ryzen AI 9 HX 370). faster-whisper used its model large-v3-turbo. The
-recordings are the audiobooks of LibriSpeech test-clean. This project had not used them for anything before,
-and they were measured once, after a [plan](lab/results/check-yourself/PLAN.md) that was written first.
+These are times for whole files, measured from outside the program, with both programs already loaded and
+warmed up. Both ran on the same laptop (RTX 5070 Laptop, Ryzen AI 9 HX 370). faster-whisper used its model
+large-v3-turbo. The recordings are the audiobooks of LibriSpeech test-clean. This project had not used them
+for anything before, and they were measured once, after a [plan](lab/results/check-yourself/PLAN.md) that was
+written first.
 
 <!-- counted: files -->
 | | | faster-whisper | Murmur |
@@ -109,16 +110,16 @@ and they were measured once, after a [plan](lab/results/check-yourself/PLAN.md) 
 "95% within" means that one file in twenty took longer. Word errors are words that were replaced, left out or
 added. Where faster-whisper has two numbers, they come from its default settings and from the quickest ones
 that were found (batches of 32, beam 1, 8-bit weights). The quickest settings also made fewer word errors
-here. The short files were only measured with the default settings. On other short files, beam 1 and 8-bit
-weights made faster-whisper about 18% quicker.
+here. The short files were only measured with the default settings. On other short files faster-whisper took
+about 18% less time with beam 1 and 8-bit weights, partly perhaps because the computer was less busy.
 
 Loading comes on top of these times. On the test laptop it took 1.5 to 1.7 seconds from starting Murmur to the
-text of an 11-second file, and 3.4 to 3.6 seconds for faster-whisper. If you give Murmur several files at
-once, it loads only once.
+text of an 11-second file, and 3.4 to 3.6 seconds for faster-whisper. The first start after a while took
+longer: 4.6 and 7.6 seconds. If you give Murmur several files at once, it loads only once.
 
 Murmur's model was trained further on other readers from LibriSpeech, so it may do better on these audiobooks
-than on other kinds of speech. It is not fully known what Cohere and OpenAI trained their models on. A busy
-processor slows Murmur down more than faster-whisper, so its lead can be smaller than shown here.
+than on other kinds of speech. A busy processor slows Murmur down more than faster-whisper, so its lead can be
+smaller than shown here.
 
 For a single short phrase, as in dictation, the engine alone takes 4 to 5 ms. There the difference is much
 larger, because Whisper always processes a 30-second window. Murmur also uses a different, smaller model, and
@@ -130,7 +131,7 @@ is. [The benchmarks](docs/benchmarks.md) have all the results, the method and th
 Murmur needs an NVIDIA card, RTX 30 or newer. There is no version for AMD, Intel, Mac or Linux yet, and it
 does not run without a graphics card.
 
-It makes mistakes. In the tests one word in 30 to one in 55 was wrong in audiobooks, and one in ten in
+It makes mistakes. In the tests one word in 26 to one in 56 was wrong in audiobooks, and one in ten in
 business calls, so check anything that matters. It only knows English, and it does not tell you who is
 speaking.
 
@@ -143,8 +144,9 @@ so [Windows may warn you](docs/install.md#if-windows-warns-you) when you start i
 ## Privacy
 
 Murmur has no server, no account and no telemetry. Only the installer and `murmur setup` use the network, to
-download the files they need. After that you can use Murmur offline. [docs/privacy.md](docs/privacy.md) lists
-every connection and everything that is stored.
+download the files they need. After that it should not need the network; [this
+page](docs/evidence.md#use-it-offline) says how far that has been tested. [docs/privacy.md](docs/privacy.md)
+lists every connection and everything that is stored.
 
 ## Help and contributing
 

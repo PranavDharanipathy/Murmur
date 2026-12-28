@@ -1,5 +1,5 @@
 name: Hardware report
-description: Tell us how Murmur runs on your card, even if it does not start
+description: Tell us how Murmur runs on your card
 labels: [hardware]
 body:
   - type: markdown

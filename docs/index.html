@@ -159,9 +159,9 @@ Murmur works.</pre>
     </table>
 
     <div class="notes">
-      <p>Both programs were already loaded. Word errors are words that were replaced, left out or added. Where faster-whisper has two numbers, they come from its default settings and from the quickest ones that were found (batches of 32, beam 1, 8-bit weights). The short files were only measured with the default settings; on other short files, beam 1 and 8-bit weights made faster-whisper about 18% quicker. All of this was measured on one laptop, so your numbers will differ. A busy processor slows Murmur down more than faster-whisper.</p>
-      <p>Loading comes on top of these times. It took 1.5 to 1.7 seconds from starting Murmur to the text of an 11-second file, and 3.4 to 3.6 seconds for faster-whisper.</p>
-      <p>The recordings are the audiobooks of LibriSpeech test-clean. This project had not used them for anything before, and they were measured once, after a <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/lab/results/check-yourself/PLAN.md">plan</a> that was written first. Murmur’s model was trained further on other readers from LibriSpeech, so it may do better here than on other kinds of speech. It is not fully known what Cohere and OpenAI trained their models on.</p>
+      <p>Both programs were already loaded and warmed up. Word errors are words that were replaced, left out or added. Where faster-whisper has two numbers, they come from its default settings and from the quickest ones that were found (batches of 32, beam 1, 8-bit weights). The short files were only measured with the default settings; on other short files faster-whisper took about 18% less time with beam 1 and 8-bit weights, partly perhaps because the computer was less busy. All of this was measured on one laptop, so your numbers will differ. A busy processor slows Murmur down more than faster-whisper.</p>
+      <p>Loading comes on top of these times. It took 1.5 to 1.7 seconds from starting Murmur to the text of an 11-second file, and 3.4 to 3.6 seconds for faster-whisper. The first start after a while took longer: 4.6 and 7.6 seconds.</p>
+      <p>The recordings are the audiobooks of LibriSpeech test-clean. This project had not used them for anything before, and they were measured once, after a <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/lab/results/check-yourself/PLAN.md">plan</a> that was written first. Murmur’s model was trained further on other readers from LibriSpeech, so it may do better here than on other kinds of speech.</p>
       <p>For a single short phrase, as in dictation, the difference is much larger, because Whisper always processes a 30-second window. Murmur also uses a different, smaller model, and most of its accuracy comes from that model. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md#other-engines">Other engines</a> are closer to Murmur in speed than faster-whisper is.</p>
       <p><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md">All results, the method and the caveats</a>. You can also <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md">check these claims yourself</a>.</p>
     </div>
@@ -173,7 +173,7 @@ Murmur works.</pre>
     <h2>Limits</h2>
     <div class="prose">
       <p>Murmur needs an NVIDIA card, RTX 30 or newer. Only an RTX&nbsp;5070 laptop has been tested; the other cards should work, but nobody has tried them yet. There is no version for AMD, Intel, Mac or Linux, and it does not run without a graphics card.</p>
-      <p>It makes mistakes. In the tests one word in 30 to one in 55 was wrong in audiobooks, and one in ten in business calls, so check anything that matters. It only knows English, and it does not tell you who is speaking.</p>
+      <p>It makes mistakes. In the tests one word in 26 to one in 56 was wrong in audiobooks, and one in ten in business calls, so check anything that matters. It only knows English, and it does not tell you who is speaking.</p>
       <p>On the test laptop, Windows could not read .ogg, .opus and .aiff files, so convert them to WAV first. Nobody has tried Murmur on Windows 10.</p>
       <p>Dictation stays in its own console window; it cannot type into other programs yet. The program is not signed, so <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#if-windows-warns-you">Windows may warn you</a> when you start it.</p>
     </div>
@@ -184,7 +184,7 @@ Murmur works.</pre>
   <div class="wrap split">
     <h2>Privacy</h2>
     <div class="prose">
-      <p>Murmur has no server, no account and no telemetry. Only the installer and <code>murmur setup</code> use the network, to download the program and the speech model from GitHub, and NVIDIA’s compiler from PyPI. After that you can use Murmur offline.</p>
+      <p>Murmur has no server, no account and no telemetry. Only the installer and <code>murmur setup</code> use the network, to download the program and the speech model from GitHub, and NVIDIA’s compiler from PyPI. After that it should not need the network. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#use-it-offline">How far that has been tested</a>.</p>
       <p>When you dictate, the sound stays in memory until its phrase has been transcribed. It is never saved to a file.</p>
       <p><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/privacy.md">Every connection, and everything that is stored</a>. This website has no cookies and no trackers. GitHub hosts it and logs the IP addresses of visitors.</p>
     </div>
@@ -196,10 +196,10 @@ Murmur works.</pre>
     <h2>Help bring it to more computers</h2>
     <p class="intro">Murmur is open to contributions of every size, and to forks. You do not need to know how speech recognition works.</p>
     <div class="jobs">
-      <div><h3>If you have an RTX 30, 40 or 50 card</h3><p>Try Murmur and <a href="https://github.com/PranavDharanipathy/Murmur/issues/new?template=3-hardware.yml">report how it went</a>, even if it did not start. This takes about ten minutes and is the most useful thing right now.</p></div>
-      <div><h3>If you use Linux with an NVIDIA card</h3><p>The code that loads the driver is written, but it has never run on a card. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/porting.md#1-linux-with-an-nvidia-card">Start with one test</a>.</p></div>
-      <div><h3>If you know AMD, Intel or Apple graphics</h3><p>The <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/porting.md">porting guide</a> describes what the engine needs from a graphics card, and which tests show that a port works.</p></div>
-      <div><h3>If you have no such card</h3><p>The code for names, numbers and pauses can be built and tested without one, and the documentation can always be better. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/CONTRIBUTING.md">How to start</a>.</p></div>
+      <div><h3>Try it on your RTX card</h3><p>Install Murmur on a card of the 30, 40 or 50 series and <a href="https://github.com/PranavDharanipathy/Murmur/issues/new?template=3-hardware.yml">report how it went</a>. This should take about ten minutes, and it is the most useful thing right now.</p></div>
+      <div><h3>Get it running on Linux</h3><p>The code that loads the driver is written, but it has never run on a card. You need one from NVIDIA. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/porting.md#1-linux-with-an-nvidia-card">Start with one test</a>.</p></div>
+      <div><h3>Port it to AMD, Intel or Apple</h3><p>The <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/porting.md">porting guide</a> describes what the engine needs from a graphics card, and which tests show that a port works.</p></div>
+      <div><h3>Improve the rest</h3><p>The code for names, numbers and pauses can be built and tested without a graphics card, and the documentation can always be better. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/CONTRIBUTING.md">How to start</a>.</p></div>
     </div>
     <p class="under">See also the <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/ROADMAP.md">roadmap</a>, and the <a href="https://github.com/PranavDharanipathy/Murmur/discussions">discussions</a> for questions.</p>
   </div>

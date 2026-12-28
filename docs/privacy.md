@@ -18,7 +18,8 @@ version and your language setting. If Windows is set to use a proxy, setup uses 
 `MURMUR_DOWNLOADS`, setup uses that address instead.
 
 `transcribe`, `dictate`, `doctor` and `uninstall` do not use the network, and Murmur does not check for
-updates. After setup it works offline.
+updates. So Murmur should work offline after setup, but [nobody has tried that
+yet](evidence.md#use-it-offline).
 
 ## What Murmur stores
 

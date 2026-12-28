@@ -251,8 +251,8 @@ murmur uninstall [--yes] [--keep-model] [--dry-run]
 ```
 
 Lists the files that Murmur created in its own folder, asks, and deletes them. It leaves everything else
-alone, including other files in the same folder. The program itself stays, and Murmur tells you where it is.
-[Uninstall](install.md#uninstall) describes how to remove that too.
+alone, including other files in the same folder. The program itself stays, and at the end Murmur says how to
+remove that too. [Uninstall](install.md#uninstall) has all the steps.
 
 | option | |
 |---|---|
@@ -282,7 +282,7 @@ please leave it in place.
 | `MURMUR_MODEL` | your own folder with the speech model. `setup` and `uninstall` will not change it |
 | `MURMUR_NVRTC` | the same for a folder with NVIDIA's compiler (`nvrtc64_*.dll`) |
 | `MURMUR_CACHE` | another folder for the prepared kernels |
-| `MURMUR_DOWNLOADS` | an address from which `setup` downloads all files, including NVIDIA's package. It must start with `https://`; `http://` only works for your own computer. The checksums stay the same, so a mirror cannot change the files |
+| `MURMUR_DOWNLOADS` | an address from which `setup` downloads all files, including NVIDIA's package. Each file is fetched as `ADDRESS/NAME`, without folders: see [troubleshooting](troubleshooting.md#there-is-no-direct-internet-connection). It must start with `https://`; `http://` only works for your own computer. The checksums stay the same, so a mirror cannot change the files |
 
 An empty variable counts as not set. `MURMUR_MODEL`, `MURMUR_NVRTC` and `MURMUR_CACHE` take precedence over
 `MURMUR_HOME`. To set a variable permanently, in PowerShell:

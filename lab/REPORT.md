@@ -509,6 +509,8 @@ Sections 16 to 21 time single phrases inside the engine, on recordings that the 
 
 **The quickest settings of faster-whisper for long files** were searched on six joined files of dev-other: beam 5 or 1, no batches or batches of 8, 16 or 32, float16 or int8_float16. Beam 1 with batches of 32 and int8_float16 was the quickest, at 28.3 to 29.3 s. Smaller batches with the same precision were 1 to 2 s slower in the quieter repeat. More processor threads made no clear difference. A part of its time, about 6 to 10 s of 30 to 40, goes into finding speech, on the processor.
 
+**Each long file is given twice.** In each turn both programs get the first file twice, and only the second time counts. With long files a turn has one file, so this applies to all of them. For Murmur it was checked afterwards on the six joined files of dev-other, after a short clip to warm up: 8.47, 8.38 and 8.59 s for the first pass in three rounds, 8.40, 8.36 and 8.89 s for the second. All six once in one process took 8.85, 9.61 and 9.04 s. This was not checked for faster-whisper, and the raw times are not published.
+
 **Loading**, from the start of the program to the text of an 11-second file, ten runs in turns, median: Murmur 1.6 s, faster-whisper 3.5 s. The run before, when the files were not yet in Windows' cache, took 4.6 and 7.6 s.
 
 **What these numbers do not show.**
