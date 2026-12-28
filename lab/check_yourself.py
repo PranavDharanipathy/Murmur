@@ -21,18 +21,22 @@ What it does, in this order:
    correct texts.
 3. Starts murmur.exe the way you would, and records with its own clock when each text arrives. The
    times that Murmur itself reports are not used. faster-whisper gets the same files, in turns of
-   100, so that both are affected alike if the computer gets busy or hot.
+   100, so that both are affected alike if the computer gets busy or hot. Murmur asks Windows for
+   full processor speed and a higher priority by itself. faster-whisper does not, so this script
+   asks for it in its place, and both have the same advantage.
 4. Counts the word errors, and writes sentences.csv (every sentence with the correct text, both
    transcripts and both times) and summary.md (the table, your computer, checksums of what was run).
 
 A time covers opening, decoding and transcribing the file, and for Murmur also passing the text to
 this program. Loading is not included: in each turn both get the first file twice, and the first
 time does not count. --join makes one long WAV file from all sentences of a reader, to test long
-files (needs faster-whisper, which decodes them).
+files (needs faster-whisper, which decodes them). --beam, --batch and --precision change the
+settings of faster-whisper.
 """
 
 import argparse
 import csv
+import ctypes
 import hashlib
 import importlib.util
 import json
@@ -172,19 +176,40 @@ def run_murmur(program, folder, part):
     return times[0]
 
 
+def full_speed():
+    """Murmur's thread asks Windows not to save power with it, and raises its priority. This asks
+    for the same for faster-whisper: for this whole process, all the time. The programs that it
+    starts, such as murmur.exe, do not inherit the priority."""
+    kernel = ctypes.windll.kernel32
+    kernel.GetCurrentProcess.restype = ctypes.c_void_p
+    this = ctypes.c_void_p(kernel.GetCurrentProcess())
+    above_normal, power_saving = 0x8000, 4
+    # version, what is decided here, what of that is on
+    fast = (ctypes.c_uint32 * 3)(1, 1, 0)
+    if not (
+        kernel.SetPriorityClass(this, above_normal)
+        and kernel.SetProcessInformation(this, power_saving, fast, ctypes.sizeof(fast))
+    ):
+        sys.exit(
+            "Windows did not give faster-whisper full speed: not a fair comparison"
+        )
+
+
 class FasterWhisper:
-    def __init__(self, model, beam, batch):
-        for package in importlib.util.find_spec("nvidia").submodule_search_locations:
+    def __init__(self, model, beam, batch, precision):
+        nvidia = importlib.util.find_spec("nvidia")  # not there if CUDA is installed
+        for package in nvidia.submodule_search_locations if nvidia else []:
             for libraries in Path(package).glob(
                 "*/bin"
             ):  # where pip puts NVIDIA's DLLs
                 os.environ["PATH"] = f"{libraries}{os.pathsep}{os.environ['PATH']}"
         import faster_whisper as fw
 
+        full_speed()
         clock = time.perf_counter()
-        self.engine = fw.WhisperModel(model, device="cuda", compute_type="float16")
+        self.engine = fw.WhisperModel(model, device="cuda", compute_type=precision)
         self.settings = dict(language="en", beam_size=beam)
-        self.about = f"faster-whisper {fw.__version__}, beam {beam}"
+        self.about = f"faster-whisper {fw.__version__}, beam {beam}, {precision}"
         if batch:
             self.engine = fw.BatchedInferencePipeline(self.engine)
             self.settings["batch_size"] = batch
@@ -336,6 +361,11 @@ def main():
         default=0,
         help="batched mode for faster-whisper, for example 8",
     )
+    p.add_argument(
+        "--precision",
+        default="float16",
+        help="for faster-whisper, float16 or int8_float16",
+    )
     p.add_argument("--out", default="murmur-check", help="folder for the results")
     p.add_argument(
         "--recount", metavar="CSV", help="only recompute the table, no card needed"
@@ -348,6 +378,11 @@ def main():
         return
     if not (o.speech and o.murmur):
         p.error("give a folder of LibriSpeech, and --murmur if it is not in your PATH")
+    if (o.compare or o.join) and not importlib.util.find_spec("faster_whisper"):
+        sys.exit(
+            "faster-whisper is not installed. Install it with\n"
+            '    pip install faster-whisper "av<19" nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"'
+        )
     program = os.path.abspath(o.murmur)
     items = sentences(o.speech, o.seed, o.minutes)
     with tempfile.TemporaryDirectory() as folder:
@@ -357,7 +392,9 @@ def main():
             s["file"] = f"{i + 1}{s['path'].suffix}"
             if not o.join:
                 shutil.copyfile(s["path"], os.path.join(folder, s["file"]))
-        other = FasterWhisper(o.compare, o.beam, o.batch) if o.compare else None
+        other = None
+        if o.compare:
+            other = FasterWhisper(o.compare, o.beam, o.batch, o.precision)
         size, loading = 1 if o.join else 100, []
         for start in range(0, len(items), size):
             part = items[start : start + size]
