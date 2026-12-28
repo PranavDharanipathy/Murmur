@@ -1,37 +1,37 @@
-# Where Murmur could go
+# Roadmap
 
-These are directions and not promises, and there are no dates. What happens first depends on who
-helps. Each one is explained in [docs/porting.md](docs/porting.md) or in an issue.
+These are ideas, not promises, and there are no dates. What happens first depends on who wants to help.
+[docs/porting.md](docs/porting.md) has the details for other systems and graphics cards.
 
 ## Now
 
-Works on Windows 11 with an NVIDIA card, in English, tested on one computer.
+Murmur works on Windows 11 with an NVIDIA card, in English. It has been tested on one computer.
 
-1. **Know more cards.** Reports from RTX 30, 40 and 50 cards, desktops and laptops, and block shapes
-   that suit them. You can help in ten minutes with the hardware form under
-   [New issue](https://github.com/PranavDharanipathy/Murmur/issues/new/choose).
-2. **Make the first steps easy**: clearer messages, fewer surprises, better pages.
+1. **Test more cards.** Murmur needs reports from RTX 30, 40 and 50 cards, in desktops and laptops, and kernel
+   settings that suit them. The hardware form under [New
+   issue](https://github.com/PranavDharanipathy/Murmur/issues/new/choose) takes about ten minutes.
+2. **Make the first steps easier**, with clearer messages and better documentation.
 
 ## Next
 
-3. **Linux with an NVIDIA card.** Everything compiles there, and the code that loads the driver is
-   written, but no card has seen it. Then the microphone, setup and a download.
-4. **Dictating into other programs**, not only in the console window. Not begun; how it should feel
-   needs talk first.
-5. **Older NVIDIA cards** (RTX 20 and before), which lack an instruction that the kernels use.
+3. **Linux with an NVIDIA card.** Everything compiles, and the code that loads the driver is written, but it
+   has never run on a card. After that come the microphone, setup and a download.
+4. **Dictating into other programs.** This has not been started. How it should work needs discussion first.
+5. **Older NVIDIA cards** (RTX 20 and earlier), which lack an instruction that the kernels use.
 
-## Later, and bigger
+## Later
 
-6. **AMD, Intel and Apple.** A second graphics layer with its own kernels. We look for people who
-   have such a card and like this kind of work.
-7. **No graphics card at all.** Much slower for sure; how slow, nobody has measured.
-8. **More languages.** The model that Murmur's comes from was made for 14 languages. But the engine
-   asks it for English, and Murmur's further training, names, numbers and tests are for English
-   only. How well it does in others has not been tested.
+6. **AMD, Intel and Apple graphics.** This needs a second graphics layer with its own kernels, and people who
+   have such a card and enjoy this kind of work.
+7. **Running without a graphics card.** It would be much slower. Nobody has measured how much.
+8. **More languages.** The model that Murmur is based on supports 14 languages, but the engine asks it for
+   English, and Murmur's further training, name matching, number rules and tests are all English. Other
+   languages have not been tested.
 
 ## Not planned
 
-- Sending sound to a server. Murmur stays on your computer.
-- Speed that costs accuracy, or numbers that only hold for chosen recordings.
+- Sending audio to a server.
+- Speed at the cost of accuracy.
 
-Something missing? [Tell us your idea](https://github.com/PranavDharanipathy/Murmur/issues/new/choose).
+If something is missing here, please [suggest
+it](https://github.com/PranavDharanipathy/Murmur/issues/new/choose).
