@@ -57,7 +57,7 @@ understands.
 With `--json`, an error is also an object on standard output, besides its two lines on standard error:
 
 ```json
-{"code":5,"message":"there is no file no.wav","next":"check the name of the file","schema":1,"type":"error"}
+{"code":5,"message":"there is no file no.wav","next":"give the whole path, in quotation marks if it has spaces","schema":1,"type":"error"}
 ```
 
 `code` is the exit code, `message` says what is wrong, and `next` is the next command or a piece of
@@ -116,7 +116,7 @@ through Windows. .ogg, .opus and .aiff were refused on the test laptop.
 **Several files:** their texts come in the order of the names, with an empty line between them. A file
 that cannot be read does not stop the others, and the exit code is then 5. The model is loaded only
 once, so this is quicker than one command for each. `*` and `?` in a file name stand for other letters.
-If such a name fits no file, nothing is written at all:
+A pattern that fits no file counts as one missing file. For example:
 
 ```powershell
 murmur transcribe *.mp3 --output texts.txt

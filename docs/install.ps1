@@ -116,16 +116,19 @@ function Install-Murmur {
 
     function Write-Note([string] $folder, [string[]] $names) {
         $text = (@($noteTitle) + $names) -join "`r`n"
-        [IO.File]::WriteAllText((Join-Path $folder $noteName), $text + "`r`n")
+        $path = Join-Path $folder $noteName
+        if ([IO.File]::Exists($path)) { [IO.File]::SetAttributes($path, 'Normal') }
+        [IO.File]::WriteAllText($path, $text + "`r`n")
     }
 
     function Assert-NotRunning([string] $folder) {
         $program = Join-Path $folder 'murmur.exe'
         if (-not [IO.File]::Exists($program)) { return }
         try {
+            [IO.File]::SetAttributes($program, 'Normal') # it may be write-protected
             [IO.File]::Open($program, 'Open', 'ReadWrite', 'None').Dispose()
         } catch {
-            throw "Murmur is running, or $program is write-protected. End it, then run this again. Nothing was changed."
+            throw "Murmur is running, or you may not change $program. End Murmur, then run this again. Nothing was changed."
         }
     }
 
@@ -171,6 +174,13 @@ function Install-Murmur {
                 $path = Join-Path $folder $name
                 $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
                 [IO.File]::Copy((Join-Path $source $name), "$path.murmur-new", $true)
+            }
+            # If an earlier update was killed half-way, the only old copy may have the ending .murmur-old
+            foreach ($name in $old) {
+                $path = Join-Path $folder $name
+                if ([IO.File]::Exists("$path.murmur-old") -and -not [IO.File]::Exists($path)) {
+                    [IO.File]::Move("$path.murmur-old", $path)
+                }
             }
             foreach ($name in $names) {
                 $path = Join-Path $folder $name

@@ -70,11 +70,11 @@
   <div>
     <h1>Speech to text on your own computer</h1>
     <p class="lead">Murmur writes down what you say, and what is said in sound files. It is free and open source, runs on Windows 11 with an NVIDIA RTX card, and the sound stays with you. It is also fast: on the test laptop, a 77-minute recording took <a href="#speed">less than 20 seconds</a>.</p>
-    <p class="needs"><strong>You need</strong> Windows 11 and an NVIDIA RTX card of the 30, 40 or 50 series. So far it has been tested on one computer only, a laptop with an RTX&nbsp;5070. It writes English. To see which card you have, press Ctrl+Shift+Esc and choose Performance.</p>
+    <p class="needs"><strong>You need</strong> Windows 11 and an NVIDIA RTX card of the 30, 40 or 50 series. So far it has been tested on one computer only, a laptop with an RTX&nbsp;5070. It writes English.</p>
     <ol class="steps">
       <li><span>1. Get the program. Open the Start menu, type PowerShell, press Enter, and paste this.</span>
         <div class="cmd"><code>irm https://<wbr>pranavdharanipathy.<wbr>github.io/Murmur/<wbr><span>install.ps1 | iex</span></code></div></li>
-      <li><span>2. Get the speech model, and a small tool from NVIDIA that prepares Murmur for your card: about 1 GB. It asks first. Your yes also accepts <a href="https://docs.nvidia.com/cuda/eula/">NVIDIA’s terms</a>, which only an adult may do.</span>
+      <li><span>2. Get the speech model and a small tool from NVIDIA, about 1 GB. It asks first. Your yes also accepts <a href="https://docs.nvidia.com/cuda/eula/">NVIDIA’s terms</a>, which only an adult may do.</span>
         <div class="cmd"><code>murmur setup</code></div></li>
       <li><span>3. Write down a recording. Right-click it, choose “Copy as path”, and paste that in place of FILE. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#5-the-first-text">None at hand?</a></span>
         <div class="cmd"><code>murmur transcribe FILE</code></div></li>
