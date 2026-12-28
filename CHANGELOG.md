@@ -55,9 +55,9 @@ how to install by hand.
 
 ### Speed
 
-On that laptop, Murmur transcribed 55 minutes of audiobook sentences, joined into 6 files, in 7 seconds, not
-counting the time to load. faster-whisper needed 68 seconds with its default settings and 36 seconds in
-batches of 8, using its model large-v3-turbo. [All results and their
+On that laptop, Murmur transcribed 5.4 hours of audiobook sentences, joined into 40 files, in 52 seconds, not
+counting the time to load. faster-whisper needed 6.2 minutes with its default settings and 2.7 minutes with
+the quickest settings that were found, using its model large-v3-turbo. [All results and their
 caveats](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md) and [how to check them
 yourself](https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md).
 

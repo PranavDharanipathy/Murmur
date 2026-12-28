@@ -47,8 +47,8 @@ At the end it should say `Found no TCP connection and no UDP port of this progra
 of the command, it shows what it can detect: on the test laptop it saw 100 of 100 connections that were open
 for 5 ms each. To see what a connection looks like, use a program that does go online in place of `murmur`.
 
-On the test laptop, a build from shortly before the release transcribed all 2864 recordings of LibriSpeech
-dev-other while the script looked 34385 times in 99 seconds. It found nothing ([its
+On the test laptop, Murmur 0.1.0 transcribed all 2864 recordings of LibriSpeech dev-other while the script
+looked 203233 times in 94 seconds. It found nothing ([its
 output](../lab/results/connections.txt)).
 
 Without Python, PowerShell can do a rougher version:
@@ -110,8 +110,8 @@ correct texts. It only gets the audio, copied to a separate folder as `1.flac`, 
    ```
 
    This downloads faster-whisper, NVIDIA's libraries and the model large-v3-turbo (1.6 GB), several GB in
-   total. For 60 minutes of speech, faster-whisper needed about 147 seconds on the test laptop, and Murmur about
-   14. Loading comes on top, and the first run also has to download the model.
+   total. For 60 minutes of speech, faster-whisper needed about 128 seconds on the test laptop, and Murmur about
+   17. Loading comes on top, and the first run also has to download the model.
 
    This `pip` command has not been tested on a clean computer: the published runs used faster-whisper from its
    source code. Without `"av<19"`, faster-whisper 1.2.1 could not open files on the test laptop.
@@ -120,19 +120,24 @@ The script writes a table, and a file with the correct text, both transcripts an
 sentence. Your seed decides which sentences are used. Without `--minutes` it uses all of them.
 
 **With little speech, chance decides who has fewer word errors.** This can be seen in the published run with
-all 2864 recordings of LibriSpeech dev-other, in which Murmur made fewer. In 52 of 400 samples of 5 minutes,
-Murmur made more word errors than faster-whisper. With 60 minutes this happened in 0 of 400. The script prints
-a 95% interval for the difference. If it includes zero, that run does not show which program makes fewer word
-errors, and the script says so.
+all of test-clean, in which Murmur made fewer. In 67 of 400 samples of 5 minutes, Murmur made more word errors
+than faster-whisper. With 60 minutes this happened in 0 of 400. The script prints a 95% interval
+for the difference. If it includes zero, that run does not show which program makes fewer word errors, and the
+script says so.
 
-So far this project has not used test-clean for anything, neither testing nor training, so there is no
-expected result. It is not fully known what Cohere and OpenAI trained their models on.
+The script also asks Windows for full processor speed and a higher priority for faster-whisper, because Murmur
+does that for itself. Without this, faster-whisper took about 6% longer on short files.
 
-The same script produced [the published results for whole files](benchmarks.md#whole-files), and [every
-sentence of those runs](../lab/results/README.md) is in the repository. Those runs used LibriSpeech dev-other
-and dev-clean-2. Earlier versions of Murmur were compared on some of these recordings, so the word errors may
-look slightly better than they are. The further training of Murmur's model used other readers, from the part
-train-other-500.
+The project had not used test-clean for anything, neither testing nor training, until the final program was
+measured on it once. The [plan](../lab/results/check-yourself/PLAN.md) for that run was committed before, and
+[the results](benchmarks.md#whole-files) are published as they came out. With all of test-clean you should get
+about the same word errors for Murmur. The times depend on your computer. It is not fully known what Cohere and
+OpenAI trained their models on, and that may include these recordings.
+
+[Every sentence of the published runs](../lab/results/README.md) is in the repository. The runs with dev-other
+are less independent: earlier versions of Murmur were compared on some of those recordings, so the word errors
+there may look slightly better than they are. The further training of Murmur's model used other readers, from
+the part train-other-500.
 
 ## What it gets wrong
 

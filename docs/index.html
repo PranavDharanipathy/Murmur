@@ -129,13 +129,13 @@ Murmur works.</pre>
 <section class="rule" id="speed">
   <div class="wrap">
     <h2>Speed on the test laptop</h2>
-    <p class="intro">Murmur transcribed 55 minutes of audiobook sentences, joined into 6 files, in 7 seconds, not counting the time to load. <a href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> needed 68 seconds with its default settings and 36 seconds in batches of 8, using its model large-v3-turbo.</p>
+    <p class="intro">Murmur transcribed 5.4 hours of audiobook sentences, joined into 40 files, in 52 seconds, not counting the time to load. <a href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> needed 6.2 minutes with its default settings and 2.7 minutes with the quickest settings that were found, using its model large-v3-turbo.</p>
 
     <div class="scale" aria-hidden="true">
       <h3>Time for a file with one sentence</h3>
       <!-- counted: site-bars -->
-<div class="bar"><p><b>faster-whisper</b> <span>median 249 ms, 95% within 331 ms</span></p><div class="track"><i style="width:66.12%"></i><i style="width:49.71%"></i></div></div>
-<div class="bar mine"><p><b>Murmur</b> <span>median 20 ms, 95% within 45 ms</span></p><div class="track"><i style="width:8.94%"></i><i style="width:3.96%"></i></div></div>
+<div class="bar"><p><b>faster-whisper</b> <span>median 253 ms, 95% within 347 ms</span></p><div class="track"><i style="width:69.48%"></i><i style="width:50.64%"></i></div></div>
+<div class="bar mine"><p><b>Murmur</b> <span>median 28 ms, 95% within 72 ms</span></p><div class="track"><i style="width:14.38%"></i><i style="width:5.68%"></i></div></div>
       <!-- end -->
     </div>
     <p class="key">Both bars use the same scale, from 0 to 500 ms. The solid part ends at the median time. The faint part ends at the time within which 95% of the files were finished.</p>
@@ -145,23 +145,23 @@ Murmur works.</pre>
       <thead><tr><td></td><th scope="col">faster-whisper</th><th scope="col">Murmur</th></tr></thead>
       <!-- counted: site-files -->
 <tbody>
-<tr class="set"><th colspan="3" scope="rowgroup">2864 short files <small>one sentence each</small></th></tr>
-<tr><th scope="row">median time</th><td>249 ms</td><td>20 ms</td></tr>
-<tr><th scope="row">95% within</th><td>331 ms</td><td>45 ms</td></tr>
-<tr><th scope="row">word errors</th><td>4.4%</td><td>3.4%</td></tr>
+<tr class="set"><th colspan="3" scope="rowgroup">2620 short files <small>one sentence each</small></th></tr>
+<tr><th scope="row">median time</th><td>253 ms</td><td>28 ms</td></tr>
+<tr><th scope="row">95% within</th><td>347 ms</td><td>72 ms</td></tr>
+<tr><th scope="row">word errors</th><td>2.2%</td><td>1.8%</td></tr>
 </tbody>
 <tbody>
-<tr class="set"><th colspan="3" scope="rowgroup">6 long files <small>5 to 10 minutes each, made by joining sentences</small></th></tr>
-<tr><th scope="row">total time</th><td>68 s, or 36 s in batches of 8</td><td>6.7 s</td></tr>
-<tr><th scope="row">word errors</th><td>4.3%, or 4.0% in batches of 8</td><td>3.8%</td></tr>
+<tr class="set"><th colspan="3" scope="rowgroup">40 long files <small>about 8 minutes each, made by joining sentences</small></th></tr>
+<tr><th scope="row">total time</th><td>162 to 372 s</td><td>51 to 52 s</td></tr>
+<tr><th scope="row">word errors</th><td>2.1% to 3.3%</td><td>1.8%</td></tr>
 </tbody>
       <!-- end -->
     </table>
 
     <div class="notes">
-      <p>Both programs were already loaded. Word errors are words that were replaced, left out or added. “In batches” is faster-whisper’s own mode for long files. For the long files, the difference in word errors may be chance. All of this was measured on one laptop, so your numbers will differ.</p>
-      <p>Loading comes on top of these times. It took about 2 seconds from starting Murmur to the text of an 11-second file.</p>
-      <p>Murmur’s model was trained further on other readers from LibriSpeech, and earlier versions of Murmur were compared on some of these recordings, so its word errors may look slightly better here than they are. Other kinds of speech may turn out differently.</p>
+      <p>Both programs were already loaded. Word errors are words that were replaced, left out or added. Where faster-whisper has two numbers, they come from its default settings and from the quickest ones that were found (batches of 32, beam 1, 8-bit weights). The short files were only measured with the default settings; on other short files, beam 1 and 8-bit weights made faster-whisper about 18% quicker. All of this was measured on one laptop, so your numbers will differ. A busy processor slows Murmur down more than faster-whisper.</p>
+      <p>Loading comes on top of these times. It took 1.5 to 1.7 seconds from starting Murmur to the text of an 11-second file, and 3.4 to 3.6 seconds for faster-whisper.</p>
+      <p>The recordings are the audiobooks of LibriSpeech test-clean. This project had not used them for anything before, and they were measured once, after a <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/lab/results/check-yourself/PLAN.md">plan</a> that was written first. Murmur’s model was trained further on other readers from LibriSpeech, so it may do better here than on other kinds of speech. It is not fully known what Cohere and OpenAI trained their models on.</p>
       <p>For a single short phrase, as in dictation, the difference is much larger, because Whisper always processes a 30-second window. Murmur also uses a different, smaller model, and most of its accuracy comes from that model. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md#other-engines">Other engines</a> are closer to Murmur in speed than faster-whisper is.</p>
       <p><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md">All results, the method and the caveats</a>. You can also <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md">check these claims yourself</a>.</p>
     </div>
@@ -173,7 +173,7 @@ Murmur works.</pre>
     <h2>Limits</h2>
     <div class="prose">
       <p>Murmur needs an NVIDIA card, RTX 30 or newer. Only an RTX&nbsp;5070 laptop has been tested; the other cards should work, but nobody has tried them yet. There is no version for AMD, Intel, Mac or Linux, and it does not run without a graphics card.</p>
-      <p>It makes mistakes. In the tests about one word in 30 was wrong in audiobooks, and one in ten in business calls, so check anything that matters. It only knows English, and it does not tell you who is speaking.</p>
+      <p>It makes mistakes. In the tests one word in 30 to one in 55 was wrong in audiobooks, and one in ten in business calls, so check anything that matters. It only knows English, and it does not tell you who is speaking.</p>
       <p>On the test laptop, Windows could not read .ogg, .opus and .aiff files, so convert them to WAV first. Nobody has tried Murmur on Windows 10.</p>
       <p>Dictation stays in its own console window; it cannot type into other programs yet. The program is not signed, so <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#if-windows-warns-you">Windows may warn you</a> when you start it.</p>
     </div>

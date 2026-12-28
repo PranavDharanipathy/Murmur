@@ -1,12 +1,12 @@
 # Lab report
 
-The measurements behind Murmur, in the order they were made, from December 22 to 27, 2026.
+The measurements behind Murmur, in the order they were made, from December 22 to 28, 2026.
 
-**Current result: [section 21](#21-drafts-from-several-guesses-december-27).** On short
-phrases, one at a time and with both engines loaded, Murmur was 45 to 49 times as fast as faster-whisper
-large-v3-turbo (median time). On whole files it was 6 to 11 times as fast: those measurements came later and
-are in [docs/benchmarks.md](../docs/benchmarks.md), which also explains the tables. The raw data for sections
-16 to 21 is in [lab/results](results/README.md).
+**Current results: [section 22](#22-whole-files-and-one-run-on-unseen-recordings-december-28) for whole files and
+[section 21](#21-drafts-from-several-guesses-december-27) for single phrases.** On whole files it was 3.2 to 7.7
+times as fast as faster-whisper large-v3-turbo, with both loaded. On short phrases, one at a time, Murmur was
+45 to 49 times as fast (median time). [docs/benchmarks.md](../docs/benchmarks.md) explains the tables. The raw
+data for sections 16 to 22 is in [lab/results](results/README.md).
 
 - Sections 1 to 15 are history. They describe earlier versions whose programs are only in the git history, so their
   commands no longer work, and most of their data is in [lab/archive](archive/README.md).
@@ -488,6 +488,36 @@ Benchmark, 3 rounds in turns, faster-whisper / Murmur. "One phrase" is the least
 Tried and dropped: a one-layer decoder that corrects the draft before each check (16% fewer rounds on the slowest phrases, but 0.8 ms slower), a small layer that guesses the piece after a mistake (11% fewer rounds, no time gained), letting a draft decide words, training all of the last layers on filtered clips, and starting a step on the card before its rows are known.
 
 Results: `lab/results/forecast-*.csv`, explained in [results/README.md](results/README.md). For the calls there are counts, and no words.
+
+## 22. Whole files, and one run on unseen recordings, December 28
+
+Sections 16 to 21 time single phrases inside the engine, on recordings that the project had used before. This section times the finished `murmur.exe` 0.1.0 from outside, file by file, with [`check_yourself.py`](check_yourself.py). The main run is on LibriSpeech test-clean, which nothing here had used. Its [plan](results/check-yourself/PLAN.md) was committed first, it was made once, and no part had to be repeated.
+
+| | Files | faster-whisper, s | Murmur, s | Times | Word errors, faster-whisper / Murmur | Others on the processor |
+|---|---|---|---|---|---|---|
+| test-clean, short files, default settings | 2620 | 693.2 | 90.0 | 7.7 | 1151 / 952 of 52576 | 28% |
+| test-clean, joined by reader, default settings | 40 | 371.8 | 51.9 | 7.2 | 1716 / 936 | 11% |
+| test-clean, joined, quickest settings | 40 | 162.2 | 50.5 | 3.2 | 1103 / 936 | 5% |
+| dev-other, short files, default settings | 2864 | 746.3 | 97.9 | 7.6 | 2061 / 1727 of 50948 | 32% |
+| dev-other, short files, beam 1, int8_float16 | 2864 | 615.2 | 80.3 | 7.7 | 2220 / 1727 | 7% |
+| dev-other, joined, default settings | 6 | 64.3 | 10.3 | 6.2 | 429 / 322 of 8490 | 19% |
+| dev-other, joined, quickest settings | 6 | 31.6 | 13.7 | 2.3 | 347 / 322 | 54% |
+
+**Words.** On test-clean Murmur made fewer errors in all three runs, and none of the three 95% intervals includes zero: -0.55 to -0.19, -2.50 to -0.75 and -0.52 to -0.13 points. It was worse than faster-whisper on 11, 8 and 10 of the 40 readers. On the six joined files of dev-other the intervals include zero. Murmur's 2864 texts for dev-other are the same, letter for letter, as those of the build before.
+
+**The same speed for both.** Until now, whole files were compared without asking Windows for full speed and a higher priority for faster-whisper, although Murmur's engine asks for both. `check_yourself.py` now does so for faster-whisper. In a small test (120 files) that made it about 6% quicker.
+
+**The quickest settings of faster-whisper for long files** were searched on six joined files of dev-other: beam 5 or 1, no batches or batches of 8, 16 or 32, float16 or int8_float16. Beam 1 with batches of 32 and int8_float16 was the quickest, at 28.3 to 29.3 s. Smaller batches with the same precision were 1 to 2 s slower in the quieter repeat. More processor threads made no clear difference. A part of its time, about 6 to 10 s of 30 to 40, goes into finding speech, on the processor.
+
+**Loading**, from the start of the program to the text of an 11-second file, ten runs in turns, median: Murmur 1.6 s, faster-whisper 3.5 s. The run before, when the files were not yet in Windows' cache, took 4.6 and 7.6 s.
+
+**What these numbers do not show.**
+- They are from one laptop, shared with other programs. Their load differs between the runs, so compare the two programs within a row, not the rows. Murmur loses more to a busy processor.
+- An earlier build of the same program was measured a day before, when the computer did less besides. Murmur was quicker then: 6.7 s for the six joined files with default settings, where it now took 10.3. The build is not the reason: on December 28 the older one took just as long (9.9 against 9.7 s). Those files were replaced by the ones above; they are in the git history.
+- With default settings, the errors of faster-whisper change from run to run, because it retries with some randomness: for the six joined files 367, 451 and 429 words in three runs, for the short files of dev-other 2237 and 2061. In test-clean, three passages that nobody said make up 352 of its 570 added words in the joined files.
+- The joined files are not natural long recordings, and all of LibriSpeech is read aloud. Murmur's further training used other readers of the same collection. What Cohere and OpenAI trained on is not fully known.
+
+Results: `lab/results/check-yourself`, `settings.csv`, `loading.csv`, `load.csv` and `openai-normalizer.csv`.
 
 ## Live app
 

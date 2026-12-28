@@ -8,9 +8,10 @@ Murmur is a free, open-source speech-to-text program for Windows PCs with an NVI
 audio files and takes dictation, in English. Everything runs on your own computer, so your recordings and your
 text never leave it.
 
-It is also fast. On the test laptop it transcribed 55 minutes of audiobook sentences, joined into 6 files, in
-7 seconds, not counting the time to load. faster-whisper needed 68 seconds with its default settings and 36
-seconds in batches of 8. You can [check this and the other claims yourself](docs/evidence.md).
+It is also fast. On the test laptop it transcribed 5.4 hours of audiobook sentences, joined into 40 files, in
+52 seconds, not counting the time to load. faster-whisper needed 6.2 minutes with its default settings and 2.7
+minutes with the quickest settings that were found. You can [check this and the other claims
+yourself](docs/evidence.md).
 
 ## What you need
 
@@ -92,28 +93,32 @@ the others have no mistakes. The recording and the text that was read are from
 
 These are times for whole files, measured from outside the program, with both programs already loaded. Both
 ran on the same laptop (RTX 5070 Laptop, Ryzen AI 9 HX 370). faster-whisper used its model large-v3-turbo. The
-recordings are LibriSpeech audiobooks.
+recordings are the audiobooks of LibriSpeech test-clean. This project had not used them for anything before,
+and they were measured once, after a [plan](lab/results/check-yourself/PLAN.md) that was written first.
 
 <!-- counted: files -->
 | | | faster-whisper | Murmur |
 |---|---|---|---|
-| **2864 short files**, one sentence each | median time | 249 ms | 20 ms |
-| | 95% within | 331 ms | 45 ms |
-| | word errors | 4.4% | 3.4% |
-| **6 long files**, 5 to 10 minutes each, made by joining sentences | total time | 68 s, or 36 s in batches of 8 | 6.7 s |
-| | word errors | 4.3%, or 4.0% in batches of 8 | 3.8% |
+| **2620 short files**, one sentence each | median time | 253 ms | 28 ms |
+| | 95% within | 347 ms | 72 ms |
+| | word errors | 2.2% | 1.8% |
+| **40 long files**, about 8 minutes each, made by joining sentences | total time | 162 to 372 s | 51 to 52 s |
+| | word errors | 2.1% to 3.3% | 1.8% |
 <!-- end -->
 
 "95% within" means that one file in twenty took longer. Word errors are words that were replaced, left out or
-added. "In batches" is faster-whisper's own mode for long files. For the long files, the difference in word
-errors may be chance.
+added. Where faster-whisper has two numbers, they come from its default settings and from the quickest ones
+that were found (batches of 32, beam 1, 8-bit weights). The quickest settings also made fewer word errors
+here. The short files were only measured with the default settings. On other short files, beam 1 and 8-bit
+weights made faster-whisper about 18% quicker.
 
-Loading comes on top of these times. On the test laptop it took about 2 seconds from starting Murmur to the
-text of an 11-second file. If you give it several files at once, it loads only once.
+Loading comes on top of these times. On the test laptop it took 1.5 to 1.7 seconds from starting Murmur to the
+text of an 11-second file, and 3.4 to 3.6 seconds for faster-whisper. If you give Murmur several files at
+once, it loads only once.
 
-Murmur's model was trained further on other readers from LibriSpeech, and earlier versions of Murmur were
-compared on some of these recordings, so its word errors may look slightly better here than they are. Other
-kinds of speech may turn out differently.
+Murmur's model was trained further on other readers from LibriSpeech, so it may do better on these audiobooks
+than on other kinds of speech. It is not fully known what Cohere and OpenAI trained their models on. A busy
+processor slows Murmur down more than faster-whisper, so its lead can be smaller than shown here.
 
 For a single short phrase, as in dictation, the engine alone takes 4 to 5 ms. There the difference is much
 larger, because Whisper always processes a 30-second window. Murmur also uses a different, smaller model, and
@@ -125,8 +130,9 @@ is. [The benchmarks](docs/benchmarks.md) have all the results, the method and th
 Murmur needs an NVIDIA card, RTX 30 or newer. There is no version for AMD, Intel, Mac or Linux yet, and it
 does not run without a graphics card.
 
-It makes mistakes. In the tests about one word in 30 was wrong in audiobooks, and one in ten in business
-calls, so check anything that matters. It only knows English, and it does not tell you who is speaking.
+It makes mistakes. In the tests one word in 30 to one in 55 was wrong in audiobooks, and one in ten in
+business calls, so check anything that matters. It only knows English, and it does not tell you who is
+speaking.
 
 On the test laptop, Windows could not read .ogg, .opus and .aiff files, so convert them to WAV first. Nobody
 has tried Murmur on Windows 10.
