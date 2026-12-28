@@ -315,6 +315,7 @@ function Install-Murmur {
     if ([IO.File]::Exists($To)) { throw "$To is a file, not a folder. Nothing was changed." }
     $program = Join-Path $To 'murmur.exe'
     $old = Read-Note $To
+    $update = $null -ne $old
     if ($null -eq $old -and [IO.Directory]::Exists($To) -and [IO.Directory]::GetFileSystemEntries($To)) {
         throw "$To contains files that this script did not put there, so it was left alone. If you unpacked Murmur there by hand, delete the folder and run this again. Or choose another folder with -To. Nothing was changed."
     }
@@ -426,7 +427,11 @@ function Install-Murmur {
     }
     $command = if ($short) { 'murmur' } else { "& '" + [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($program) + "'" }
     Write-Host ''
-    Write-Host 'Next, run this. It shows what it will download, about 1 GB, and asks first:'
+    if ($update) {
+        Write-Host 'Next, run this. It checks the files that Murmur needs. If any are missing, it asks before it downloads them:'
+    } else {
+        Write-Host 'Next, run this. It shows what it will download, about 1 GB, and asks first:'
+    }
     Write-Host "  $command setup"
 }
 
