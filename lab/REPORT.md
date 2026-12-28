@@ -1,9 +1,17 @@
-# Results, December 22 to 27, 2026
+# Lab report
 
-This is a diary in the order of time. **The present version is [section 21](#21-drafts-from-several-guesses-december-27)**;
-its tables, explained, are in [docs/benchmarks.md](../docs/benchmarks.md), and the raw files in
-[results](results/README.md). Sections 1 to 15 describe older versions, whose programs are only in the git history, so
-their commands no longer work. Section 16 takes back speeds that were claimed before it.
+The measurements behind Murmur, in the order they were made, from December 22 to 27, 2026.
+
+**Current result: [section 21](#21-drafts-from-several-guesses-december-27).** On short
+phrases, one at a time and with both engines loaded, Murmur was 45 to 49 times as fast as faster-whisper
+large-v3-turbo (median time). On whole files it was 6 to 11 times as fast: those measurements came later and
+are in [docs/benchmarks.md](../docs/benchmarks.md), which also explains the tables. The raw data for sections
+16 to 21 is in [lab/results](results/README.md).
+
+- Sections 1 to 15 are history. They describe earlier versions whose programs are only in the git history, so their
+  commands no longer work, and most of their data is in [lab/archive](archive/README.md).
+- Sections 16 to 20 describe earlier versions of the present engine. Section 16 corrects speed claims made
+  before it.
 
 Hardware: AMD Ryzen AI 9 HX 370 (12 cores), 31 GB RAM, NVIDIA RTX 5070 Laptop (8 GB, 55 W limit), driver 617.42, Windows 11, plugged in, Performance power mode.
 Software: Python 3.12.14, faster-whisper at 6195942, CTranslate2 4.9.4, openai-whisper 20250625, PyTorch 2.11.0+cu128, sherpa-onnx 2.0.4+cuda12.cudnn9. 12 CPU threads for every engine.
@@ -126,7 +134,7 @@ Settings were chosen on the 14 speakers used before. The 12 fresh speakers (28.7
 
 The hard-names test favours Murmur in one way: the pronunciations it is given describe the same sounds the synthetic voices were told to make, and faster-whisper has no such feature.
 
-Studies on the 14 used speakers (`lab/results/study-pair.txt`): blending ACFT and stock weights, and running both, did not help. ACFT alone makes 117 errors on whole phrases, stock turbo with its full window 116.
+Studies on the 14 used speakers (`lab/archive/study-pair.txt`): blending ACFT and stock weights, and running both, did not help. ACFT alone makes 117 errors on whole phrases, stock turbo with its full window 116.
 
 ## 9. Round 9, December 23: re-checking likely names
 
@@ -242,13 +250,13 @@ The rebuilt Murmur runs the weights of [Cohere Transcribe 2 Nano](https://huggin
 
 Limits: about a minute to start on a busy laptop, phrases of at most 16 s, no names list, 25 of 48 hard names in synthetic voices against 29 for faster-whisper, and about 175 ms for a phrase after 3 s of silence, because the graphics card goes to sleep.
 
-## 16. Honesty audit of the Rust engine, December 25
+## 16. A check of the Rust engine, December 25
 
-Does Murmur cheat on its tests, and does it make words up? Three checks of commit 165b301, and a fourth that tried to refute them. The engine compared is faster-whisper with large-v3-turbo, float16, beam 1, one phrase at a time. Murmur runs another, smaller model (Cohere Nano), so the word errors are mostly the model's merit and the speed is that of model and engine together. The laptop was never quiet: other programs used the card in every session.
+Two questions: does anything except the sound reach the engine during the tests, and does it make words up? Three checks of commit 165b301, and a fourth that tried to refute them. The engine compared is faster-whisper with large-v3-turbo, float16, beam 1, one phrase at a time. Murmur runs another, smaller model (Cohere Nano), so the word errors are mostly the model's merit and the speed is that of model and engine together. The laptop was never quiet: other programs used the card in every session.
 
-**Cheating: none found.** No reference text, saved result or earlier phrase reaches the engine. Given only sound, in shuffled order, it wrote the same text for 391 of 391 new phrases. Its result memory was overwritten before each of 1814 calls, and no answer was read too early. The new recordings share no sound with those used before.
+**Only the sound reaches the engine.** No reference text, saved result or earlier phrase reaches the engine. Given only sound, in shuffled order, it wrote the same text for 391 of 391 new phrases. Its result memory was overwritten before each of 1814 calls, and no answer was read too early. The new recordings share no sound with those used before.
 
-**What was too good in earlier claims.** "About 18 times, 12 to 13 ms" came from mostly short phrases, timed alone, with a card that was awake. On new phrases, taking turns, it is about 14 times and 18 ms. Both numbers leave out the pause that ends a phrase.
+**Earlier claims that were too high.** "About 18 times, 12 to 13 ms" came from mostly short phrases, timed alone, with a card that was awake. On new phrases, taking turns, it is about 14 times and 18 ms. Both numbers leave out the pause that ends a phrase.
 
 New clips: 194 phrases by 28 readers, 122 by 32 callers and 75 new sentences in synthetic voices. Milliseconds from samples to text, both engines in turn, 3 rounds:
 
@@ -261,7 +269,7 @@ New clips: 194 phrases by 28 readers, 122 by 32 callers and 75 new sentences in 
 | Typical after a pause of 4 s, two sessions | 425 / 484 | 68 / 52 | 6.3 / 9.3 | **not reliably** |
 | The same once the card's memory has slowed down | 528 | 178 | 3.0 | **no** |
 
-Single phrases go below 8 times: 7 and 14 of 391 in two sessions, the smallest 6.0. The time to the first text was not part of this audit.
+Single phrases go below 8 times: 7 and 14 of 391 in two sessions, the smallest 6.0. The time to the first text was not part of this check.
 
 | Words wrong | faster-whisper | Murmur (Rust) |
 |---|---|---|
@@ -446,7 +454,9 @@ Results: `lab/results/guess-benchmark.csv` and `guess-live.csv`, times only.
 
 ## 21. Drafts from several guesses, December 27
 
-Goal: every phrase at least 25 times as fast as faster-whisper, and every first text 30 times as soon. Met below on this laptop. **These numbers need the trained files of the release `model-1`**, which `murmur setup` gets. With Cohere's original files both the speed and the word errors are worse.
+These numbers need the model files of release `model-1`, which `murmur setup` gets. With Cohere's original files, both the speed and the word errors are worse.
+
+Goal: every phrase at least 25 times as fast as faster-whisper, and every first text 30 times as soon. Met below on this laptop.
 
 **Fewer rounds.** `forecast.rs` keeps several likely ways to go on from what the guess layer heard, checks them side by side in one step, and learns within the phrase from the model's own answers. A table of pieces that usually follow each other is made once from the model and kept in the cache folder. After each check the rest of the draft is mended. The model needs about 1.9 rounds for a phrase of a call and 1.6 for one of a book.
 
@@ -486,7 +496,7 @@ Results: `lab/results/forecast-*.csv`, explained in [results/README.md](results/
 ## Commands
 
 ```bash
-target/release/check                                                    # every check whose inputs changed
+target/release/check                                                    # the maintainer's checks, see AGENTS.md
 cargo run --release -p bench -- run other unscripted final3      # the benchmark. These sets of recordings are not published
 cargo run --release -p live -- replay ../speech/sets/tuning --model ../models/nano
 ```
