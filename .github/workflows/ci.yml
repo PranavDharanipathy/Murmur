@@ -46,5 +46,8 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Lint with all features
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - name: The numbers on the pages, counted again from the raw files
+        if: runner.os == 'Linux'
+        run: python3 lab/recount.py
       - name: Tests
         run: cargo test --workspace --locked
