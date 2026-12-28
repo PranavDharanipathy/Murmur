@@ -39,10 +39,10 @@ These numbers will keep their meaning.
 |---|---|---|
 | 0 | all is well. Also: nobody speaks in the file | |
 | 1 | something unexpected, for example a full disk; or the answer to `setup` was no | read the message, then `murmur doctor` |
-| 2 | wrong arguments, a names file or output file that cannot be used, or no console and no `--yes` | `murmur COMMAND --help` |
+| 2 | wrong arguments, a names file or output file that cannot be used, a wrong address in `MURMUR_DOWNLOADS`, or no console and no `--yes` | read `next:`, or `murmur COMMAND --help` |
 | 3 | no suitable NVIDIA card or driver, or too little free memory on the card | newest driver, or close other programs that use the card |
 | 4 | the model or the compiler is missing or damaged | `murmur setup` |
-| 5 | a sound file is missing or cannot be read. With several files the others were still written | check the name; make a WAV copy |
+| 5 | a sound file is missing or cannot be read. With several files the others were still written | give the whole path, in quotation marks; make a WAV copy |
 | 6 | network, or a server gave something else than expected | `murmur setup` again, which goes on where it was |
 | 7 | the microphone does not work | Windows' settings for sound and privacy |
 | 130 | stopped with Ctrl-C | run the command again |
@@ -69,10 +69,11 @@ advice.
 murmur setup [--yes] [--json]
 ```
 
-Gets the speech model (922 MB, from Murmur's releases on GitHub) and NVIDIA's kernel compiler (76 MB,
-from NVIDIA's package on PyPI), compares size and SHA-256 of every file with the list inside the
-program, prepares the graphics card, and writes a short built-in recording as a test. It first says
-what it will download, and asks. If everything is there, it only checks and tests.
+Gets the speech model (922 MB, from Murmur's releases on GitHub) and NVIDIA's kernel compiler (76 MB, from
+NVIDIA's package on PyPI), compares size and SHA-256 of every file with the list inside the program,
+prepares the graphics card, and writes a short built-in recording as a test. It first says what it will
+download, and asks. Your yes also accepts [NVIDIA's terms](https://docs.nvidia.com/cuda/eula/), which only
+an adult may do. If everything is there, it only checks and tests.
 
 - After a break it goes on where it was, also after Ctrl-C.
 - Two at once are safe: the second waits for the first.
@@ -114,7 +115,8 @@ through Windows. .ogg, .opus and .aiff were refused on the test laptop.
 
 **Several files:** their texts come in the order of the names, with an empty line between them. A file
 that cannot be read does not stop the others, and the exit code is then 5. The model is loaded only
-once, so this is quicker than one command for each. `*` and `?` in a file name stand for other letters:
+once, so this is quicker than one command for each. `*` and `?` in a file name stand for other letters.
+If such a name fits no file, nothing is written at all:
 
 ```powershell
 murmur transcribe *.mp3 --output texts.txt
@@ -140,11 +142,13 @@ Get-ChildItem *.mp3 | ForEach-Object { murmur transcribe $_.FullName --output "$
 With `--output` these lines go into the file. Only the error that ends the command still goes to
 standard output.
 
-If nobody speaks in a file, there is no text, a `note:` on standard error, and exit code 0.
+If nobody speaks in a file, there is no text and the exit code is 0. A `note:` on standard error says so;
+with `--json` there is no note, but `segments` is 0.
 
 ### A file with names
 
-Plain text as Notepad saves it (UTF-8, or "Unicode"), one name on each line. If it is not plain how a name is said, write that after
+Plain text as Notepad saves it (UTF-8, or "Unicode"), one name on each line. If it is not plain how a name
+is said, write that after
 `=`, with commas between several ways:
 
 ```
@@ -164,18 +168,18 @@ murmur dictate [options]
 
 Speak, and the text appears in the console. The microphone is off until you press Enter, and off again
 after the next Enter. `q` and Enter ends the program, and so does Ctrl-C. Sound stays in memory until
-its phrase is written; nothing is saved or sent.
+its phrase is written; nothing is saved or sent. To keep the words, mark and copy them in the window.
 
-It works only in a real console, so that no other program can switch the microphone on, and it has no
-`--json`. The usual option is `--names FILE`, as [above](#a-file-with-names). The others are for people
-who want to try things:
+It works only in a console, so a file or a pipe cannot switch the microphone on by accident. A program that
+controls your console could press Enter for you, as in any other program. There is no `--json`. The usual
+option is `--names FILE`, as [above](#a-file-with-names). The others are for people who want to try things:
 
 | option | without it | |
 |---|---|---|
 | `--keep-common` | off | needs `--names`. A common name that was heard, such as Miller, only gives way to a listed one if the sound is clear. Fewer false names if the list sounds like common names, but a few right ones less |
 | `--awake SECONDS` | 0.1 | longest time without work for the card while listening. 0 lets it sleep, which saves power and makes the next text slower |
 | `--rest SECONDS` | never; 120 on battery | lets the card sleep after this long without any sound |
-| `--captions 0` | 1; 0 on battery | writes only now and then while you talk, to save power |
+| `--captions 0` | 1; 0 on battery | shows no text while you talk, only at pauses, to save power |
 | `--instant N` | 2 | shows a draft at once if at most N blocks of sound (32 ms each) follow it, and then checks it. 0: never |
 | `--deadline MS` | 70 | shows an unfinished text after this time |
 | `--first-after N` | 1 | quiet blocks of 32 ms before the first text |
@@ -218,7 +222,7 @@ The last line is one of:
 
 | JSON type | fields |
 |---|---|
-| `check` | `name` (`murmur`, `windows`, `card`, `card memory`, `model`, `compiler`, `test`), `ok`, `value`, `next` (null if all is well). `card memory` and `test` are left out if something before them failed |
+| `check` | `name` (`murmur`, `windows`, `card`, `card memory`, `model`, `compiler`, `test`), `ok`, `value`, `next` (null if all is well). `card memory` is left out if `card` failed, and `test` if `card`, `card memory` or `model` failed |
 | `result` | `ok`, `code`. The last line |
 
 ## murmur uninstall
@@ -233,7 +237,7 @@ also not your files in the same folder. The program itself stays; it says where 
 
 | option | |
 |---|---|
-| `--yes` | does not ask. Needed if no person sits at the console |
+| `--yes` | does not ask. For programs, after the person has seen the list and agreed |
 | `--keep-model` | leaves the speech model, the largest part |
 | `--dry-run` | only shows what it would delete |
 

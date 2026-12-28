@@ -14,7 +14,7 @@ counts or reports what you do.
 As with every download, those servers see your internet address, the time and what was asked for. The
 script calls itself `murmur-install` and the program `murmur/0.1.0`; they send nothing else about you or
 your computer. Getting the script itself with `irm` is PowerShell's own work, and PowerShell tells the server
-its version and that of Windows. If Windows is set to use a proxy, `setup` uses it too. With `MURMUR_DOWNLOADS` it asks the
+its version, that of Windows and your language setting. If Windows is set to use a proxy, `setup` uses it too. With `MURMUR_DOWNLOADS` it asks the
 address that you gave instead.
 
 `transcribe`, `dictate`, `doctor` and `uninstall` do not use the network. Murmur does not look for new
@@ -38,8 +38,9 @@ There is no log file.
 
 ## The microphone
 
-Only `murmur dictate` can open it, only in a real console window, and only after you press Enter. The next
-Enter closes it. Another program cannot start it by feeding text to Murmur.
+Only `murmur dictate` can open it, only in a console, and only after Enter. The next Enter closes it. A file
+or a pipe cannot start it by accident. A program that controls your console could press Enter for you, as in any
+other program.
 
 ## When you report something
 
@@ -58,6 +59,6 @@ its logs.
 What you do with the text afterwards is yours. If a software agent runs Murmur for you, it sees the text,
 and may send it to its own maker. Murmur cannot know or prevent that.
 
-You can check all this: the only code that uses the network is
-[`crates/murmur/src/http.rs`](../crates/murmur/src/http.rs), and the only code that opens the microphone is
-[`crates/live/src/mic.rs`](../crates/live/src/mic.rs).
+You can check all this. In the program, only [`crates/murmur/src/http.rs`](../crates/murmur/src/http.rs) uses
+the network, and only [`crates/live/src/mic.rs`](../crates/live/src/mic.rs) opens the microphone. The
+[install script](install.ps1) uses the network in `Get-File`.

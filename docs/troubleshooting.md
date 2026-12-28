@@ -26,8 +26,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File install-murmur.ps1
 
 ### The list of versions could not be downloaded
 
-GitHub answers a limited number of such questions in an hour for one internet address, which people in an
-office or school share. Try again later, or name the version, which needs no list:
+If the message has the number 403 or 429: GitHub answers a limited number of such questions in an hour for one
+internet address, which people in an office or school share. Try again later, or name the version, which needs
+no list:
 
 ```powershell
 & ([scriptblock]::Create((irm https://pranavdharanipathy.github.io/Murmur/install.ps1))) -Version 0.1.0
@@ -123,6 +124,15 @@ file. Move it away, then run `murmur setup`.
 
 ## Sound files (5)
 
+### There is no file ...
+
+The name may be right, but the console looks in another folder, or the name has a space in it. Right-click the
+file, choose "Copy as path", and paste that after the command. Keep the quotation marks:
+
+```powershell
+murmur transcribe "C:\Users\you\Downloads\My talk.mp3"
+```
+
 ### Windows does not know this kind of file
 
 .ogg, .opus and .aiff were refused on the test laptop. Windows without media features (the N editions) may
@@ -192,7 +202,7 @@ and not with input from a file.
 
 ### The first text is slow
 
-After a rest the card must wake up. On battery Murmur lets it sleep sooner, and does not write while you talk.
+After a rest the card must wake up. On battery Murmur lets it sleep sooner, and shows text only at pauses.
 Plug the laptop in, or see `--rest` and `--captions` in [the commands](commands.md#murmur-dictate).
 
 ## Still stuck
