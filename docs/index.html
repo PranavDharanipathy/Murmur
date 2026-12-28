@@ -69,7 +69,8 @@
 <div class="wrap first">
   <div>
     <h1>Speech to text on your own computer</h1>
-    <p class="lead">Murmur writes down what you say, and what is said in sound files. It is free and open source, runs on Windows 11 with an NVIDIA RTX card, and the sound stays with you. It is also fast: on the test laptop, a 77-minute recording took <a href="#speed">less than 20 seconds</a>.</p>
+    <p class="lead">Murmur writes down what you say, and what is said in sound files. It is free and open source, runs on Windows 11 with an NVIDIA RTX card, and the sound stays with you. It is also fast: on the test laptop, 55 minutes of books read aloud took 7 seconds, with loading apart; faster-whisper took 36 to 68 seconds. <a href="#speed">How it was measured</a>.</p>
+    <p class="needs"><strong>Do not take our word for it.</strong> <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md">How to check each claim yourself</a>, and what Murmur gets wrong.</p>
     <p class="needs"><strong>You need</strong> Windows 11 and an NVIDIA RTX card of the 30, 40 or 50 series. So far it has been tested on one computer only, a laptop with an RTX&nbsp;5070. It writes English.</p>
     <ol class="steps">
       <li><span>1. Get the program. Open the Start menu, type PowerShell, press Enter, and paste this.</span>
@@ -92,7 +93,7 @@
     <h2>One small program for the console</h2>
     <p class="intro">No account, no Python and no administrator rights.</p>
     <dl class="does">
-      <div><dt>murmur transcribe FILE</dt><dd>Writes the text of a recording of any length. It reads WAV files itself, and mp3, m4a, aac, flac, wma and the sound of mp4 through Windows. With <code>--json</code>, every piece comes with its start and end in seconds. On the test laptop, a 77-minute mp3 took between 13.7 and 18.8 seconds.</dd></div>
+      <div><dt>murmur transcribe FILE</dt><dd>Writes the text of a recording of any length. It reads WAV files itself, and mp3, m4a, aac, flac, wma and the sound of mp4 through Windows. With <code>--json</code>, every piece comes with its start and end in seconds.</dd></div>
       <div><dt>murmur dictate</dt><dd>Writes in the console window while you speak. The microphone is off until you press Enter, and off again after the next Enter. To keep the words, copy them from the window.</dd></div>
       <div><dt>--names FILE</dt><dd>A list of the names you expect, one on each line, and how they are said if that is not plain: <code>Caoimhe = kweeva</code>. Works with both.</dd></div>
       <div><dt>murmur doctor</dt><dd>Checks Windows, the card, the model and the compiler, writes a short recording as a test, and tells you what to do if something is wrong.</dd></div>
@@ -114,54 +115,61 @@ Murmur works.</pre>
 
 <section class="rule" id="speed">
   <div class="wrap">
-    <h2>A phrase takes about 5 milliseconds</h2>
-    <p class="intro">Typically 4.3 to 4.7, and 6.2 to 7.5 for the slowest 5%. That was measured on one laptop with an RTX 5070, phrase by phrase, in turns with <a href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> and its model large-v3-turbo. Both were loaded, and faster-whisper had at least the same priority. Your numbers will differ.</p>
+    <h2>How fast it was on one laptop</h2>
+    <p class="intro">Measured on a laptop with an RTX 5070, in turns with <a href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> and its model large-v3-turbo. Both programs were loaded. The bars are for whole files, timed from outside by <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#speed-and-wrong-words">a small program that you can run too</a>. Your numbers will differ.</p>
 
     <div class="scale" aria-hidden="true">
-      <h3>Writing one phrase of a business call</h3>
-      <div class="bar"><p><b>faster-whisper</b> <span>typical 211.4 ms, slowest 5% 280.8 ms</span></p><div class="track"><i style="width:37.44%"></i><i style="width:28.19%"></i></div></div>
-      <div class="bar mine"><p><b>Murmur</b> <span>typical 4.7 ms, slowest 5% 7.5 ms</span></p><div class="track"><i style="width:1%"></i><i style="width:.63%"></i></div></div>
-      <h3>From the last sound to the first text on the screen</h3>
-      <div class="bar"><p><b>faster-whisper</b> <span>typical 627.7 ms, slowest 5% 725.2 ms</span></p><div class="track"><i style="width:96.69%"></i><i style="width:83.69%"></i></div></div>
-      <div class="bar mine"><p><b>Murmur</b> <span>typical 4.8 ms, slowest 5% 9.0 ms</span></p><div class="track"><i style="width:1.2%"></i><i style="width:.64%"></i></div></div>
+      <h3>A file with one sentence, read from a book</h3>
+      <!-- counted: site-bars -->
+<div class="bar"><p><b>faster-whisper</b> <span>typical 249 ms, slowest 5% 331 ms</span></p><div class="track"><i style="width:66.12%"></i><i style="width:49.71%"></i></div></div>
+<div class="bar mine"><p><b>Murmur</b> <span>typical 20 ms, slowest 5% 45 ms</span></p><div class="track"><i style="width:8.94%"></i><i style="width:3.96%"></i></div></div>
+      <!-- end -->
     </div>
-    <p class="key">All bars have the same scale, from 0 to 750 ms. The full colour ends at the typical time, the pale one where the slowest 5% begin: one phrase in twenty took longer than that.</p>
+    <p class="key">Both bars have the same scale, from 0 to 500 ms. The full colour ends at the typical time, the pale one where the slowest 5% begin: one file in twenty took longer than that.</p>
 
     <table class="numbers">
-      <caption>Time and wrong words</caption>
-      <thead><tr><th scope="col">Engine</th><th scope="col">Typical</th><th scope="col">Slowest 5%</th><th scope="col">Words wrong</th></tr></thead>
-      <tbody>
-        <tr class="set"><th colspan="4" scope="rowgroup">Business calls <small>331 phrases, 4990 words. In the worst single run, 26.8 times as fast</small></th></tr>
-        <tr><th scope="row">faster-whisper</th><td>211.4 ms</td><td>280.8 ms</td><td>695</td></tr>
-        <tr class="mur"><th scope="row">Murmur</th><td>4.7 ms</td><td>7.5 ms</td><td>518</td></tr>
-      </tbody>
-      <tbody>
-        <tr class="set"><th colspan="4" scope="rowgroup">Books read aloud <small>368 phrases, 4540 words. In the worst single run, 27.4 times as fast</small></th></tr>
-        <tr><th scope="row">faster-whisper</th><td>208.7 ms</td><td>259.0 ms</td><td>198</td></tr>
-        <tr class="mur"><th scope="row">Murmur</th><td>4.4 ms</td><td>6.7 ms</td><td>138</td></tr>
-      </tbody>
-      <tbody>
-        <tr class="set"><th colspan="4" scope="rowgroup">Books, new speakers <small>390 phrases, 4927 words. In the worst single run, 30.4 times as fast</small></th></tr>
-        <tr><th scope="row">faster-whisper</th><td>210.1 ms</td><td>254.1 ms</td><td>124</td></tr>
-        <tr class="mur"><th scope="row">Murmur</th><td>4.3 ms</td><td>6.2 ms</td><td>102</td></tr>
-      </tbody>
-      <tbody>
-        <tr class="set"><th colspan="4" scope="rowgroup">First text on the screen <small>32 phrases. The slowest of all: 728.0 ms and 10.1 ms</small></th></tr>
-        <tr><th scope="row">faster-whisper</th><td>627.7 ms</td><td>725.2 ms</td><td>–</td></tr>
-        <tr class="mur"><th scope="row">Murmur</th><td>4.8 ms</td><td>9.0 ms</td><td>–</td></tr>
-      </tbody>
+      <caption>Time, and words that differ from the right text</caption>
+      <thead><tr><th scope="col">Engine</th><th scope="col">Typical</th><th scope="col">Slowest 5%</th><th scope="col">Words that differ</th></tr></thead>
+      <!-- counted: site-files -->
+<tbody>
+<tr class="set"><th colspan="4" scope="rowgroup">One sentence as a file <small>2864 files, 50948 words</small></th></tr>
+<tr><th scope="row">faster-whisper</th><td>249 ms</td><td>331 ms</td><td>4.4%</td></tr>
+<tr class="mur"><th scope="row">Murmur</th><td>20 ms</td><td>45 ms</td><td>3.4%</td></tr>
+</tbody>
+      <!-- end -->
+      <tbody><tr class="set"><th colspan="4" scope="rowgroup">Only the engine, one phrase at a time, the sound in memory already:</th></tr></tbody>
+      <!-- counted: site -->
+<tbody>
+<tr class="set"><th colspan="4" scope="rowgroup">Business calls <small>331 phrases, 4990 words</small></th></tr>
+<tr><th scope="row">faster-whisper</th><td>211.4 ms</td><td>280.8 ms</td><td>13.9%</td></tr>
+<tr class="mur"><th scope="row">Murmur</th><td>4.7 ms</td><td>7.5 ms</td><td>10.4%</td></tr>
+</tbody>
+<tbody>
+<tr class="set"><th colspan="4" scope="rowgroup">Books read aloud, 33 readers <small>368 phrases, 4540 words</small></th></tr>
+<tr><th scope="row">faster-whisper</th><td>208.7 ms</td><td>259.0 ms</td><td>4.4%</td></tr>
+<tr class="mur"><th scope="row">Murmur</th><td>4.4 ms</td><td>6.7 ms</td><td>3.0%</td></tr>
+</tbody>
+<tbody>
+<tr class="set"><th colspan="4" scope="rowgroup">Books read aloud, 9 other readers <small>390 phrases, 4927 words</small></th></tr>
+<tr><th scope="row">faster-whisper</th><td>210.1 ms</td><td>254.1 ms</td><td>2.5%</td></tr>
+<tr class="mur"><th scope="row">Murmur</th><td>4.3 ms</td><td>6.2 ms</td><td>2.1%</td></tr>
+</tbody>
+      <!-- end -->
     </table>
 
     <div class="notes">
       <h3>What these numbers do not show</h3>
       <ul class="plain">
-        <li>They are for short phrases, one at a time, with the engine already loaded. The pause that ends a phrase is not counted. For whole files the two were not compared here.</li>
-        <li>Murmur’s first text is a draft, written while somebody still talks, and may be put right a moment later. In an earlier test that happened in 6 of 32 phrases. faster-whisper’s text is the final one, and about 320 ms of its time is the pause that it waits for.</li>
+        <li>The gap is widest for short phrases: Whisper always works on a window of 30 seconds, however short the phrase is. For long files it was smaller: 55 minutes of books read aloud took 7 seconds, with loading apart; faster-whisper took 36 to 68 seconds.</li>
+        <li>The times for phrases do not count the pause that ends a phrase.</li>
+        <li>On the calls, faster-whisper leaves out more words (389 against 158), and Murmur adds more (169 against 103).</li>
+        <li>For the second set of phrases from books, the difference in words may be chance.</li>
+        <li><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md#other-engines">Other engines</a> are closer to Murmur than faster-whisper is.</li>
         <li>Murmur uses another, smaller model. That it gets fewer words wrong is mostly the merit of that model.</li>
         <li>The calls come from Earnings-22 and the books from LibriSpeech. Murmur’s model was trained further on other calls and other readers from the same two collections, so other kinds of recordings may turn out differently.</li>
-        <li>The recordings had been used to compare earlier versions of Murmur, so its result may be a little flattering. In a test shortly before the last two changes, one run of 3267 was only 24.7 times as fast.</li>
+        <li>The recordings had been used to compare earlier versions of Murmur, so its result may be a little flattering.</li>
       </ul>
-      <p class="under">Settings, recordings, and what went wrong on the way: <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/lab/REPORT.md#21-drafts-from-several-guesses-december-27">section 21 of the report</a>.</p>
+      <p class="under"><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md">Settings, all tables, and how sure they are</a>. What went wrong on the way: <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/lab/REPORT.md">the report</a>.</p>
     </div>
   </div>
 </section>
@@ -200,7 +208,7 @@ Murmur works.</pre>
       <li><strong>Other computers.</strong> It needs an NVIDIA card. RTX 20 and older cannot work, because they lack an instruction that Murmur uses. There is nothing yet for AMD, Intel, Mac, Linux, or a computer without a graphics card.</li>
       <li><strong>Untested ground.</strong> RTX 30, RTX 40 and all other RTX 50 cards should work, but nobody has tried. Windows 10 has not been tried either.</li>
       <li><strong>Other languages.</strong> It writes English only.</li>
-      <li><strong>Every word right.</strong> In the test above, about one word in ten was wrong in business calls, and one in 33 in books. Please check what matters.</li>
+      <li><strong>Mistakes.</strong> In the test above, about one word in ten was wrong in business calls, and one in 33 in books. Please check what matters.</li>
       <li><strong>Typing into other programs.</strong> Dictation writes in its own console window.</li>
       <li><strong>Telling speakers apart.</strong> The text does not say who spoke.</li>
       <li><strong>Every kind of file.</strong> Windows refused .ogg, .opus and .aiff files on the test laptop. A WAV copy works.</li>
@@ -220,7 +228,7 @@ Murmur works.</pre>
 
 <section id="help">
   <div class="wrap">
-    <h2>It has run on one computer. Help it onto yours.</h2>
+    <h2>It has only been tested on one computer</h2>
     <p class="intro">You do not need to know how speech recognition works. A report from a card that nobody has tried is worth a lot.</p>
     <div class="jobs">
       <div><h3>You have an RTX 30, 40 or 50 card</h3><p>Run Murmur and tell us how it went. There is <a href="https://github.com/PranavDharanipathy/Murmur/issues/new/choose">a form for that</a>, and it takes about ten minutes.</p></div>
