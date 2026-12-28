@@ -19,7 +19,8 @@ License: MIT, Copyright (c) 2023 SYSTRAN, the same text as in [LICENSE](../../LI
 ## Where the sound files come from
 
 faster-whisper's history names only who added them and when, not who made the recordings. Do not
-use them for anything but these tests.
+use them for anything but these tests. The exception is `jfk.flac`, a piece of a speech that is
+[in the public domain](../../THIRD_PARTY_NOTICES.md#test-recording).
 
 | file | added to faster-whisper by |
 |---|---|
