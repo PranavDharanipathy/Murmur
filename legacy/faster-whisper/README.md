@@ -9,7 +9,7 @@ You do not need this folder to use Murmur. The engine in `crates/` shares no cod
 faster-whisper itself, go to [its own page](https://github.com/SYSTRAN/faster-whisper), also with
 improvements and questions about it.
 
-It is version 1.2.1 with later changes up to commit `6195942`, and one change of our own: in the
+It is version 1.2.1 with later changes up to commit `6195942`, and one local change: in the
 batched mode, words are split by the language of each chunk (commit `7ca2b5a`). The comparisons do
 not use that mode. The packages it needs are in `requirements.txt`.
 
