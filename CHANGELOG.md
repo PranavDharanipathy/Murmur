@@ -10,9 +10,7 @@ and JSON fields.
 
 ## [Unreleased]
 
-<!-- Before the release: replace DATE with the date, as YYYY-MM-DD. -->
-
-## [0.1.0] - DATE
+## [0.1.0] - 2026-12-28
 
 This is the first release of Murmur, a free and open-source speech-to-text program that runs on your own
 computer. It transcribes audio files and takes dictation, and your recordings and text never leave your
