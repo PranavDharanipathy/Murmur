@@ -1,19 +1,17 @@
 //! The time from the last sound to the first text, from the lines that the live runs write:
 //! `{"set", "recording", "phrase", "engine", "run", "first_ms", "final_ms", "first_text_errors"}`.
 
-use crate::rules::{FIRST_TEXT_GOAL, judge_first_text, over_runs, runs};
 use crate::stats::{largest, median, percentile};
-use crate::util::{Fallible, python_json};
-use serde_json::{Value, json};
+use crate::util::Fallible;
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-/// Which engine names in the file stand for Rust Murmur, faster-whisper and the Python Murmur.
+/// Which engine names in the file stand for Murmur and for faster-whisper.
 #[derive(Clone, Debug, Default)]
 pub struct Roles {
     pub ours: Option<String>,
     pub base: Option<String>,
-    pub python: Option<String>,
 }
 
 impl Roles {
@@ -24,10 +22,8 @@ impl Roles {
             found.next().filter(|_| found.next().is_none()).cloned()
         };
         let is_base = |e: &str| e.contains("whisper") || e == "fw";
-        let is_python = |e: &str| e.contains("python") || e == "murmur-nano";
         self.base = self.base.or_else(|| one(&is_base));
-        self.python = self.python.or_else(|| one(&is_python));
-        self.ours = self.ours.or_else(|| one(&|e| !is_base(e) && !is_python(e)));
+        self.ours = self.ours.or_else(|| one(&|e| !is_base(e)));
         self
     }
 }
@@ -46,7 +42,7 @@ impl<'a> Lines<'a> {
     fn new(lines: impl Iterator<Item = &'a Value>) -> Lines<'a> {
         let mut out = Lines { places: BTreeSet::new(), runs: BTreeMap::new(), double: 0 };
         for line in lines {
-            let key = |name: &str| python_json(&line[name], false);
+            let key = |name: &str| line[name].to_string();
             let place = (key("recording"), key("phrase"));
             out.places.insert(place.clone());
             let engine = out.runs.entry(line["engine"].as_str().unwrap_or("?")).or_default();
@@ -78,23 +74,30 @@ fn sets(lines: &[Value]) -> Fallible<BTreeMap<&str, Vec<&Value>>> {
     if out.is_empty() { Err("no lines with first_ms".into()) } else { Ok(out) }
 }
 
-/// The times of the three engines on one set, in the form `rules::judge` takes them:
-/// ours, faster-whisper, the Python Murmur.
-pub fn times(lines: &[Value], set: &str, roles: Roles) -> Fallible<[Value; 3]> {
-    let sets = sets(lines)?;
-    let lines = Lines::new(sets.get(set).ok_or(format!("no live runs of {set}"))?.iter().copied());
-    if lines.double > 0 {
-        return Err(format!("{} phrases were measured twice in the same run", lines.double));
-    }
-    let engines = lines.runs.keys().map(|e| e.to_string()).collect();
-    let roles = roles.complete(&engines);
-    Ok([&roles.ours, &roles.base, &roles.python].map(|r| lines.times(r.as_ref(), "first_ms")))
+/// Times per run and phrase. None if a single one is missing or impossible.
+fn runs(times: &Value) -> Option<Vec<Vec<f64>>> {
+    let run = |run: &Value| -> Option<Vec<f64>> {
+        let times = run.as_array()?.iter().map(|x| x.as_f64().filter(|&ms| ms > 0.0));
+        times.collect::<Option<Vec<f64>>>().filter(|run| !run.is_empty())
+    };
+    let all: Option<Vec<_>> = times.as_array()?.iter().map(run).collect();
+    all.filter(|runs| !runs.is_empty())
 }
 
-/// The recordings of a set that have live times.
-pub fn recordings(lines: &[Value], set: &str) -> BTreeSet<String> {
-    let own = lines.iter().filter(|l| l["set"] == set);
-    own.filter_map(|l| l["recording"].as_str()).map(String::from).collect()
+/// For each phrase faster-whisper's quickest run over our slowest, or why that is not known.
+fn gains(lines: &Lines, roles: &Roles) -> Fallible<Vec<f64>> {
+    if lines.double > 0 {
+        return Err("not measured, some phrases have two lines for the same run".into());
+    }
+    let of = |r: &Option<String>| runs(&lines.times(r.as_ref(), "first_ms"));
+    let (Some(ours), Some(theirs)) = (of(&roles.ours), of(&roles.base)) else {
+        return Err("not measured for both on every phrase".into());
+    };
+    let over = |runs: &[Vec<f64>], i: usize, pick: fn(f64, f64) -> f64| {
+        runs.iter().map(|r| r[i]).reduce(pick).unwrap_or(f64::NAN)
+    };
+    let gain = |i| over(&theirs, i, f64::min) / over(&ours, i, f64::max);
+    Ok((0..ours[0].len()).map(gain).collect())
 }
 
 /// The first-text table for every set in the file.
@@ -137,51 +140,20 @@ pub fn report(lines: &[Value], roles: Roles) -> Fallible<String> {
             )
             .unwrap();
         }
-        let [ours, base, python] = [&roles.ours, &roles.base, &roles.python]
-            .map(|r| json!({"first_ms": lines.times(r.as_ref(), "first_ms")}));
-        writeln!(
-            out,
-            "\n| Goal, for every phrase in every run | Worst phrase | Phrases that miss it | Met? |\n\
-             |---|---|---|---|"
-        )
-        .unwrap();
-        let double = lines.double > 0;
-        let mut row = |goal: &str, ours: &Value, other: &Value, need: f64| {
-            // our slowest run of each phrase against the other's quickest
-            let gains = runs(ours).zip(runs(other)).filter(|(a, b)| a[0].len() == b[0].len());
-            let gains = gains.filter(|_| !double).map(|(a, b)| -> Vec<f64> {
-                let (a, b) = (over_runs(&a, f64::max), over_runs(&b, f64::min));
-                b.iter().zip(&a).map(|(b, a)| b / a).collect()
-            });
-            let Some(gains) = gains else {
-                writeln!(out, "| {goal} | - | - | not measured |").unwrap();
-                return;
-            };
-            // quicker than the Python Murmur means more than 1x, not just as fast
-            let misses = |g: &&f64| if need > 1.0 { **g < need } else { **g <= 1.0 };
-            let short = gains.iter().filter(misses).count();
-            let worst = gains.iter().copied().fold(f64::INFINITY, f64::min);
-            let met = if short == 0 { "yes" } else { "no" };
-            writeln!(out, "| {goal} | {worst:.2}x | {short} of {} | {met} |", gains.len()).unwrap();
-        };
-        let goal = format!("First text {FIRST_TEXT_GOAL}x sooner than faster-whisper");
-        row(&goal, &ours, &base, FIRST_TEXT_GOAL);
-        row("First text sooner than the Python Murmur", &ours, &python, 1.0);
-        let (_, reason) = judge_first_text(&ours, &base, Some(&python));
         let name = |r: &Option<String>| r.clone().unwrap_or("none".into());
+        let gain = match gains(&lines, &roles) {
+            Ok(gains) => {
+                let least = gains.iter().copied().fold(f64::INFINITY, f64::min);
+                format!("typically {:.1}x, at least {least:.1}x", median(&gains))
+            }
+            Err(why) => why,
+        };
         writeln!(
             out,
-            "\nRust Murmur: {}, faster-whisper: {}, Python Murmur: {}. By the rules: {}.",
+            "\nHow much sooner on each phrase, the slowest run of {} against the quickest of {}: \
+             {gain}.",
             name(&roles.ours),
-            name(&roles.base),
-            name(&roles.python),
-            if double {
-                "not measured, some phrases have two lines for the same run"
-            } else if reason.is_empty() {
-                "met"
-            } else {
-                &reason
-            }
+            name(&roles.base)
         )
         .unwrap();
         out.push('\n');
@@ -192,6 +164,7 @@ pub fn report(lines: &[Value], roles: Roles) -> Fallible<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn line(engine: &str, phrase: usize, run: usize, ms: Value) -> Value {
         json!({"set": "x", "recording": "a", "phrase": phrase, "engine": engine, "run": run,
@@ -203,8 +176,6 @@ mod tests {
         for run in 0..2 {
             out.push(line("faster-whisper", 0, run, json!(500 + run)));
             out.push(line("faster-whisper", 1, run, json!(600 + run)));
-            out.push(line("python-murmur", 0, run, json!(90)));
-            out.push(line("python-murmur", 1, run, json!(91)));
             out.push(line("murmur", 0, run, json!(50)));
         }
         out.push(line("murmur", 1, 0, json!(60)));
@@ -216,44 +187,34 @@ mod tests {
     fn every_phrase_in_every_run_counts() {
         let report = |slowest| report(&lines(slowest), Roles::default()).unwrap();
         let good = report(json!(80));
-        assert!(good.contains("| 7.50x | 0 of 2 | yes |"), "{good}");
-        assert!(good.contains("By the rules: met."), "{good}");
+        assert!(good.contains("typically 8.8x, at least 7.5x."), "{good}");
         assert!(good.contains("4 in 4 texts"), "{good}");
-        let one_slow = report(json!(101));
-        assert!(one_slow.contains("| 5.94x | 1 of 2 | no |"), "{one_slow}");
-        assert!(one_slow.contains("under 6x on 1 phrases"), "{one_slow}");
-        // just as fast as the Python Murmur is not quicker
-        assert!(report(json!(91)).contains("| 1.00x | 1 of 2 | no |"));
-        let missing = report(Value::Null);
-        assert_eq!(missing.matches("| not measured |").count(), 2, "{missing}");
+        assert!(report(json!(101)).contains("at least 5.9x."));
+        assert!(report(Value::Null).contains("not measured for both"));
+        assert!(report(json!(0)).contains("not measured for both"));
     }
 
     #[test]
     fn a_missing_or_double_line_is_no_measurement() {
         let mut short = lines(json!(80));
         short.pop();
-        let [ours, base, _] = times(&short, "x", Roles::default()).unwrap();
-        assert!(ours[1][1].is_null() && base[1][1] == 601);
-        let (_, reason) =
-            judge_first_text(&json!({"first_ms": ours}), &json!({"first_ms": base}), None);
-        assert_eq!(reason, "first text not measured");
+        assert!(report(&short, Roles::default()).unwrap().contains("not measured for both"));
 
         let mut unknown = lines(json!(80));
         unknown.last_mut().unwrap().as_object_mut().unwrap().remove("first_ms");
-        assert!(report(&unknown, Roles::default()).unwrap().contains("first text not measured"));
+        assert!(report(&unknown, Roles::default()).unwrap().contains("not measured for both"));
 
         let mut double = lines(json!(80));
         double.push(double[0].clone());
-        assert!(times(&double, "x", Roles::default()).is_err());
         assert!(report(&double, Roles::default()).unwrap().contains("two lines for the same run"));
-        assert!(times(&double, "y", Roles::default()).is_err());
         assert!(report(&[json!({"x": 1})], Roles::default()).is_err());
     }
 
     #[test]
     fn engines_can_be_named() {
-        let roles = Roles { ours: Some("python-murmur".into()), ..Roles::default() };
-        let [ours, ..] = times(&lines(json!(80)), "x", roles).unwrap();
-        assert_eq!(ours[0][0], 90);
+        let roles = Roles { ours: Some("faster-whisper".into()), base: Some("murmur".into()) };
+        let report = report(&lines(json!(80)), roles).unwrap();
+        assert!(report.contains("slowest run of faster-whisper against the quickest of murmur"));
+        assert!(report.contains("at least 0.1x."), "{report}");
     }
 }

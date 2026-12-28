@@ -4,38 +4,30 @@ use bench::engines::Config;
 use bench::first::{self, Roles};
 use bench::load::{KINDS, LIMIT, Load, burn_card, burn_processor, wait_for_quiet};
 use bench::report::{Session, split};
-use bench::rounds::{self, Lab, Log};
-use bench::rules::judge;
 use bench::session::{self, Contestant, Pause, Plan, Pool, Results};
 use bench::sets::{Lists, Set};
-use bench::util::{Fallible, Fields, now, read_lines};
+use bench::util::{Fallible, now, read_lines};
 use bench::watch::Watch;
-use bench::{old, worker};
-use serde_json::{Value, json};
-use std::collections::HashMap;
+use bench::worker;
+use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const USAGE: &str = "usage, from the root of the repository:
-  bench run SET...         times faster-whisper, the Rust Murmur and the Python Murmur
+  bench run SET...         times faster-whisper and Murmur phrase by phrase
   bench load SET...        the same with the processor, the card and both busy
-  bench report FILE        the overall tables of a result file
-  bench first FILE         the first-text table from the lines of live runs
-  bench judge FILE FIRST   applies the rules to both; --record IDEA also logs the verdict
+  bench report FILE        the tables of a result file
+  bench csv FILE           its times, one line for each phrase and run, without any words
+  bench first FILE         the first-text table from the lines of `live replay`
   bench changes FILE A B   what engine B fixed and broke in the texts of A; --show prints them
   bench clock FILE         do slow phrases begin on a sleepy card?
-  bench check FILE...      scores saved texts again and lists every difference
-  bench score FILE...      scores saved texts, first texts too
-  bench round ROUND.json   runs a round of experiments on tuning speech
-  bench final ROUND.json   measures its winner on final speech; --first FILE adds live times
-  bench log                every result so far
 
 options:
   --names none|equal|full  which lists to try, can be repeated. none: no list. equal: the same
                            names for all. full: Murmur gets pronunciations too. Default: none
   --engine NAME=CONFIG     times these instead, can be repeated. CONFIG is
-                           'clips fw|murmur-rust|murmur-nano MODEL DEVICE PRECISION BEAM OPTIONS',
-                           OPTIONS '-' or names=1,said=1,extra=150,how=correct|sound|step|fit
+                           'clips fw|murmur-rust MODEL DEVICE PRECISION BEAM OPTIONS',
+                           OPTIONS '-' or names=1,said=1,extra=150
   --repeats 3  --recordings 0 (all)
   --warm 8                 untimed calls after loading, and again when all engines are ready
   --pause 0|SECONDS|real   rest before every phrase, so that a sleeping card shows
@@ -46,8 +38,7 @@ options:
   --sets FOLDER            default ../speech/sets
   --lists FOLDER           names.json and rare_words.json, default lab/murmur
   --whisper FILE           Whisper's tokenizer.json, default ../models/fw-turbo/tokenizer.json
-  --log FILE               default lab/results/experiments.jsonl
-  --ours NAME --base NAME --python NAME   the engines in the lines of live runs";
+  --ours NAME --base NAME  the two engines in the lines of live runs, for first";
 
 struct Args {
     plain: Vec<String>,
@@ -57,7 +48,7 @@ struct Args {
 impl Args {
     fn read(args: impl Iterator<Item = String>) -> Fallible<Args> {
         const SWITCHES: [&str; 2] = ["no-card", "show"];
-        const OPTIONS: [&str; 18] = [
+        const OPTIONS: [&str; 14] = [
             "names",
             "engine",
             "repeats",
@@ -70,12 +61,8 @@ impl Args {
             "sets",
             "lists",
             "whisper",
-            "log",
-            "first",
-            "record",
             "ours",
             "base",
-            "python",
         ];
         let (mut plain, mut options, mut args) = (vec![], vec![], args);
         while let Some(arg) = args.next() {
@@ -125,13 +112,9 @@ impl Args {
         Lists::open(&self.path("lists", "lab/murmur"), &self.whisper())
     }
 
-    fn log(&self) -> Log {
-        Log(self.path("log", "lab/results/experiments.jsonl"))
-    }
-
     fn roles(&self) -> Roles {
         let name = |x| self.get(x).map(String::from);
-        Roles { ours: name("ours"), base: name("base"), python: name("python") }
+        Roles { ours: name("ours"), base: name("base") }
     }
 
     fn contestants(&self) -> Fallible<Vec<Contestant>> {
@@ -141,10 +124,9 @@ impl Args {
         if lists.is_empty() && out.is_empty() {
             lists.push("none");
         }
-        const ENGINES: [(&str, &str); 3] = [
+        const ENGINES: [(&str, &str); 2] = [
             ("faster-whisper", "clips fw ../models/fw-turbo cuda float16 1"),
             ("murmur", "clips murmur-rust ../models/nano cuda bfloat16 1"),
-            ("python-murmur", "clips murmur-nano ../models/nano cuda bfloat16 1"),
         ];
         for list in lists {
             for (i, (name, config)) in ENGINES.into_iter().enumerate() {
@@ -197,7 +179,7 @@ fn run(args: &Args, under_load: bool) -> Fallible<()> {
     let (lists, watch) = (args.lists()?, Watch::start(!args.has("no-card")));
     let (path, mut out) = args.results()?;
     println!("results: {}", path.display());
-    let mut pool = Pool::new(&args.whisper());
+    let mut pool = Pool::default();
     let pause = Pause::parse(args.get("pause").unwrap_or("0"))?;
     let repeats = args.number("repeats", 3)?;
     if repeats == 0 {
@@ -254,197 +236,6 @@ fn run(args: &Args, under_load: bool) -> Fallible<()> {
     Ok(())
 }
 
-/// Rounds of experiments with the real engines.
-struct Real<'a> {
-    args: &'a Args,
-    lists: Lists,
-    log: Log,
-}
-
-impl Real<'_> {
-    fn session(
-        &self,
-        configs: &[&str],
-        set: &str,
-        repeats: u64,
-        limit: u64,
-    ) -> Fallible<Vec<Value>> {
-        let contestant = |(i, c): (usize, &&str)| -> Fallible<Contestant> {
-            Ok(Contestant { name: format!("{i}: {c}"), config: Config::parse(c)? })
-        };
-        let contestants: Vec<Contestant> =
-            configs.iter().enumerate().map(contestant).collect::<Fallible<_>>()?;
-        let set = Set::open(&self.args.set(set))?;
-        let watch = Watch::start(!self.args.has("no-card"));
-        let (_, mut out) = self.args.results()?;
-        let began = Instant::now();
-        let limit = Duration::from_secs(limit);
-        let mut pool = Pool::new(&self.args.whisper());
-        pool.start_limit = limit;
-        let plan = Plan {
-            set: &set,
-            lists: &self.lists,
-            contestants: &contestants,
-            repeats: repeats as usize,
-            warm: self.args.number("warm", 8)?,
-            pause: Pause::None,
-            recordings: 0,
-            until: Some(began + limit),
-            load: "none",
-        };
-        session::run(&mut pool, &watch, &plan, &mut out)?;
-        let session = Session::read(&out.lines, &set, &self.lists)?;
-        Ok(session.all.iter().map(|m| session.result(m)).collect())
-    }
-}
-
-impl Lab for Real<'_> {
-    fn log(&self) -> Fallible<Vec<Value>> {
-        self.log.read()
-    }
-
-    fn append(&mut self, entry: Fields) -> Fallible<()> {
-        self.log.append(entry)
-    }
-
-    fn measure(&mut self, configs: &[&str], set: &str, repeats: u64, limit_s: u64) -> Vec<Value> {
-        let mut results = self
-            .session(configs, set, repeats, limit_s)
-            .unwrap_or_else(|error| configs.iter().map(|_| rounds::failure(&error)).collect());
-        for r in &mut results {
-            // as before: an engine that silently runs on the processor is no result
-            if r["device"] == "cuda" && r["gpu_mb"].as_f64().is_some_and(|mb| mb < 200.0) {
-                *r = rounds::failure("ran on the processor, not the GPU");
-            }
-        }
-        results
-    }
-}
-
-fn round(args: &Args, path: &str, last: bool) -> Fallible<()> {
-    let plan = rounds::read_plan(Path::new(path))?;
-    let mut lab = Real { args, lists: args.lists()?, log: args.log() };
-    if !last {
-        return rounds::run(&plan, &mut lab);
-    }
-    let set = plan["final_set"].as_str().unwrap_or("final");
-    let first = args
-        .get("first")
-        .map(|file| first::times(&read_lines(Path::new(file))?, set, args.roles()));
-    let verdict = rounds::finals(&plan, &mut lab, first.transpose()?)?;
-    println!("{}: {}", verdict.verdict, verdict.reason);
-    Ok(())
-}
-
-/// Why a session can't meet the goal, however good its numbers are.
-fn partly(s: &Session, live: &[Value]) -> Option<String> {
-    let all = s.set.recordings.len();
-    let heard = first::recordings(live, &s.set.name);
-    let live = s.set.recordings.iter().filter(|r| heard.contains(&r.id)).count();
-    let timed = s.refs.len();
-    if timed < all || live < all {
-        return Some(format!("only {timed} of {all} recordings timed, and {live} live"));
-    }
-    s.is_load_gone.then(|| "the load ended early".into())
-}
-
-/// Judges the overall times and the first texts together. Both are needed to meet the goal.
-fn judge_files(args: &Args, overall: &str, live: &str) -> Fallible<()> {
-    let live = read_lines(Path::new(live))?;
-    each_session(args, overall, |s| {
-        let set = &s.set.name;
-        let first = first::times(&live, set, args.roles());
-        let [ours, theirs, old] = first.unwrap_or_else(|error| {
-            println!("{set}: {error}");
-            Default::default()
-        });
-        let partly = partly(s, &live);
-        for m in s.all.iter().filter(|m| m.config.engine == "murmur-rust") {
-            let base = s.all.iter().find(|b| b.config.engine == "fw" && b.names == m.names);
-            let no_base = || json!({"error": "faster-whisper was not timed with this list"});
-            let (mut result, mut base) = (s.result(m), base.map_or_else(no_base, |b| s.result(b)));
-            let complete = base.get("error").is_none();
-            for (to, times) in [(&mut result, &ours), (&mut base, &theirs)] {
-                if to.get("error").is_none() {
-                    to["first_ms"] = times.clone();
-                }
-            }
-            let python = json!({"first_ms": old});
-            let mut verdict = judge(&json!({}), &result, &base, Some(&python));
-            if let Some(why) = partly.as_ref().filter(|_| verdict.kept()) {
-                verdict.verdict = "promising";
-                let comma = if verdict.reason.is_empty() { "" } else { ", " };
-                verdict.reason = format!("{}{comma}{why}", verdict.reason);
-            }
-            println!(
-                "{set}, {}: {} {:?} {}",
-                m.name, verdict.verdict, verdict.scores, verdict.reason
-            );
-            if m.names > 0 {
-                println!("  the live lines do not say whether they had this list of names");
-            }
-            if let Some(idea) = args.get("record") {
-                if !complete {
-                    println!("  the baseline is not complete, which is recorded too");
-                }
-                let log = args.log();
-                let number = bench::rules::next_round(&log.read()?) - 1;
-                let mut entry = vec![("event", json!("final")), ("round", json!(number))];
-                entry.push(("set", json!(set)));
-                entry.push(("idea", json!(idea)));
-                entry.push(("config", json!(m.config.text)));
-                entry.push(("baseline", base));
-                entry.push(("result", result));
-                log.append([entry, verdict.fields()].concat())?;
-            }
-        }
-        Ok(())
-    })
-}
-
-/// Scores result files again. `compare`: with the scores that were saved.
-fn again(args: &Args, files: &[String], compare: bool) -> Fallible<()> {
-    let lists = args.lists()?;
-    let mut sets: HashMap<String, Option<Set>> = HashMap::new();
-    let mut checked = old::Checked::default();
-    for file in files {
-        let name = Path::new(file).file_stem().unwrap_or_default().to_string_lossy().to_string();
-        for (i, row) in read_lines(Path::new(file))?.iter().enumerate() {
-            let set = row["set"].as_str().unwrap_or_default().to_string();
-            let set = sets
-                .entry(set.clone())
-                .or_insert_with(|| Set::without_audio(&args.set(&set)).ok())
-                .as_ref();
-            let engine = row["engine"].as_str().or(row["mode"].as_str()).unwrap_or("?");
-            let label = format!("{name} line {} ({engine})", i + 1);
-            if compare {
-                checked.line(&label, row, &lists, set);
-            } else {
-                match old::describe(&label, row, &lists, set) {
-                    Ok(text) => print!("{text}"),
-                    Err(error) => println!("{error}"),
-                }
-            }
-        }
-    }
-    if compare {
-        for line in &checked.skipped {
-            println!("not compared, {line}");
-        }
-        for line in &checked.differences {
-            println!("DIFFERENT, {line}");
-        }
-        println!(
-            "{} rows with texts, {} numbers compared, {} differences, {} rows without texts",
-            checked.rows,
-            checked.scores,
-            checked.differences.len(),
-            checked.skipped.len()
-        );
-    }
-    Ok(())
-}
-
 fn work() -> Fallible<()> {
     let mut all = std::env::args().skip(1);
     let command = all.next().unwrap_or_default();
@@ -461,11 +252,14 @@ fn work() -> Fallible<()> {
             println!("{}", s.write());
             Ok(())
         }),
+        ("csv", [file]) => each_session(&args, file, |s| {
+            print!("{}", s.csv());
+            Ok(())
+        }),
         ("first", [file]) => {
             print!("{}", first::report(&read_lines(Path::new(file))?, args.roles())?);
             Ok(())
         }
-        ("judge", [overall, live]) => judge_files(&args, overall, live),
         ("changes", [file, a, b]) => each_session(&args, file, |s| {
             print!("{}", s.changes(a, b, args.has("show"))?);
             Ok(())
@@ -474,14 +268,6 @@ fn work() -> Fallible<()> {
             print!("{}", s.clock());
             Ok(())
         }),
-        ("check", [_, ..]) => again(&args, &args.plain, true),
-        ("score", [_, ..]) => again(&args, &args.plain, false),
-        ("round", [file]) => round(&args, file, false),
-        ("final", [file]) => round(&args, file, true),
-        ("log", []) => {
-            print!("{}", rounds::describe(&args.log().read()?));
-            Ok(())
-        }
         // what this program starts itself
         ("worker", []) => {
             worker::serve(&mut std::io::stdin().lock(), &mut std::io::stdout().lock())
@@ -515,13 +301,13 @@ mod tests {
     #[test]
     fn presets_compare_like_with_like() {
         let plain = contestants("x");
-        assert_eq!(plain.len(), 3);
+        assert_eq!(plain.len(), 2);
         assert!(plain.iter().all(|c| c.1.ends_with(" -")));
         // faster-whisper with a list is the same engine for both kinds of list
         let all = contestants("x --names none --names equal --names full");
-        assert_eq!(all.len(), 8);
+        assert_eq!(all.len(), 5);
         let with = |options: &str| all.iter().filter(|c| c.1.ends_with(options)).count();
-        assert_eq!((with(" names=1"), with(" names=1,said=1")), (3, 2));
+        assert_eq!((with(" names=1"), with(" names=1,said=1")), (2, 1));
         assert_eq!(all.iter().filter(|c| c.1.starts_with("fw ")).count(), 2);
     }
 }

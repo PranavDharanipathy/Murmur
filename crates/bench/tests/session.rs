@@ -82,9 +82,7 @@ impl Place {
     fn run(&self, args: &[&str]) -> Output {
         let mut bench = Command::new(env!("CARGO_BIN_EXE_bench"));
         bench.args(args).arg("--no-card");
-        for (option, file) in
-            [("--sets", "sets"), ("--lists", ""), ("--whisper", "whisper.json"), ("--log", "log")]
-        {
+        for (option, file) in [("--sets", "sets"), ("--lists", ""), ("--whisper", "whisper.json")] {
             bench.arg(option).arg(self.file(file));
         }
         bench.current_dir(&self.0).output().unwrap()
@@ -157,9 +155,8 @@ fn times_and_scores_two_engines() {
     place.in_disguise("out", "real");
     let report = place.good(&["report", "real"]);
     has(&report, "### quick against slow, equal input: both have the same list of 3 names");
-    has(&report, "| Typical phrase, 8x | 4");
-    has(&report, "| yes | - |");
-    has(&report, "| Slowest 5 percent, 8x |");
+    has(&report, "| Typical phrase | 4");
+    has(&report, "| Slowest 5 percent begin at | ");
     has(&report, "| Worst phrase (middle run) | 8");
     has(&report, "2.70% (1 of 37) | 0.00% (0 of 37) | -2.70 points (");
     has(&report, "| Names right | 0 of 1, 0 false | 1 of 1, 0 false |");
@@ -174,63 +171,31 @@ fn times_and_scores_two_engines() {
     has(&changes, "I met Neve.\n     -> I met Niamh.");
     has(&place.good(&["clock", "out"]), "the card was not watched");
 
-    // the overall times alone never meet the goal
-    let some_live = |ms: [f64; 3], count: usize| {
-        let mut out = String::new();
-        for (engine, ms) in ["murmur", "faster-whisper", "python-murmur"].into_iter().zip(ms) {
-            for i in 0..count {
-                let line = json!({"set": "x", "recording": format!("r{}", i / 2), "run": 0,
-                    "phrase": i % 2, "engine": engine, "first_ms": ms, "final_ms": ms});
-                out += &format!("{line}\n");
-            }
-        }
-        std::fs::write(place.file("live"), out).unwrap();
-    };
-    let live = |ms| some_live(ms, 12);
-    live([50.0, 500.0, 40.0]);
-    has(&place.good(&["judge", "real", "live"]), "promising");
-    live([30.0, 500.0, 40.0]);
-    has(&place.good(&["judge", "real", "live", "--record", "a try"]), "x, quick: goal met");
-    let log = place.lines("log");
-    assert_eq!((log.len(), &log[0]["verdict"]), (1, &json!("goal met")));
-    let text = std::fs::read_to_string(place.file("log")).unwrap();
-    assert!(!text.contains("Niamh") && !text.contains("coffee"));
-    has(&place.good(&["log"]), "a try");
-
-    some_live([30.0, 500.0, 40.0], 10);
-    let shown = place.good(&["judge", "real", "live"]);
-    has(&shown, "x, quick: promising");
-    has(&shown, "only 6 of 6 recordings timed, and 5 live");
+    // The same as CSV: a line for each phrase and run, a column for each engine, and no words
+    let csv = place.good(&["csv", "real"]);
+    let rows: Vec<&str> = csv.lines().collect();
+    assert_eq!((rows.len(), rows[0]), (1 + 2 * 12, "set,phrase,run,slow_ms,quick_ms"));
+    let last: Vec<&str> = rows[24].split(',').collect();
+    assert_eq!(last[..3], ["x", "11", "1"]);
+    let ms = |i: usize| last[i].parse::<f64>().unwrap();
+    assert!(ms(3) >= 40.0 && (2.0..40.0).contains(&ms(4)), "{last:?}");
+    assert!(!csv.contains("Niamh") && !csv.contains("coffee"));
 }
 
-/// A baseline that does not start is a result too, also with a list of names.
+/// A faster-whisper that does not start is shown, also with a list of names.
 #[test]
-fn a_missing_baseline_is_shown_and_recorded() {
+fn a_missing_baseline_is_shown() {
     let place = Place::new("base");
     place.engine("slow", json!({"error_at": 0}), &[]);
     let (slow, quick) = (place.config("slow", "names=1"), place.config("quick", "names=1"));
     let args = ["run", "x", "--engine", &slow, "--engine", &quick, "--repeats", "1"];
     place.good(&[&args[..], &["--out", "out"]].concat());
     place.in_disguise("out", "real");
-    has(&place.good(&["report", "real"]), "### quick against slow, equal input");
-    std::fs::write(place.file("live"), "").unwrap();
-    place.good(&["judge", "real", "live", "--record", "a try"]);
-    let log = place.lines("log");
-    assert_eq!((log.len(), &log[0]["verdict"]), (1, &json!("failed")));
-    assert_eq!(log[0]["baseline"]["error"], "nothing understood");
-
-    // and one that was never in the session
-    let lines: Vec<Value> = place.lines("real");
-    let mut alone = String::new();
-    for mut line in lines {
-        if let Some(all) = line["contestants"].as_array_mut() {
-            all.remove(0);
-        }
-        alone += &format!("{line}\n");
-    }
-    std::fs::write(place.file("alone"), alone).unwrap();
-    place.good(&["judge", "alone", "live", "--record", "alone"]);
-    has(place.lines("log")[1]["baseline"]["error"].as_str().unwrap(), "was not timed");
+    let report = place.good(&["report", "real"]);
+    has(&report, "### quick against slow, equal input");
+    has(&report, "| Typical phrase | - |");
+    has(&report, "| slow | failed: nothing understood |");
+    assert!(place.good(&["csv", "real"]).lines().nth(1).unwrap().starts_with("x,0,0,,"));
 }
 
 /// Three configurations share a process. The second one ends it, and the third starts it again
@@ -320,93 +285,9 @@ fn failures_are_shown_and_never_pass() {
     place.in_disguise("out", "real");
     let report = place.good(&["report", "real"]);
     let table = report.split("### errs against slow").nth(1).unwrap();
-    has(table, "| not measured | - |");
+    has(table, "| not measured |");
     has(table, "No 95% range: timings are missing.");
-    assert!(!table.split("### ").next().unwrap().contains("| yes |"));
-}
-
-/// A round with a quick engine, one that hangs and one that does not exist: what it shows and logs.
-fn play_a_round(limit: u64) -> (Place, Output, Vec<Value>) {
-    let place = Place::new(&format!("round{limit}"));
-    place.engine("hangs", json!({"hang_at": 0}), &[]);
-    // still ten times as slow as the quick one
-    place.engine("slow", json!({"ms": 20}), &[(0, "I met Neve.")]);
-    let config = |engine| place.config(engine, "-").split_once('=').unwrap().1.to_string();
-    let idea = |name: &str, config: String| {
-        json!({"name": name, "risk": "high", "hypothesis": "h", "expected_speedup": 9.0,
-               "chance_of_success": 0.1, "stop_condition": "s", "stop_below_speedup": 1.0,
-               "config": config})
-    };
-    let plan = json!({
-        "round": 1, "repeats": 1, "limit_s": limit, "tuning_set": "x", "final_set": "x",
-        "baseline": config("slow"),
-        "ideas": [idea("quick one", config("quick")), idea("stuck one", config("hangs")),
-                  idea("unknown one", "clips other m cuda float16 1 -".into())],
-    });
-    place.json("plan", plan);
-    let out = place.file("out").display().to_string();
-    let ended = place.run(&["round", "plan", "--out", &out]);
-    let log = place.lines("log");
-    let error = String::from_utf8_lossy(&ended.stderr);
-    assert!(ended.status.success() || error.contains("stopped after"), "{error}");
-    (place, ended, log)
-}
-
-#[test]
-fn rounds_run_with_engines_and_log_everything() {
-    // The engine that hangs costs the whole limit. A busy computer may need a longer one to
-    // start the others in time; only then the round is played again.
-    let (place, ended, log) = [1, 3, 9, 27]
-        .into_iter()
-        .map(play_a_round)
-        .find(|(_, _, log)| {
-            // also a baseline that came too late, which ends the round
-            let late =
-                |e: &&Value| e["reason"].as_str().is_some_and(|r| r.contains("stopped after"));
-            log.iter().filter(late).all(|e| e["idea"] == "stuck one")
-        })
-        .expect("the quick engine never came in time");
-    assert!(ended.status.success(), "{}", String::from_utf8_lossy(&ended.stderr));
-    let shown = String::from_utf8(ended.stdout).unwrap();
-    let out = place.file("out").display().to_string();
-    has(&shown, "winner on the tuning set: quick one");
-    let events: Vec<&str> = log.iter().map(|e| e["event"].as_str().unwrap()).collect();
-    assert_eq!(events, ["plan", "baseline", "result", "result", "result", "summary"]);
-    let verdicts: Vec<&str> = log[2..5].iter().map(|e| e["verdict"].as_str().unwrap()).collect();
-    assert_eq!(verdicts, ["promising", "failed", "failed"]);
-    has(log[3]["reason"].as_str().unwrap(), "stopped after");
-    has(log[4]["reason"].as_str().unwrap(), "unknown engine");
-    let result = &log[2]["result"];
-    assert_eq!((&result["wer"], &result["words"]), (&json!(0.0), &json!(37)));
-    assert_eq!((&result["mode"], &result["model"]), (&json!("clips"), &json!("quick.json")));
-    assert_eq!(result["totals"].as_array().unwrap().len(), 1);
-
-    has(&place.good(&["final", "plan", "--out", &out]), "first text not measured");
-    assert_eq!(place.lines("log").last().unwrap()["event"], "final");
-    let again = place.run(&["round", "plan", "--out", &out]);
-    has(&String::from_utf8_lossy(&again.stderr), "next round is 2");
-}
-
-#[test]
-fn saved_results_are_scored_again() {
-    let place = Place::new("again");
-    let hyps: Vec<String> = SAID.iter().map(|t| t.join(" ").replace("Niamh", "Neve")).collect();
-    let mut row = json!({
-        "set": "x", "mode": "clips", "engine": "fw", "hyps": hyps, "wer": 2.7, "words": 37,
-        "names_right": 0, "names_total": 1, "names_false": 0, "names_missed": ["niamh"],
-        "rare_right": 1, "rare_total": 1,
-        "detail": [{"first_ms": 10.0}, {"first_ms": 30.0}, {"first_ms": 20.0}],
-        "first_ms": [20.0, 29.0, 30.0],
-    });
-    place.json("old", row.clone());
-    has(&place.good(&["check", "old"]), "1 rows with texts, 11 numbers compared, 0 differences");
-    row["wer"] = json!(2.5);
-    row["first_ms"][1] = json!(28.0);
-    place.json("old", row);
-    let shown = place.good(&["check", "old"]);
-    has(&shown, "wer was 2.5, now 2.7");
-    has(&shown, "first_ms was 28.0, now 29.0");
-    has(&place.good(&["score", "old"]), "1 wrong of 37 = 2.70%  doubled 0  names 0/1");
+    assert!(!table.split("### ").next().unwrap().contains("x |"));
 }
 
 #[test]

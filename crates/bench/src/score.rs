@@ -14,7 +14,7 @@ pub struct Score {
 }
 
 impl Score {
-    /// Percent of the spoken words, with two decimals as in all earlier results.
+    /// Percent of the spoken words, with two decimals.
     pub fn wer(&self) -> f64 {
         crate::util::round(100.0 * self.errors.rate(), 2)
     }
@@ -71,18 +71,6 @@ pub fn false_names(reference: &str, phrases: &[String], listed: &HashSet<String>
     phrases.iter().map(phrase).collect()
 }
 
-/// Words written twice in a row more often than the speaker said them twice.
-pub fn doubled(refs: &[String], hyps: &[String]) -> usize {
-    let pairs = |texts: &[String]| {
-        let of = |t: &String| {
-            let words: Vec<&str> = t.split_whitespace().collect();
-            words.windows(2).filter(|w| w[0] == w[1]).count()
-        };
-        texts.iter().map(of).sum::<usize>()
-    };
-    pairs(hyps).saturating_sub(pairs(refs))
-}
-
 /// Which spoken words are right, as recording and place.
 pub fn right_words(refs: &[String], hyps: &[String]) -> HashSet<(usize, usize)> {
     let mut out = HashSet::new();
@@ -131,10 +119,8 @@ mod tests {
     }
 
     #[test]
-    fn doubled_and_right_words() {
+    fn finds_the_right_words() {
         let refs = texts(&["very very good day"]);
-        assert_eq!(doubled(&refs, &texts(&["very very good good day day"])), 2);
-        assert_eq!(doubled(&refs, &texts(&["good"])), 0);
         let right = right_words(&refs, &texts(&["very good night"]));
         assert_eq!(right.len(), 2);
     }

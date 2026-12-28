@@ -79,7 +79,7 @@ In human speech the list lowered faster-whisper's word error (2.09 to 1.63%) but
 
 ## 6. Experiments
 
-`lab/results/experiments.jsonl` holds every plan, result, failure and aborted round. `cargo run --release -p bench -- log` prints them.
+`lab/results/experiments.jsonl` holds every plan, result, failure and aborted round.
 
 ## 7. Rounds 5 to 7, December 23
 
@@ -387,7 +387,7 @@ It helps with lists of names that sound like common ones and costs a little with
 
 8 times holds on the typical phrase and on the slowest 5% of all three sets, not on every single phrase. The gain in words on calls is not certain: its 95% range is -5.9 to 0.1 points. The Python Murmur took 30.2 and 26.8 ms on calls and final3; on books it was stopped after a call of 60 s and has no numbers.
 
-**The old Python is gone** from `lab`. The benchmark and the live comparison take it from git history when they need it as an opponent. What stays in Python: `lab/baseline.py` and `crates/live/children/child.py`, which run the opponents, and faster-whisper itself with its tests, which is one of them.
+**The old Python is gone** from `lab`. The benchmark and the live comparison took it from git history as an opponent until December 27; now they compare with faster-whisper only. What stays in Python: `lab/baseline.py` and `crates/live/children/child.py`, which run the opponents, and faster-whisper itself, which is one of them.
 
 ## 19. Hard names, the slowest phrases and room noise, December 25
 

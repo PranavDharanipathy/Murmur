@@ -1,4 +1,4 @@
-"""What the Rust Murmur is compared with: faster-whisper, and the Murmur written in Python.
+"""faster-whisper, as the benchmark compares it with Murmur.
 
 Started by the benchmark (crates/bench), which speaks to all engines in the same way: one line
 of JSON per message on stdin, followed by the samples of a phrase as raw floats, and one line of
@@ -7,10 +7,8 @@ JSON per answer on stdout. The messages are described in crates/bench/src/engine
 import ctypes
 import json
 import os
-import subprocess
 import sys
 import time
-import types
 
 import numpy as np
 
@@ -44,7 +42,7 @@ class FasterWhisper:
 
         self.m.generate_with_fallback = counted
 
-    def names(self, slot, names, said, how):
+    def names(self, slot, names):
         self.lists[slot] = ", ".join(names) or None
         if not names:
             return {}
@@ -68,54 +66,9 @@ class FasterWhisper:
         return " ".join(s.text for s in segments)
 
 
-def old_module(name):
-    """A file of the Python Murmur; once it is deleted, its last version in git."""
-    path = f"lab/murmur/{name}.py"
-
-    def git(*args):
-        run = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True)
-        return run.stdout.decode()
-
-    if os.path.exists(os.path.join(ROOT, path)):
-        with open(os.path.join(ROOT, path), encoding="utf-8") as f:
-            source = f.read()
-    elif git("ls-tree", "HEAD", path):  # deleted, but that is not committed yet
-        source = git("show", f"HEAD:{path}")
-    else:
-        gone = git("rev-list", "-1", "HEAD", "--", path).strip()
-        source = git("show", f"{gone}^:{path}")
-    module = sys.modules[name] = types.ModuleType(name)
-    exec(compile(source, path, "exec"), module.__dict__)
-    return module
-
-
-class PythonMurmur:
-    retries = 0
-
-    def __init__(self, o):
-        self.sound_names = old_module("sound_names")
-        # With a name from the start it also records what it needs for names.
-        self.m = old_module("murmur_nano").MurmurNano(o["model"], listed=["Kasplo"])
-        self.lists = {}
-
-    def names(self, slot, names, said, how):
-        self.lists[slot] = None
-        if names and how != "fit":
-            raise ValueError("the Python Murmur only uses names with how=fit")
-        if names:
-            alike = self.sound_names.Lookalikes(names, said, self.m._rare)
-            self.lists[slot] = alike, self.sound_names.SoundNames(names, said)
-        return {}
-
-    def clip(self, slot, sound):
-        self.m.names = self.lists[slot]
-        return self.m.clip(sound)
-
-
 def answer(engine, message, sound):
     if message["cmd"] == "names":
-        keys = ("slot", "names", "said", "how")
-        return engine.names(*(message[k] for k in keys))
+        return engine.names(message["slot"], message["names"])
     engine.retries = 0
     began = time.perf_counter()
     text = engine.clip(message["slot"], sound)
@@ -124,8 +77,8 @@ def answer(engine, message, sound):
 
 
 def raised():
-    """The Rust Murmur raises its thread for each phrase, to the same standing among all threads
-    that a program above normal has. The engines here get that for all threads, all the time.
+    """Murmur raises its thread for each phrase, to the same standing among all threads that a
+    program above normal has. faster-whisper gets that for all its threads, all the time.
     """
     if os.name == "nt":
         kernel = ctypes.windll.kernel32
@@ -136,7 +89,7 @@ def raised():
             raise OSError(
                 "this engine could not be raised, so the comparison is not fair"
             )
-        # The Rust Murmur's thread also asks Windows not to save power with it
+        # Murmur's thread also asks Windows not to save power with it
         fast = (ctypes.c_uint32 * 3)(
             1, 1, 0
         )  # version, what is decided here, what is saved
@@ -157,9 +110,8 @@ def main():
         sound = np.frombuffer(sound, np.float32).copy()
         try:
             if message["cmd"] == "open":
-                kinds = {"fw": FasterWhisper, "murmur-nano": PythonMurmur}
                 began = time.perf_counter()
-                engine = kinds[message["engine"]](message)
+                engine = FasterWhisper(message)
                 result = dict(load_s=time.perf_counter() - began)
             else:
                 result = answer(engine, message, sound)

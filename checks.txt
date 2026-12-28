@@ -10,7 +10,6 @@
 @test nano/tokenizer | model |
 @test words/names | | lab/murmur/*.json
 @test words/python | | lab/murmur/*.json
-@test bench/rules | | lab/results/experiments.jsonl
 @test check/bin | | crates/check/src/**
 
 # The search for personal information in what is staged, and in the message given with --message.

@@ -1,12 +1,11 @@
-//! What the lines of a session say about the goal.
+//! The tables of a session, and its times as CSV.
 
 use crate::engines::Config;
-use crate::rules::GOAL;
 use crate::score::{Score, false_names, right_words, score};
 use crate::sets::{Lists, Set};
 use crate::stats::{FEW, largest, link, median, percentile, ranges};
-use crate::util::{Fallible, round};
-use serde_json::{Value, json};
+use crate::util::Fallible;
+use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use words::errors::WordErrors;
@@ -173,63 +172,6 @@ impl<'a> Session<'a> {
         Ok(Session { about, set, end, is_load_gone, phrases, refs, all })
     }
 
-    /// One engine's result in the form of the older logs. It holds no text and no names.
-    pub fn result(&self, m: &Measured) -> Value {
-        if let Some(error) = &m.error {
-            return json!({"error": error});
-        }
-        let Some(score) = m.score.as_ref().filter(|_| m.missing == 0) else {
-            let error = m
-                .rows
-                .iter()
-                .find_map(|r| r["error"].as_str())
-                .unwrap_or("stopped after its time was up");
-            return json!({"error": format!("{} timings are missing: {error}", m.missing)});
-        };
-        let ms = m.ms();
-        let runs = self.about["repeats"].as_u64().unwrap_or(0) as usize;
-        let total = |run| round(m.times.iter().map(|t| t[run]).sum::<f64>() / 1e3, 3);
-        let (speech, sound) = self.set.seconds();
-        let c = &m.config;
-        let model = c.model.rsplit(['/', '\\']).next().unwrap_or_default();
-        let mut out = json!({
-            "set": self.set.name,
-            "mode": "clips",
-            "engine": c.engine,
-            "model": model,
-            "device": c.device,
-            "precision": c.precision,
-            "beam": c.beam,
-            "options": c.options,
-            "audio_s": sound,
-            "speech_s": speech,
-            "totals": (0..runs).map(total).collect::<Vec<f64>>(),
-            "load_s": m.about["load_s"].as_f64().map(|x| round(x, 2)),
-            "ms_median": round(median(&ms), 1),
-            "ms_p95": round(percentile(&ms, 95.0), 1),
-            "ms_max": round(largest(&ms), 1),
-            "retried": format!("{}/{}", m.retried / runs.max(1), ms.len()),
-            "wer": score.wer(),
-            "words": score.words(),
-            "names_false_by_phrase": m.false_names,
-            "gpu_mb": m.about["card_mb"],
-            "gpu_before_mb": m.about["card_before_mb"],
-            "ram_peak_mb": self.end.as_ref().map(|e| e["memory_mb"][&m.name].clone()),
-        });
-        if let Some(n) = &score.names {
-            for (key, x) in [
-                ("names_right", n.names_right),
-                ("names_total", n.names_total),
-                ("names_false", n.names_false),
-                ("rare_right", n.rare_right),
-                ("rare_total", n.rare_total),
-            ] {
-                out[key] = x.into();
-            }
-        }
-        out
-    }
-
     /// The phrases of each speaker, or of each recording where the speaker is not known.
     fn groups(&self) -> Vec<Vec<usize>> {
         let mut out: Vec<(&str, Vec<usize>)> = vec![];
@@ -241,6 +183,40 @@ impl<'a> Session<'a> {
             }
         }
         out.into_iter().map(|g| g.1).collect()
+    }
+
+    /// The time of every phrase in every run, a column for each engine, without what was said.
+    /// A time that is missing leaves its place empty.
+    pub fn csv(&self) -> String {
+        let column = |m: &Measured| -> String {
+            let name = m.name.to_lowercase();
+            let words = name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
+            words.chain(["ms"]).collect::<Vec<_>>().join("_")
+        };
+        let mut out = String::from("set,phrase,run");
+        self.all.iter().for_each(|m| out += &format!(",{}", column(m)));
+        out.push('\n');
+        let times: Vec<HashMap<_, f64>> = self
+            .all
+            .iter()
+            .map(|m| {
+                let place = |r: &Value| (r["recording"].to_string(), r["phrase"].as_u64());
+                let time = |r: &Value| Some(((place(r), r["run"].as_u64()), r["ms"].as_f64()?));
+                m.rows.iter().filter_map(time).collect()
+            })
+            .collect();
+        for (i, &(r, p)) in self.phrases.iter().enumerate() {
+            let place = (Value::from(&self.set.recordings[r].id[..]).to_string(), Some(p as u64));
+            for run in 0..self.about["repeats"].as_u64().unwrap_or(0) {
+                write!(out, "{},{i},{run}", self.set.name).unwrap();
+                for times in &times {
+                    let ms = times.get(&(place.clone(), Some(run)));
+                    out += &ms.map_or(",".into(), |ms| format!(",{ms:.2}"));
+                }
+                out.push('\n');
+            }
+        }
+        out
     }
 
     pub fn write(&self) -> String {
@@ -267,15 +243,10 @@ impl<'a> Session<'a> {
         )
         .unwrap();
         for ours in self.all.iter().filter(|m| m.config.engine == "murmur-rust") {
-            // against the same list, or at least as many names
-            let same = |engine: &str| {
-                let fits = |m: &&Measured| m.config.engine == engine && m.names == ours.names;
-                let mut found: Vec<&Measured> = self.all.iter().filter(fits).collect();
-                found.sort_by_key(|m| m.said != ours.said);
-                found.first().copied()
-            };
-            if let Some(base) = same("fw") {
-                self.goal(ours, base, same("murmur-nano"), &mut out);
+            // against the same list
+            let fits = |m: &&Measured| m.config.engine == "fw" && m.names == ours.names;
+            if let Some(base) = self.all.iter().find(fits) {
+                self.against(ours, base, &mut out);
             }
         }
         self.everyone(&mut out);
@@ -292,7 +263,7 @@ impl<'a> Session<'a> {
     }
 
     /// The table for one Murmur against faster-whisper.
-    fn goal(&self, ours: &Measured, base: &Measured, python: Option<&Measured>, out: &mut String) {
+    fn against(&self, ours: &Measured, base: &Measured, out: &mut String) {
         let input = match (ours.names, ours.said) {
             (0, _) => "no names list".to_string(),
             (n, 0) => format!("equal input: both have the same list of {n} names"),
@@ -304,8 +275,7 @@ impl<'a> Session<'a> {
         writeln!(out, "\n### {} against {}, {input}\n", ours.name, base.name).unwrap();
         writeln!(
             out,
-            "| Goal | faster-whisper | Rust Murmur | Times faster (95% range) | Met? | Python Murmur |\n\
-             |---|---|---|---|---|---|"
+            "| | faster-whisper | Murmur | Times faster (95% range) |\n|---|---|---|---|"
         )
         .unwrap();
         let measured = ours.is_complete() && base.is_complete();
@@ -334,30 +304,19 @@ impl<'a> Session<'a> {
         let shown = |i: usize, unit: &str| {
             range.map_or(String::new(), |r| format!(" ({:.1} to {:.1}{unit})", r[i].0, r[i].1))
         };
-        let met = |is: bool| match (measured, is) {
-            (false, _) => "not measured",
-            (_, true) => "yes",
-            _ => "no",
-        };
         let ms = |x: f64| if x.is_nan() { "-".into() } else { format!("{x:.1} ms") };
-        let of_python = |f: &dyn Fn(&Measured) -> f64| python.map_or("-".into(), |p| ms(f(p)));
-        let mut row =
-            |goal: &str, f: &dyn Fn(&Measured) -> f64, range: String, need: Option<f64>| {
-                let (o, t) = (f(ours), f(base));
-                let is_met = need.map_or("", |need| met(t / o >= need));
-                let (o, t, gain) = (ms(o), ms(t), t / o);
-                let python = of_python(f);
-                writeln!(out, "| {goal} | {t} | {o} | {gain:.2}x{range} | {is_met} | {python} |")
-                    .unwrap();
-            };
-        let typical = format!("Typical phrase, {GOAL}x");
-        row(&typical, &|m| median(&m.ms()), shown(0, "x"), Some(GOAL));
-        let slow = format!("Slowest 5 percent, {GOAL}x");
-        row(&slow, &|m| percentile(&m.ms(), 95.0), shown(1, "x"), Some(GOAL));
-        row("Worst phrase (middle run)", &|m| largest(&m.ms()), String::new(), None);
-        row("Worst single run", &Measured::slowest_run, String::new(), None);
+        let gain = |x: f64| if measured { format!("{x:.2}x") } else { "not measured".into() };
+        let mut row = |what: &str, f: &dyn Fn(&Measured) -> f64, range: String| {
+            let (o, t) = (f(ours), f(base));
+            let (o, t, gain) = (ms(o), ms(t), gain(t / o));
+            writeln!(out, "| {what} | {t} | {o} | {gain}{range} |").unwrap();
+        };
+        row("Typical phrase", &|m| median(&m.ms()), shown(0, "x"));
+        row("Slowest 5 percent begin at", &|m| percentile(&m.ms(), 95.0), shown(1, "x"));
+        row("Worst phrase (middle run)", &|m| largest(&m.ms()), String::new());
+        row("Worst single run", &Measured::slowest_run, String::new());
         let least = b.iter().zip(&a).map(|(t, o)| t / o).fold(f64::INFINITY, f64::min);
-        writeln!(out, "| Least gain on one phrase | | | {least:.2}x | | |").unwrap();
+        writeln!(out, "| Least gain on one phrase | | | {} |", gain(least)).unwrap();
         let errors = |m: &Measured| {
             let show =
                 |s: &Score| format!("{:.2}% ({} of {})", s.wer(), s.errors.total(), s.words());
@@ -366,13 +325,11 @@ impl<'a> Session<'a> {
         if let Some((o, t)) = score {
             writeln!(
                 out,
-                "| Fewer word errors | {} | {} | {:+.2} points{} | {} | {} |",
+                "| Words wrong | {} | {} | {:+.2} points{} |",
                 errors(base),
                 errors(ours),
                 o.wer() - t.wer(),
-                shown(2, ""),
-                met(o.errors.total() < t.errors.total()),
-                python.map_or("-".into(), errors)
+                shown(2, "")
             )
             .unwrap();
         }
@@ -380,14 +337,7 @@ impl<'a> Session<'a> {
             Some(n) => format!("{} of {}, {} false", n.names_right, n.names_total, m.false_names),
             None => "-".into(),
         };
-        writeln!(
-            out,
-            "| Names right | {} | {} | | | {} |",
-            names(base),
-            names(ours),
-            python.map_or("-".into(), names)
-        )
-        .unwrap();
+        writeln!(out, "| Names right | {} | {} | |", names(base), names(ours)).unwrap();
         if range.is_none() {
             writeln!(
                 out,

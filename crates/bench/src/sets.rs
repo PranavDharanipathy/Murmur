@@ -86,13 +86,6 @@ impl Set {
         self.recordings.iter().enumerate().flat_map(of).collect()
     }
 
-    /// Seconds of the phrases, without the pauses between them, and of the whole recordings.
-    pub fn seconds(&self) -> (f64, f64) {
-        let speech = self.recordings.iter().flat_map(|r| &r.phrases).map(ExactSizeIterator::len);
-        let sound = self.recordings.iter().map(|r| r.samples.len());
-        (speech.sum::<usize>() as f64 / RATE, sound.sum::<usize>() as f64 / RATE)
-    }
-
     pub fn refs(&self) -> Vec<String> {
         self.recordings.iter().map(|r| normalize(&r.text)).collect()
     }
@@ -125,7 +118,7 @@ impl Lists {
     /// `said=1` pronunciations too, `extra=N` more names that nobody says.
     pub fn given(&self, set: &Set, config: &Config) -> Fallible<Given> {
         let mut out = Given::default();
-        if !config.has("names") && !config.has("list") {
+        if !config.has("names") {
             return Ok(out);
         }
         out.names = self.names.expected(&set.name)?;
@@ -183,7 +176,6 @@ mod tests {
         let set = Set::from_json(&json).unwrap();
         assert_eq!(set.phrases(), [(0, 0), (0, 1), (1, 0), (1, 1)]);
         assert_eq!(set.recordings[1].phrases[1], 48000..64000);
-        assert_eq!(set.seconds(), (3.0, 4.0));
         assert_eq!(set.refs()[0], "good day");
         let outside =
             json!({"id": "a", "start": 0, "samples": 9, "text": "", "phrases": [[0, 10]]});

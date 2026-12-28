@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! {"cmd": "open", "engine", "model", "device", "precision", "beam"}  -> {"load_s"}
-//! {"cmd": "names", "slot", "names": [..], "said": {name: [ways]}, "how"}  -> {} or {"tokens", "tokens_kept", "names_kept"}
+//! {"cmd": "names", "slot", "names": [..], "said": {name: [ways]}}  -> {} or {"tokens", "tokens_kept", "names_kept"}
 //! {"cmd": "clip", "slot", "samples": count} and the samples  -> {"text", "ms", "retries"}
 //! ```
 //!
@@ -17,18 +17,15 @@ use crate::util::Fallible;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, VecDeque};
 use std::io::{BufRead, BufReader, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// One engine and its settings, written as in all earlier logs:
-/// `clips ENGINE MODEL DEVICE PRECISION BEAM OPTIONS`.
+/// One engine and its settings: `clips ENGINE MODEL DEVICE PRECISION BEAM OPTIONS`.
 ///
-/// Engines: `fw` (faster-whisper), `murmur-rust`, `murmur-nano` (the Python Murmur), and `fake`
-/// for tests. Options: `-`, or some of `names=1`, `said=1` (pronunciations, Murmur only),
-/// `extra=N` (see `Lists::given`) and `how=correct|sound|step|fit` (Murmur's way to use the
-/// names: `correct` is that of the finished program, `fit` that of the Python Murmur).
+/// Engines: `fw` (faster-whisper), `murmur-rust`, and `fake` for tests. Options: `-`, or some of
+/// `names=1`, `said=1` (pronunciations, Murmur only) and `extra=N` (see `Lists::given`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
     pub text: String,
@@ -67,13 +64,13 @@ impl Config {
         if mode != "clips" {
             return Err("only clips can be timed, one phrase at a time".into());
         }
-        if !["fw", "murmur-rust", "murmur-nano", "fake"].contains(&engine) {
+        if !["fw", "murmur-rust", "fake"].contains(&engine) {
             return Err(format!("unknown engine {engine}"));
         }
         let mut values = BTreeMap::new();
         for option in options.split(',').filter(|o| *o != "-") {
             let (key, value) = option.split_once('=').ok_or(format!("bad option {option}"))?;
-            if !["names", "list", "said", "extra", "how"].contains(&key) {
+            if !["names", "said", "extra"].contains(&key) {
                 return Err(format!("unknown option {option}"));
             }
             values.insert(key.to_string(), value.to_string());
@@ -88,11 +85,11 @@ impl Config {
             options: options.into(),
             values,
         };
-        if engine == "fw" && (config.has("said") || config.values.contains_key("how")) {
+        if engine == "fw" && config.has("said") {
             return Err("faster-whisper takes a list of names and nothing else".into());
         }
-        // The Murmurs know nothing else, and a wrong label would stand in the results.
-        let is_murmur = engine.starts_with("murmur");
+        // Murmur knows nothing else, and a wrong label would stand in the results.
+        let is_murmur = engine == "murmur-rust";
         if is_murmur && (device, precision, config.beam) != ("cuda", "bfloat16", 1) {
             return Err(format!("{engine} only runs with 'cuda bfloat16 1'"));
         }
@@ -108,11 +105,6 @@ impl Config {
         self.values.get(option).map(parse).transpose()
     }
 
-    pub fn how(&self) -> &str {
-        let usual = if self.engine == "murmur-nano" { "fit" } else { "correct" };
-        self.values.get("how").map_or(usual, |x| x)
-    }
-
     /// Configurations that differ only in their names can share a process.
     pub fn process(&self) -> String {
         [&self.engine, &self.model, &self.device, &self.precision, &self.beam.to_string()]
@@ -121,27 +113,21 @@ impl Config {
     }
 
     fn command(&self) -> Fallible<Command> {
-        let python = |variable: &str, folder: &str| {
-            let set = std::env::var_os(variable).map(Into::into);
-            let path = set.unwrap_or_else(|| {
-                let program = if cfg!(windows) { "Scripts/python.exe" } else { "bin/python" };
-                Path::new("..").join(folder).join(program)
-            });
-            let path = std::path::absolute(path).map_err(|e| e.to_string())?;
-            let mut command = Command::new(path);
-            command.arg("lab/baseline.py").env("PYTHONUTF8", "1");
-            Ok(command)
-        };
-        match &self.engine[..] {
-            "fw" => python("MURMUR_PYTHON_FW", "venv-fw"),
-            "murmur-nano" => python("MURMUR_PYTHON_OA", "venv-oa"),
-            _ => {
-                let this = std::env::current_exe().map_err(|e| e.to_string())?;
-                let mut command = Command::new(this);
-                command.arg("worker");
-                Ok(command)
-            }
+        if self.engine != "fw" {
+            let this = std::env::current_exe().map_err(|e| e.to_string())?;
+            let mut command = Command::new(this);
+            command.arg("worker");
+            return Ok(command);
         }
+        // The Python that has faster-whisper's packages
+        let path = std::env::var_os("MURMUR_PYTHON_FW").map(PathBuf::from).unwrap_or_else(|| {
+            let program = if cfg!(windows) { "Scripts/python.exe" } else { "bin/python" };
+            Path::new("../venv-fw").join(program)
+        });
+        let path = std::path::absolute(path).map_err(|e| e.to_string())?;
+        let mut command = Command::new(path);
+        command.arg("lab/baseline.py").env("PYTHONUTF8", "1");
+        Ok(command)
     }
 }
 
@@ -170,7 +156,7 @@ pub struct Engine {
 }
 
 impl Engine {
-    pub fn start(config: &Config, everyday: &Path, limit: Duration) -> Fallible<(Engine, Value)> {
+    pub fn start(config: &Config, limit: Duration) -> Fallible<(Engine, Value)> {
         let open = json!({
             "cmd": "open",
             "engine": config.engine,
@@ -178,7 +164,6 @@ impl Engine {
             "device": config.device,
             "precision": config.precision,
             "beam": config.beam,
-            "everyday": everyday,
         });
         let mut engine = Engine::spawn(config.command()?)?;
         let ready = engine.ask(&open, &[], limit)?;
@@ -257,10 +242,9 @@ impl Engine {
         matches!(self.child.lock().unwrap().try_wait(), Ok(None))
     }
 
-    pub fn names(&mut self, slot: &str, given: &Given, how: &str) -> Fallible<Value> {
+    pub fn names(&mut self, slot: &str, given: &Given) -> Fallible<Value> {
         let said: BTreeMap<_, _> = given.said.iter().cloned().collect();
-        let message =
-            json!({"cmd": "names", "slot": slot, "names": given.names, "said": said, "how": how});
+        let message = json!({"cmd": "names", "slot": slot, "names": given.names, "said": said});
         self.ask(&message, &[], Duration::from_secs(120))
     }
 
@@ -291,10 +275,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_engine_that_hangs_is_ended() {
+        let mut command = Command::new(if cfg!(windows) { "cmd" } else { "sleep" });
+        command.args(if cfg!(windows) {
+            &["/c", "ping -n 60 localhost >nul"][..]
+        } else {
+            &["60"]
+        });
+        let mut engine = Engine::spawn(command).unwrap();
+        let answer = engine.ask(&json!({"cmd": "clip"}), &[], Duration::from_secs(1));
+        assert_eq!(answer.unwrap_err(), "stopped after 1 s");
+        assert!(!engine.alive());
+    }
+
+    #[test]
     fn reads_configurations() {
         let c = Config::parse("clips murmur-rust ../models/nano cuda bfloat16 1 names=1,extra=20");
         let c = c.unwrap();
-        assert!(c.has("names") && !c.has("said") && c.how() == "correct");
+        assert!(c.has("names") && !c.has("said"));
         assert_eq!(c.number("extra"), Ok(Some(20.0)));
         assert_eq!(c.process(), "murmur-rust ../models/nano cuda bfloat16 1");
         let c = Config::parse(" clips  murmur-rust D:/My  models/nano cuda bfloat16 1  - ");
@@ -308,7 +306,7 @@ mod tests {
             ("clips fw m cuda float16 1 names=1,said=1", "nothing else"),
             ("clips fw m cuda float16 x -", "bad beam"),
             ("clips murmur-rust m cuda bfloat16 5 -", "only runs with"),
-            ("clips murmur-nano m cpu bfloat16 1 -", "only runs with"),
+            ("clips murmur-rust m cpu bfloat16 1 -", "only runs with"),
         ] {
             assert!(Config::parse(wrong).unwrap_err().contains(why));
         }

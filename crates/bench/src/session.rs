@@ -11,7 +11,7 @@ use crate::watch::{Watch, peak_memory};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Debug)]
@@ -68,12 +68,13 @@ impl Pause {
     }
 }
 
+/// How long an engine may take to start, and for one phrase.
+const START_LIMIT: Duration = Duration::from_secs(300);
+const CLIP_LIMIT: Duration = Duration::from_secs(60);
+
 /// The running engines, one process for all configurations that differ only in their names.
+#[derive(Default)]
 pub struct Pool {
-    /// Whisper's tokenizer.json, for Murmur's test for everyday words.
-    pub everyday: PathBuf,
-    pub start_limit: Duration,
-    pub clip_limit: Duration,
     engines: HashMap<String, (Engine, Started)>,
 }
 
@@ -85,15 +86,6 @@ struct Started {
 }
 
 impl Pool {
-    pub fn new(everyday: &Path) -> Pool {
-        Pool {
-            everyday: everyday.into(),
-            start_limit: Duration::from_secs(300),
-            clip_limit: Duration::from_secs(60),
-            engines: HashMap::new(),
-        }
-    }
-
     fn start(&mut self, config: &Config, watch: &Watch) -> Fallible<()> {
         let key = config.process();
         if self.engines.get(&key).is_some_and(|e| e.0.alive()) {
@@ -102,7 +94,7 @@ impl Pool {
         self.engines.remove(&key);
         let card_before_mb = watch.card_memory();
         let began = Instant::now();
-        let (engine, _) = Engine::start(config, &self.everyday, self.start_limit)?;
+        let (engine, _) = Engine::start(config, START_LIMIT)?;
         let load_s = began.elapsed().as_secs_f64();
         self.engines.insert(key, (engine, Started { load_s, card_mb: None, card_before_mb }));
         Ok(())
@@ -110,11 +102,6 @@ impl Pool {
 
     fn of(&mut self, config: &Config) -> Fallible<&mut (Engine, Started)> {
         self.engines.get_mut(&config.process()).ok_or_else(|| "the engine is gone".into())
-    }
-
-    /// Ends all engines.
-    pub fn clear(&mut self) {
-        self.engines.clear();
     }
 }
 
@@ -136,9 +123,9 @@ pub struct Plan<'a> {
 
 impl Plan<'_> {
     /// How long a call may take: never past the end of the session.
-    fn limit(&self, most: Duration) -> Duration {
+    fn limit(&self) -> Duration {
         let left = self.until.map(|t| t.saturating_duration_since(Instant::now()));
-        left.map_or(most, |left| left.max(Duration::from_secs(1)).min(most))
+        left.map_or(CLIP_LIMIT, |left| left.max(Duration::from_secs(1)).min(CLIP_LIMIT))
     }
 }
 
@@ -204,11 +191,10 @@ pub fn run(pool: &mut Pool, watch: &Watch, plan: &Plan, out: &mut Results) -> Fa
         let mut ready = || -> Fallible<Value> {
             let names = plan.lists.given(set, &c.config)?;
             pool.start(&c.config, watch)?;
-            let most = pool.clip_limit;
             let (engine, state) = pool.of(&c.config)?;
-            let list = engine.names(&c.name, &names, c.config.how())?;
+            let list = engine.names(&c.name, &names)?;
             for &(r, p) in &warm {
-                engine.clip(&c.name, set.sound(&set.recordings[r].phrases[p]), plan.limit(most))?;
+                engine.clip(&c.name, set.sound(&set.recordings[r].phrases[p]), plan.limit())?;
             }
             if state.card_mb.is_none() {
                 state.card_mb = watch.card_memory();
@@ -246,7 +232,7 @@ pub fn run(pool: &mut Pool, watch: &Watch, plan: &Plan, out: &mut Results) -> Fa
             }
             let c = &plan.contestants[i];
             let sound = set.sound(&set.recordings[r].phrases[p]);
-            let limit = plan.limit(pool.clip_limit);
+            let limit = plan.limit();
             if let Err(error) = pool.of(&c.config).and_then(|e| e.0.clip(&c.name, sound, limit)) {
                 alive[i] = false;
                 errors.push(json!({"event": "error", "name": c.name, "error": clean(&error)}));
@@ -280,8 +266,7 @@ pub fn run(pool: &mut Pool, watch: &Watch, plan: &Plan, out: &mut Results) -> Fa
         // The warm-up phrases come again in the first run, so that one needs them too.
         for (i, c) in plan.contestants.iter().enumerate() {
             if alive[i] {
-                let done =
-                    pool.of(&c.config).and_then(|e| e.0.names(&c.name, &given[i], c.config.how()));
+                let done = pool.of(&c.config).and_then(|e| e.0.names(&c.name, &given[i]));
                 if let Err(error) = done {
                     alive[i] = false;
                     let error = clean(&error);
@@ -305,7 +290,7 @@ pub fn run(pool: &mut Pool, watch: &Watch, plan: &Plan, out: &mut Results) -> Fa
                 let (busy, card) = watch.now();
                 let at = now(true);
                 let began = Instant::now();
-                let limit = plan.limit(pool.clip_limit);
+                let limit = plan.limit();
                 let engine = &mut pool.of(&c.config)?.0;
                 let answer = engine.clip(&c.name, sound, limit);
                 let trip = 1e3 * began.elapsed().as_secs_f64();
