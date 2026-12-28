@@ -1,0 +1,4 @@
+run,words,faster_whisper_errors,murmur_errors
+"short files, default settings",53027,994,861
+"joined files, default settings",53027,1592,843
+"joined files, quickest settings",53027,936,843

@@ -1,14 +1,14 @@
-Made on December 27, 2026 on the test laptop with lab/watch_connections.py and a build of Murmur from
-shortly before the release. Folder names are left out.
+Made on December 28, 2026 on the test laptop with lab/watch_connections.py and Murmur 0.1.0. Folder names are
+left out.
 
     python lab/watch_connections.py --control
 
 Saw 100 of 100 connections that were open for 5 ms each.
-Looked 205 times in 0.7 s, at most 18 ms apart. Exit code of the program: 0.
+Looked 1820 times in 0.7 s, at most 14 ms apart. Exit code of the program: 0.
 
     python lab/watch_connections.py murmur transcribe FILES --output texts.txt
 
 FILES were all 2864 recordings of LibriSpeech dev-other.
 
-Looked 34385 times in 99.4 s, at most 35 ms apart. Exit code of the program: 0.
+Looked 203233 times in 94.0 s, at most 19 ms apart. Exit code of the program: 0.
 Found no TCP connection and no UDP port of this program.

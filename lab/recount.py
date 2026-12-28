@@ -32,8 +32,9 @@ TABLES = {
     "README.md": ["example", "files"],
     "CHANGELOG.md": [],
     "docs/benchmarks.md": [
-        *["dev-other", "dev-clean-2", "dev-clean-2-beam-1"],
-        *["dev-other-joined", "dev-other-joined-batches"],
+        *["test-clean", "test-clean-joined", "test-clean-joined-quickest", "openai"],
+        *["dev-other", "dev-other-beam-1"],
+        *["dev-other-joined", "dev-other-joined-quickest"],
         *["speed", "words", "kinds", "first"],
     ],
     "docs/evidence.md": ["samples", "worst"],
@@ -235,21 +236,24 @@ def everything():
         items = rows(f"check-yourself/{path.name}")
         tables[path.stem] = table(items)
         v[path.stem.replace("-", "_")] = facts(items)
-        if path.stem == "dev-other":
+        if path.stem == "test-clean":
             v["by_chance"] = {f"m{m}": small_samples(items, m) for m in (5, 60)}
+        if path.stem == "dev-other":
             tables["samples"], tables["worst"] = samples(items)
             tables["example"], tables["site-example"] = example(items)
-    joined, batches = v["dev_other_joined"], v["dev_other_joined_batches"]
+    joined, quickest = v["test_clean_joined"], v["test_clean_joined_quickest"]
     v["long"] = dict(
-        minutes=joined["minutes"],
+        hours=joined["minutes"] / 60,
         files=joined["files"],
-        murmur=joined["murmur"]["total"],
-        default=joined["other"]["total"],
-        batches=batches["other"]["total"],
+        murmur=sorted(r["murmur"]["total"] for r in (joined, quickest)),
+        default=joined["other"]["total"] / 60,
+        quickest=quickest["other"]["total"] / 60,
     )
+    v["loading"] = loading()
+    tables["openai"] = openai()
     v["watched"] = watched()
     tables["site-files"] = site_files(v)
-    tables["site-bars"] = site_bars(v["dev_other"])
+    tables["site-bars"] = site_bars(v["test_clean"])
     tables["files"] = files(v)
     return tables, v
 
@@ -302,6 +306,30 @@ def facts(items):
     return found
 
 
+def loading():
+    """The time from starting a program to the text of an 11-second file."""
+    times = rows("loading.csv")
+    return {
+        who: dict(
+            typical=median(float(r[who + "_s"]) for r in times),
+            low=min(float(r[who + "_s"]) for r in times),
+            high=max(float(r[who + "_s"]) for r in times),
+        )
+        for who in ("murmur", "faster_whisper")
+    }
+
+
+def openai():
+    """The word errors of the runs with test-clean, counted with OpenAI's normalizer."""
+    out = ["| | words | faster-whisper | Murmur |", "|---|---|---|---|"]
+    for r in rows("openai-normalizer.csv"):
+        n = int(r["words"])
+        both = [int(r["faster_whisper_errors"]), int(r["murmur_errors"])]
+        cells = " | ".join(f"{x} ({100 * x / n:.2f}%)" for x in both)
+        out.append(f"| {r['run']} | {n} | {cells} |")
+    return "\n".join(out)
+
+
 def watched():
     """The output of watch_connections.py: first the control, then Murmur."""
     text = (RESULTS / "connections.txt").read_text(encoding="utf-8")
@@ -314,7 +342,8 @@ def watched():
 def files(v):
     """For the README: whole files, timed from outside."""
     out = ["| | | faster-whisper | Murmur |", "|---|---|---|---|"]
-    s, j, b = v["dev_other"], v["dev_other_joined"], v["dev_other_joined_batches"]
+    s, j = v["test_clean"], v["test_clean_joined"]
+    q = v["test_clean_joined_quickest"]
     o, m = s["other"], s["murmur"]
     head = f"**{s['files']} short files**, one sentence each"
     out.append(
@@ -323,13 +352,15 @@ def files(v):
     out.append(f"| | 95% within | {o['slow']:.0f} ms | {m['slow']:.0f} ms |")
     out.append(f"| | word errors | {o['share']:.1f}% | {m['share']:.1f}% |")
     o, m = j["other"], j["murmur"]
+    assert round(j["shortest"]) == round(j["longest"])
     head = (
-        f"**{j['files']} long files**, {j['shortest']:.0f} to {j['longest']:.0f} minutes each, "
+        f"**{j['files']} long files**, about {j['longest']:.0f} minutes each, "
         "made by joining sentences"
     )
-    both = f"{o['total']:.0f} s, or {b['other']['total']:.0f} s in batches of 8"
-    out.append(f"| {head} | total time | {both} | {m['total']:.1f} s |")
-    both = f"{o['share']:.1f}%, or {b['other']['share']:.1f}% in batches of 8"
+    low, high = v["long"]["murmur"]
+    both = f"{q['other']['total']:.0f} to {o['total']:.0f} s"
+    out.append(f"| {head} | total time | {both} | {low:.0f} to {high:.0f} s |")
+    both = " to ".join(f"{x:.1f}%" for x in sorted((o["share"], q["other"]["share"])))
     out.append(f"| | word errors | {both} | {m['share']:.1f}% |")
     return "\n".join(out)
 
@@ -369,19 +400,24 @@ def site_bars(s, top=500):
 
 # Sentences that the pages must contain, with the computed values filled in.
 LONG = (
-    "{long[minutes]:.0f} minutes of audiobook sentences, joined into {long[files]} files, in "
-    "{long[murmur]:.0f} seconds, not counting the time to load. faster-whisper needed "
-    "{long[default]:.0f} seconds with its default settings and {long[batches]:.0f} seconds in "
-    "batches of 8"
+    "{long[hours]:.1f} hours of audiobook sentences, joined into {long[files]} files, in "
+    "{long[murmur][1]:.0f} seconds, not counting the time to load. faster-whisper needed "
+    "{long[default]:.1f} minutes with its default settings and {long[quickest]:.1f} minutes with "
+    "the quickest settings that were found"
 )
 MISTAKES = (
-    "about one word in {dev_other[one_in]:.0f} was wrong in audiobooks, and one in "
-    "{unscripted[one_in]} in business calls"
+    "one word in {dev_other[one_in]:.0f} to one in {test_clean[one_in]:.0f} was wrong in "
+    "audiobooks, and one in {unscripted[one_in]} in business calls"
+)
+LOADING = (
+    "{loading[murmur][low]:.1f} to {loading[murmur][high]:.1f} seconds from starting Murmur to the "
+    "text of an 11-second file, and {loading[faster_whisper][low]:.1f} to "
+    "{loading[faster_whisper][high]:.1f} seconds for faster-whisper"
 )
 ENGINE = "the engine alone takes {phrases[low_ms]:.0f} to {phrases[high_ms]:.0f} ms"
 OUTSIDE = (
-    "Murmur was {dev_other[ratio]:.0f} times as fast as faster-whisper on short files, and "
-    "{dev_other_joined_batches[ratio]:.0f} to {dev_other_joined[ratio]:.0f} times as fast on "
+    "Murmur was {test_clean[ratio]:.1f} times as fast as faster-whisper on short files, and "
+    "{test_clean_joined_quickest[ratio]:.1f} to {test_clean_joined[ratio]:.1f} times as fast on "
     "long ones"
 )
 SPLIT = (
@@ -398,12 +434,12 @@ WORSE = (
     "{unscripted[worse]} of them"
 )
 SENTENCES = {
-    "README.md": [LONG, MISTAKES, ENGINE],
+    "README.md": [LONG, MISTAKES, ENGINE, LOADING],
     "CHANGELOG.md": [LONG],
     "docs/benchmarks.md": [
-        *[OUTSIDE, SPLIT, ONCE, WORSE],
+        *[OUTSIDE, SPLIT, ONCE, WORSE, LOADING],
+        "all {test_clean[files]} recordings of LibriSpeech test-clean",
         "all {dev_other[files]} recordings of LibriSpeech dev-other",
-        "all {dev_clean_2[files]} recordings of dev-clean-2",
         "the worst of all {phrases[runs]} single runs",
     ],
     "docs/evidence.md": [
@@ -411,25 +447,25 @@ SENTENCES = {
         "In {by_chance[m5]} of 400 samples of 5 minutes, Murmur made more word errors than "
         "faster-whisper. With 60 minutes this happened in {by_chance[m60]} of 400",
         "For 60 minutes of speech, faster-whisper needed about "
-        "{dev_other[other][hour]:.0f} seconds on the test laptop, and Murmur about "
-        "{dev_other[murmur][hour]:.0f}",
+        "{test_clean[other][hour]:.0f} seconds on the test laptop, and Murmur about "
+        "{test_clean[murmur][hour]:.0f}",
         "Out of all {dev_other[files]}, these are the three",
         "transcribed all {dev_other[files]} recordings of LibriSpeech dev-other while the script "
         "looked {watched[looks]} times in {watched[seconds]:.0f} seconds",
         "it saw {watched[seen]} of 100 connections",
     ],
-    "docs/index.html": [LONG, MISTAKES],
+    "docs/index.html": [LONG, MISTAKES, LOADING],
     "lab/REPORT.md": [
         "Murmur was {phrases[low]:.0f} to {phrases[high]:.0f} times as fast",
-        "On whole files it was {dev_other_joined_batches[ratio]:.0f} to {dev_other[ratio]:.0f} "
+        "On whole files it was {test_clean_joined_quickest[ratio]:.1f} to {test_clean[ratio]:.1f} "
         "times as fast",
     ],
 }
 NOT_CHECKED = """\
 Not checked: the table of other engines in docs/benchmarks.md, which comes from section 15 of the
-report; the report itself, apart from two sentences; the word counts of the business calls, whose
-texts are not published; sizes of files and memory; and any other number in a sentence that is not
-listed in SENTENCES."""
+report; the report itself, apart from two sentences; how busy the processor was; the word counts
+of the business calls, whose texts are not published; sizes of files and memory; and any other
+number in a sentence that is not listed in SENTENCES."""
 A_TIME = r"((?:\d+(?:\.\d+)?(?:-| / | to | and ))*\d+(?:\.\d+)?)(?:\u00a0| )ms\b"
 
 

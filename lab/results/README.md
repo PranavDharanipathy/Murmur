@@ -1,20 +1,33 @@
 # Results
 
-The raw data behind the published numbers. `python lab/recount.py` rebuilds the tables on the pages from the
-first two groups of files, and fails if a page says something else. It also prints what it does not check.
+The raw data behind the published numbers. `python lab/recount.py` rebuilds the tables on the pages from
+these files, and fails if a page says something else. It also prints what it does not check.
 
 ## Whole files, timed from outside
 
-Made on December 27, 2026 with [`check_yourself.py`](../check_yourself.py), in the folder `check-yourself`.
-`python lab/check_yourself.py --recount FILE` prints the table for one of them.
+Made on December 28, 2026 with [`check_yourself.py`](../check_yourself.py) and Murmur 0.1.0, in the folder
+`check-yourself`. `python lab/check_yourself.py --recount FILE` prints the table for one of them.
 
 | file | contents |
 |---|---|
-| `dev-other.csv` | all 2864 recordings of LibriSpeech dev-other, faster-whisper with its default beam of 5 |
-| `dev-clean-2.csv` | all 1089 recordings of dev-clean-2, a small part of LibriSpeech dev-clean, same settings |
-| `dev-clean-2-beam-1.csv` | the same recordings with beam 1 |
-| `dev-other-joined.csv` | the first six readers of dev-other, sorted by name. All sentences of a reader were joined into one long file |
-| `dev-other-joined-batches.csv` | the same files, faster-whisper in batches of 8 |
+| `PLAN.md` | the plan for the runs with test-clean, committed before they were made |
+| `summary.md` | the computer, the settings, and the checksums of the programs and models |
+| `test-clean.csv` | all 2620 recordings of LibriSpeech test-clean, faster-whisper with its default settings |
+| `test-clean-joined.csv` | the same, with all sentences of a reader joined into one file |
+| `test-clean-joined-quickest.csv` | the joined files, faster-whisper with beam 1, batches of 32 and int8_float16 |
+| `dev-other.csv` | all 2864 recordings of LibriSpeech dev-other, default settings |
+| `dev-other-beam-1.csv` | the same recordings, faster-whisper with beam 1 and int8_float16 |
+| `dev-other-joined.csv` | the first six readers of dev-other, sorted by name, joined. Default settings |
+| `dev-other-joined-quickest.csv` | the same files with the quickest settings |
+
+Next to that folder:
+
+| file | contents |
+|---|---|
+| `settings.csv` | the search for the quickest settings, on the joined files of dev-other |
+| `loading.csv` | the time from starting a program to the text of an 11-second file |
+| `load.csv` | for each part of a run: how much of the processor other programs used |
+| `openai-normalizer.csv` | the word errors with test-clean, counted with the rules of the package `openai-whisper` 20250625 |
 
 ## Network connections
 
