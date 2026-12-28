@@ -83,7 +83,7 @@ fn puts_names_in() {
 
 #[test]
 fn a_name_must_fit_the_sound() {
-    // Python put this in without asking
+    // `SoundNames` puts it in without asking
     let list = ["Kaliko".to_string()];
     assert_eq!(SoundNames::new(&list, &[]).fix("Then Calico spoke."), "Then Kaliko spoke.");
     let names = names(&[("Kaliko", &[])]);
@@ -95,7 +95,7 @@ fn a_name_must_fit_the_sound() {
 fn everyday_words_at_a_sentence_start_are_no_names() {
     let list = said(&[("Shiuan", &["she won"]), ("Andi", &[]), ("Wendt", &[])]);
     let listed: Vec<String> = list.iter().map(|n| n.0.clone()).collect();
-    // as Python has it
+    // the earlier ways put names there
     assert_eq!(SoundNames::new(&listed, &list).fix("She won it."), "Shiuan it.");
     let old = Lookalikes::new(&listed, &list, |w: &str| !usual(&w.to_lowercase()));
     assert_eq!(old.find("We left. And we won.", 3)[0].2, "Andi");
@@ -121,7 +121,7 @@ fn contractions_and_i_are_no_names() {
     let names = names(&[("Welle", &[]), ("Kant", &[]), ("Aymar", &["eye mar"]), ("Dawn", &[])]);
     check_quiet(&names, &["Then We'll go.", "They Can't see.", "You Don’t see it."]);
     assert_eq!(fix(&names, "He said I Mar it.", 5.0).text, "He said I Aymar it.");
-    // the old way saw "Can" and "t"
+    // `Lookalikes` sees "Can" and "t"
     let old = Lookalikes::new(&["Kant".to_string()], &[], |_: &str| true);
     assert!(!old.find("they Can't see", 3).is_empty());
 }
@@ -141,7 +141,7 @@ fn accented_letters_belong_to_words() {
         assert_eq!((fixed.text.as_str(), fixed.changes[0].loss), (right, None));
     }
     check_quiet(&list, &["We met Němeček again.", "Zoë's road", "We saw ZOEY."]);
-    // the old way saw "N", "me" and "ek"
+    // an accented letter does not part a word
     let names = names(&[("Mészáros", &["mesarosh"])]);
     assert_eq!(fix(&names, "He met Mészarosz.", 5.0).text, "He met Mészáros.");
 }
@@ -149,7 +149,7 @@ fn accented_letters_belong_to_words() {
 #[test]
 fn numbers_and_titles_stay() {
     let list = [("Kasplo", &[] as &[&str])];
-    // as Python has it
+    // the earlier way took the number away
     let old = NamesStep::new(&said(&list), |w: &str| w == "3");
     assert_eq!(old.fix("We saw 3 casplo there."), "We saw Kasplo there.");
     check(

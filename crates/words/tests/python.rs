@@ -1,4 +1,4 @@
-//! The answers must be those of the Python code this crate was ported from.
+//! The answers must be those of the Python code this crate was translated from.
 //!
 //! python.json has invented cases with Python's answers. Distances are kept as the bits of the
 //! number, so that not even the last digit may differ. WORDS_CASES can name a larger file of the

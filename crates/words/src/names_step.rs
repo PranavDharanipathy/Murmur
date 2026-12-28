@@ -13,8 +13,8 @@
 //! for Nguyen). So a name that sounds like an everyday word stays wrong when the engine writes
 //! that word in lower case: text alone can't tell "ask Rain" from "ask rain".
 //!
-//! `NamesStep` gives Python's answers, its mistakes included, as something to compare with. Programs
-//! should use `correct::Names`.
+//! `NamesStep` is an earlier way, with the same answers as the Python code that this crate was
+//! translated from, mistakes included. Tests compare with it. Programs should use `correct::Names`.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};

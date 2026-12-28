@@ -1,4 +1,4 @@
-//! The Rust engine with its tokenizer and the names a person expects.
+//! Murmur's engine with its tokenizer and the names a person expects.
 
 use crate::path::RATE;
 use crate::texts::{Put, put_again};

@@ -10,8 +10,9 @@
 //! of the spelling. Pronunciations may be two words ("fan shaw"), so two words in a row are tried
 //! as well.
 //!
-//! `SoundNames` and `Lookalikes::find` give Python's answers, their mistakes included, as something to
-//! compare with. Programs should use `correct::Names`.
+//! `SoundNames` and `Lookalikes::find` are earlier ways, with the same answers as the Python code that
+//! this crate was translated from, mistakes included. Tests compare with them. Programs should use
+//! `correct::Names`.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;

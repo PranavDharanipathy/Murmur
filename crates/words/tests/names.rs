@@ -1,4 +1,4 @@
-//! Ported from test_names_step.py and test_sound_names.py in lab/murmur, and tests of names.py.
+//! The earlier ways to put names into a text, and the name lists.
 
 use std::path::Path;
 
