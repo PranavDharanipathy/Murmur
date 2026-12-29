@@ -9,7 +9,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="preload" href="site/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=c6d683b5">
 <link rel="alternate" type="text/plain" href="llms.txt" title="Murmur for language models">
 <meta name="theme-color" content="#f7cf3d" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#15140f" media="(prefers-color-scheme: dark)">
@@ -50,13 +50,33 @@
   "sameAs": "https://github.com/PranavDharanipathy/Murmur"
 }
 </script>
-<script src="site/page.js" defer></script>
+<script src="site/page.js?v=a542eee6" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <a class="name" href="./" rel="home"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 11h4v8H4zM10 5h4v20h-4zM16 9h4v12h-4zM22 21h7v4h-7z"/></svg>Murmur</a>
-  <nav aria-label="On this page">
+<header class="top" id="top">
+  <button type="button" class="name" popovertarget="overview" aria-label="Murmur, features and contents"><span class="swap sign" aria-hidden="true"><svg class="mark" viewBox="0 0 32 32"><path d="M4 11h4v8H4z"/><path d="M10 5h4v20h-4z"/><path d="M16 9h4v12h-4z"/><path d="M22 21h7v4h-7z"/></svg><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></span><span aria-hidden="true">Mu<span class="rm">r</span>mur</span><svg class="caret" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5"/></svg></button>
+  <nav id="overview" class="pane" popover aria-label="Features and contents">
+    <span class="glass" aria-hidden="true"><i></i></span>
+    <div class="inside">
+      <ul class="four">
+        <li><a href="#transcribe"><i class="spot"><b class="p1"></b></i><span class="words"><strong>Transcribe a recording</strong> <code>murmur transcribe</code></span></a></li>
+        <li><a href="#dictate"><i class="spot"><b class="p2"></b></i><span class="words"><strong>Take dictation</strong> <code>murmur dictate</code></span></a></li>
+        <li><a href="#names"><i class="spot"><b class="p3"></b></i><span class="words"><strong>Expect certain names</strong> <code>--names</code></span></a></li>
+        <li><a href="#json"><i class="spot"><b class="p4"></b></i><span class="words"><strong>Feed other programs</strong> <code>--json</code></span></a></li>
+      </ul>
+      <ul class="rest words">
+        <li><a href="#install">Install</a></li>
+        <li><a href="#speed">Speed</a></li>
+        <li><a href="#limits">Will it run on your computer?</a></li>
+        <li><a href="#text">It makes mistakes</a></li>
+        <li><a href="#privacy">Privacy</a></li>
+        <li><a href="#help">If something goes wrong</a></li>
+        <li><a href="https://github.com/PranavDharanipathy/Murmur">GitHub</a></li>
+      </ul>
+    </div>
+  </nav>
+  <nav class="links" id="links" aria-label="On this page">
     <ul>
       <li><a href="#install">Install</a></li>
       <li><a href="#speed">Speed</a></li>
@@ -65,11 +85,37 @@
       <li><a href="https://github.com/PranavDharanipathy/Murmur">GitHub</a></li>
     </ul>
   </nav>
+  <!-- page.js shows the search, because it cannot work without it -->
+  <search class="find" id="find" hidden data-index="site/find.json?v=8665081d">
+    <form class="field" id="field">
+      <label class="unseen" for="ask">Search this site</label>
+      <input type="text" id="ask" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hits">
+      <i class="lip"></i>
+    </form>
+    <button type="button" class="open" id="open" aria-label="Search" aria-expanded="false" aria-controls="field" title="Search (/ or Ctrl+K)"><span class="swap" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 15l6 6M16.5 10a6.5 6.5 0 1 1-13 0a6.5 6.5 0 0 1 13 0z"/></svg><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></span></button>
+    <div class="pane sheet" id="sheet">
+      <span class="glass" aria-hidden="true"><i></i></span>
+      <div class="inside words">
+        <div id="hints">
+          <p class="group">For example</p>
+          <ul>
+            <li><a href="#transcribe">Transcribe a recording</a></li>
+            <li><a href="#limits">Will it run on your computer?</a></li>
+            <li><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/commands.md#exit-codes">Exit codes</a></li>
+            <li><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#if-windows-warns-you">If Windows warns you</a></li>
+          </ul>
+        </div>
+        <div id="hits" role="listbox" aria-label="Results" hidden></div>
+        <div id="notice" hidden></div>
+        <p class="foot"><button type="button" class="plainly" id="slash">Turn off the / key</button></p>
+      </div>
+    </div>
+  </search>
 </header>
 <main>
 <div class="opening">
 
-<section class="first" id="main" tabindex="-1">
+<section class="first" id="main" data-find="price cost free" tabindex="-1">
   <h1><span>Speech</span> <svg viewBox="0 0 690 100" preserveAspectRatio="none" aria-hidden="true"><path d="M2 47h6v5h-6zM12 47h6v6h-6zM22 15h6v70h-6zM32 36h6v28h-6zM42 1h6v98h-6zM52 0h6v100h-6zM62 11h6v78h-6zM72 10h6v80h-6zM82 5h6v91h-6zM92 8h6v84h-6zM102 14h6v73h-6zM112 9h6v82h-6zM122 13h6v74h-6zM132 39h6v23h-6zM142 47h6v7h-6zM152 47h6v7h-6zM162 47h6v7h-6zM172 47h6v6h-6zM182 47h6v6h-6zM192 47h6v6h-6zM202 18h6v65h-6zM212 11h6v79h-6zM222 10h6v80h-6zM232 44h6v12h-6zM242 45h6v10h-6zM252 6h6v88h-6zM262 12h6v76h-6zM272 46h6v8h-6zM282 47h6v6h-6zM292 47h6v6h-6zM302 47h6v6h-6zM312 47h6v6h-6zM322 47h6v7h-6zM332 36h6v29h-6zM342 12h6v75h-6zM352 6h6v88h-6zM362 13h6v75h-6zM372 6h6v88h-6zM382 38h6v24h-6zM392 20h6v60h-6zM402 26h6v49h-6zM412 32h6v35h-6zM422 20h6v60h-6zM432 33h6v35h-6zM442 29h6v43h-6zM452 5h6v89h-6zM462 27h6v45h-6zM472 43h6v13h-6zM482 46h6v8h-6zM492 47h6v7h-6zM502 46h6v7h-6zM512 15h6v70h-6zM522 10h6v81h-6zM532 43h6v13h-6zM542 13h6v73h-6zM552 30h6v41h-6zM562 23h6v53h-6zM572 33h6v35h-6zM582 28h6v44h-6zM592 28h6v44h-6zM602 37h6v26h-6zM612 11h6v78h-6zM622 7h6v85h-6zM632 19h6v62h-6zM642 42h6v16h-6zM652 45h6v10h-6zM662 44h6v12h-6zM672 40h6v19h-6zM682 37h6v26h-6z"/></svg> <span>to text</span> <i></i><span>on</span> <span>your own</span> <span>computer</span></h1>
   <div class="offer">
     <p>Murmur is a free, open-source program that turns recordings and dictation into English text. Your recordings never leave your computer.</p>
@@ -80,12 +126,14 @@
   </div>
 </section>
 </div>
-<section class="wrap heard" id="example" aria-labelledby="h-example">
+<section class="wrap heard" id="example" data-find="demo sample" aria-labelledby="h-example">
+  <!-- The edge of the opening is the start of the recording below: bars 0 to 63 of the first phrase. -->
+  <svg class="seam" viewBox="0 0 640 100" preserveAspectRatio="none" aria-hidden="true"><path d="M2 0h6v4h-6zM12 0h6v4h-6zM22 0h6v5h-6zM32 0h6v5h-6zM42 0h6v6h-6zM52 0h6v5h-6zM62 0h6v6h-6zM72 0h6v6h-6zM82 0h6v7h-6zM92 0h6v6h-6zM102 0h6v5h-6zM112 0h6v5h-6zM122 0h6v7h-6zM132 0h6v35h-6zM142 0h6v59h-6zM152 0h6v73h-6zM162 0h6v72h-6zM172 0h6v75h-6zM182 0h6v74h-6zM192 0h6v39h-6zM202 0h6v27h-6zM212 0h6v25h-6zM222 0h6v14h-6zM232 0h6v11h-6zM242 0h6v7h-6zM252 0h6v7h-6zM262 0h6v11h-6zM272 0h6v75h-6zM282 0h6v100h-6zM292 0h6v95h-6zM302 0h6v96h-6zM312 0h6v100h-6zM322 0h6v100h-6zM332 0h6v100h-6zM342 0h6v100h-6zM352 0h6v100h-6zM362 0h6v100h-6zM372 0h6v100h-6zM382 0h6v100h-6zM392 0h6v38h-6zM402 0h6v34h-6zM412 0h6v81h-6zM422 0h6v79h-6zM432 0h6v82h-6zM442 0h6v83h-6zM452 0h6v85h-6zM462 0h6v77h-6zM472 0h6v67h-6zM482 0h6v79h-6zM492 0h6v75h-6zM502 0h6v18h-6zM512 0h6v15h-6zM522 0h6v10h-6zM532 0h6v8h-6zM542 0h6v28h-6zM552 0h6v87h-6zM562 0h6v96h-6zM572 0h6v99h-6zM582 0h6v89h-6zM592 0h6v73h-6zM602 0h6v75h-6zM612 0h6v67h-6zM622 0h6v65h-6zM632 0h6v69h-6z"/></svg>
   <div class="heard-head">
-    <h2 id="h-example">Eleven seconds,<br>heard and written</h2>
+    <h2 id="h-example" class="k-el">Eleven seconds,<br>heard and written</h2>
     <p>This is an example: a clip from President Kennedy’s 1961 inaugural address, with the text that Murmur writes for it.</p>
   </div>
-  <div class="score" id="score">
+  <div class="wide"><div class="score" id="score">
     <div class="phrase" style="--d:3.2" data-from="0" data-to="3.2" data-start="0.3" data-end="2.15">
       <svg viewBox="0 0 1280 100" preserveAspectRatio="none" aria-hidden="true"><path d="M2 48h5v3h-5zM12 48h5v3h-5zM22 47h5v5h-5zM32 48h5v5h-5zM42 47h5v6h-5zM52 47h5v5h-5zM62 47h5v6h-5zM72 47h5v6h-5zM82 46h5v7h-5zM92 47h5v6h-5zM102 47h5v5h-5zM112 47h5v5h-5zM122 47h5v7h-5zM132 32h5v35h-5zM142 20h5v59h-5zM152 14h5v73h-5zM162 14h5v72h-5zM172 13h5v75h-5zM182 13h5v74h-5zM192 31h5v39h-5zM202 37h5v27h-5zM212 37h5v25h-5zM222 43h5v14h-5zM232 44h5v11h-5zM242 46h5v7h-5zM252 46h5v7h-5zM262 44h5v11h-5zM272 12h5v75h-5zM282 0h5v100h-5zM292 3h5v95h-5zM302 2h5v96h-5zM312 0h5v100h-5zM322 0h5v100h-5zM332 0h5v100h-5zM342 0h5v100h-5zM352 0h5v100h-5zM362 0h5v100h-5zM372 0h5v100h-5zM382 0h5v100h-5zM392 31h5v38h-5zM402 33h5v34h-5zM412 10h5v81h-5zM422 10h5v79h-5zM432 9h5v82h-5zM442 8h5v83h-5zM452 8h5v85h-5zM462 12h5v77h-5zM472 16h5v67h-5zM482 11h5v79h-5zM492 13h5v75h-5zM502 41h5v18h-5zM512 43h5v15h-5zM522 45h5v10h-5zM532 46h5v8h-5zM542 36h5v28h-5zM552 7h5v87h-5zM562 2h5v96h-5zM572 0h5v99h-5zM582 5h5v89h-5zM592 14h5v73h-5zM602 13h5v75h-5zM612 17h5v67h-5zM622 17h5v65h-5zM632 15h5v69h-5zM642 12h5v76h-5zM652 12h5v75h-5zM662 16h5v68h-5zM672 26h5v47h-5zM682 35h5v31h-5zM692 30h5v41h-5zM702 13h5v75h-5zM712 11h5v78h-5zM722 7h5v86h-5zM732 10h5v81h-5zM742 12h5v76h-5zM752 16h5v69h-5zM762 13h5v74h-5zM772 12h5v76h-5zM782 12h5v75h-5zM792 29h5v43h-5zM802 41h5v18h-5zM812 45h5v11h-5zM822 45h5v10h-5zM832 37h5v27h-5zM842 34h5v31h-5zM852 45h5v10h-5zM862 45h5v10h-5zM872 46h5v8h-5zM882 46h5v8h-5zM892 47h5v7h-5zM902 47h5v7h-5zM912 46h5v8h-5zM922 47h5v6h-5zM932 47h5v7h-5zM942 46h5v8h-5zM952 47h5v6h-5zM962 47h5v7h-5zM972 46h5v8h-5zM982 46h5v7h-5zM992 47h5v7h-5zM1002 47h5v7h-5zM1012 47h5v7h-5zM1022 46h5v9h-5zM1032 46h5v7h-5zM1042 46h5v7h-5zM1052 47h5v6h-5zM1062 46h5v7h-5zM1072 46h5v7h-5zM1082 46h5v8h-5zM1092 47h5v7h-5zM1102 46h5v7h-5zM1112 47h5v6h-5zM1122 46h5v8h-5zM1132 47h5v7h-5zM1142 46h5v8h-5zM1152 46h5v8h-5zM1162 47h5v6h-5zM1172 46h5v7h-5zM1182 47h5v7h-5zM1192 46h5v8h-5zM1202 47h5v6h-5zM1212 47h5v6h-5zM1222 47h5v6h-5zM1232 48h5v5h-5zM1242 47h5v7h-5zM1252 47h5v6h-5zM1262 47h5v6h-5zM1272 47h5v5h-5z"/></svg>
       <p><span>And so, my fellow Americans,</span></p>
@@ -102,33 +150,34 @@
       <svg viewBox="0 0 1160 100" preserveAspectRatio="none" aria-hidden="true"><path d="M2 46h5v8h-5zM12 47h5v7h-5zM22 47h5v6h-5zM32 39h5v23h-5zM42 26h5v48h-5zM52 12h5v75h-5zM62 10h5v80h-5zM72 20h5v60h-5zM82 18h5v65h-5zM92 12h5v76h-5zM102 7h5v86h-5zM112 8h5v85h-5zM122 17h5v66h-5zM132 16h5v68h-5zM142 19h5v61h-5zM152 40h5v20h-5zM162 44h5v12h-5zM172 43h5v13h-5zM182 45h5v11h-5zM192 47h5v7h-5zM202 46h5v8h-5zM212 39h5v22h-5zM222 24h5v53h-5zM232 11h5v77h-5zM242 13h5v75h-5zM252 16h5v68h-5zM262 39h5v21h-5zM272 45h5v10h-5zM282 44h5v11h-5zM292 45h5v10h-5zM302 44h5v12h-5zM312 44h5v13h-5zM322 37h5v27h-5zM332 27h5v46h-5zM342 27h5v45h-5zM352 24h5v51h-5zM362 23h5v53h-5zM372 20h5v60h-5zM382 21h5v58h-5zM392 28h5v44h-5zM402 30h5v40h-5zM412 33h5v33h-5zM422 40h5v20h-5zM432 41h5v19h-5zM442 42h5v15h-5zM452 43h5v14h-5zM462 28h5v45h-5zM472 24h5v52h-5zM482 29h5v42h-5zM492 37h5v26h-5zM502 39h5v21h-5zM512 40h5v19h-5zM522 43h5v13h-5zM532 41h5v17h-5zM542 35h5v29h-5zM552 30h5v40h-5zM562 28h5v45h-5zM572 27h5v46h-5zM582 28h5v44h-5zM592 32h5v36h-5zM602 38h5v24h-5zM612 41h5v19h-5zM622 39h5v22h-5zM632 44h5v11h-5zM642 43h5v14h-5zM652 35h5v30h-5zM662 36h5v28h-5zM672 32h5v37h-5zM682 38h5v24h-5zM692 33h5v33h-5zM702 28h5v43h-5zM712 13h5v74h-5zM722 5h5v91h-5zM732 6h5v89h-5zM742 11h5v79h-5zM752 34h5v32h-5zM762 41h5v18h-5zM772 41h5v18h-5zM782 40h5v20h-5zM792 34h5v31h-5zM802 17h5v65h-5zM812 15h5v70h-5zM822 22h5v55h-5zM832 39h5v22h-5zM842 42h5v16h-5zM852 44h5v12h-5zM862 44h5v12h-5zM872 43h5v14h-5zM882 44h5v12h-5zM892 41h5v19h-5zM902 42h5v17h-5zM912 44h5v12h-5zM922 44h5v12h-5zM932 44h5v12h-5zM942 46h5v8h-5zM952 46h5v9h-5zM962 47h5v7h-5zM972 44h5v12h-5zM982 46h5v8h-5zM992 42h5v16h-5zM1002 45h5v11h-5zM1012 46h5v7h-5zM1022 46h5v9h-5zM1032 46h5v9h-5zM1042 42h5v15h-5zM1052 43h5v14h-5zM1062 43h5v15h-5zM1072 44h5v13h-5zM1082 41h5v18h-5zM1092 41h5v18h-5zM1102 39h5v23h-5zM1112 41h5v18h-5zM1122 39h5v21h-5zM1132 39h5v23h-5zM1142 37h5v26h-5zM1152 36h5v29h-5z"/></svg>
       <p><span>ask what you can do for your country.</span></p>
     </div>
-  </div>
+  </div></div>
   <div class="player" id="player">
     <audio id="sound" controls preload="none" src="site/kennedy-1961.mp3" aria-label="The recording, 11 seconds"></audio>
-    <button type="button" class="play" id="play" hidden>Play the recording</button>
+    <button type="button" class="play" id="play" hidden><span class="swap" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4v16l14-8z"/></svg><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></span><span class="word">Play the recording</span></button>
     <input type="range" id="seek" min="0" max="11" step="0.1" value="11" aria-label="Position in the recording" hidden>
     <output id="clock" for="seek" hidden>11.0 s</output>
+    <p class="trouble" id="mute" hidden></p>
   </div>
   <p class="small">The clip is well known and easy, so it says little about your own recordings. The sound and the words were lined up by hand for this page. Murmur itself gives a start and an end time for each piece of speech, not for each word. The recording is in the public domain.</p>
 </section>
 
-<section class="wrap" id="does">
-  <h2>What it does</h2>
+<section class="wrap" id="does" data-find="features">
+  <h2 class="k-wh">What it does</h2>
   <p class="intro">Murmur is a small console program. It needs no account, no Python and no administrator rights.</p>
   <!-- One <li> for each feature: a heading, one paragraph, and an example that really works. -->
   <ul class="features">
-    <li>
+    <li id="transcribe" data-find="file files audio video">
       <div><h3>Transcribe a recording</h3>
       <p>Of any length. Murmur reads WAV files directly, and mp3, m4a, aac, flac, wma and mp4 through Windows. Give it several files at once and it loads only once.</p></div>
       <pre tabindex="0" aria-label="Example command"><code>murmur transcribe talk.mp3 --output talk.txt</code></pre>
     </li>
-    <li>
+    <li id="dictate" data-find="mic voice typing">
       <div><h3>Take dictation</h3>
       <p>The text appears in the console window while you speak. The microphone is off until you press Enter, and off again when you press Enter a second time.</p></div>
       <pre tabindex="0" aria-label="Example command and its first line"><code>murmur dictate
 <span>The microphone is off. Press Enter to start it, or q and Enter to quit.</span></code></pre>
     </li>
-    <li>
+    <li id="names" data-find="vocabulary spelling">
       <div><h3>Expect certain names</h3>
       <p>List the names you expect, with the pronunciation if it is not obvious. Murmur writes one where it hears something that sounds like it. That can also go wrong, so list only names that are likely to come up.</p></div>
       <pre tabindex="0" aria-label="Example of a names file and the command that uses it"><code>murmur transcribe talk.mp3 --names names.txt
@@ -137,7 +186,7 @@
 Kaliko
 Caoimhe = kweeva, keeva</code></pre>
     </li>
-    <li>
+    <li id="json" data-find="timestamps script">
       <div><h3>Feed other programs</h3>
       <p>With <code>--json</code>, each piece of speech is one line of JSON with its start and end in seconds. The meaning of the exit codes will not change.</p></div>
       <pre tabindex="0" aria-label="Example command and its first line of output"><code>murmur transcribe speech.wav --json
@@ -147,57 +196,83 @@ Caoimhe = kweeva, keeva</code></pre>
   <p class="after"><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/commands.md">All commands and options</a></p>
 </section>
 
-<section class="wrap" id="limits">
-  <h2>Will it run on your computer?</h2>
+<section class="wrap" id="limits" data-find="requirements">
+  <h2 class="k-wi">Will it run on your computer?</h2>
   <dl class="fit">
-    <div><dt>Yes, tested</dt><dd>A laptop with Windows 11 and an RTX&nbsp;5070. This is the only computer Murmur has been tested on.</dd></div>
-    <div><dt>It should</dt><dd>Windows 11 with another NVIDIA RTX card of the 30, 40 or 50 series, about 1.3 GB of free memory on the card and driver 525 or newer. Nobody has tried these cards yet.</dd></div>
-    <div><dt>Nobody knows</dt><dd>Windows 10.</dd></div>
-    <div><dt>No</dt><dd>RTX 20 and older, AMD, Intel or Apple graphics, Mac, Linux, or a computer without a graphics card.</dd></div>
+    <div id="tested" data-find=""><dt>Yes, tested</dt><dd>A laptop with Windows 11 and an RTX&nbsp;5070. This is the only computer Murmur has been tested on.</dd></div>
+    <div id="should-run" data-find="gpu vram graphics requirements 3060 3070 3080 3090 4060 4070 4080 4090"><dt>It should</dt><dd>Windows 11 with another NVIDIA RTX card of the 30, 40 or 50 series, about 1.3 GB of free memory on the card and driver 525 or newer. Nobody has tried these cards yet.</dd></div>
+    <div id="windows-10" data-find=""><dt>Nobody knows</dt><dd>Windows 10.</dd></div>
+    <div id="will-not-run" data-find="gpu macos macbook radeon"><dt>No</dt><dd>RTX 20 and older, AMD, Intel or Apple graphics, Mac, Linux, or a computer without a graphics card.</dd></div>
   </dl>
   <div class="more">
-  <h3>How to see which card you have</h3>
-  <p>Press Ctrl+Shift+Esc, open Performance, and look for the name under GPU.</p>
+  <div class="more" id="which-card" data-find="gpu graphics">
+    <h3>How to see which card you have</h3>
+    <p>Press Ctrl+Shift+Esc, open Performance, and look for the name under GPU.</p>
+  </div>
   <h3>Other limits of version 0.1.0</h3>
   <ul class="plain">
-    <li>It only knows English, and it does not tell you who is speaking.</li>
-    <li>Dictation stays in its own console window. It cannot type into other programs.</li>
-    <li>On the test laptop, Windows could not read .ogg, .opus and .aiff files. Convert them to WAV first.</li>
-    <li>The program is not signed, so <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#if-windows-warns-you">Windows may warn you</a> when you start it. If Smart App Control is on, Windows may block it completely.</li>
+    <li id="english-only" data-find="language languages german french spanish speakers">It only knows English, and it does not tell you who is speaking.</li>
+    <li id="own-window" data-find="word browser typing">Dictation stays in its own console window. It cannot type into other programs.</li>
+    <li id="file-types" data-find="format formats">On the test laptop, Windows could not read .ogg, .opus and .aiff files. Convert them to WAV first.</li>
+    <li id="unsigned" data-find="smartscreen signature">The program is not signed, so <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#if-windows-warns-you">Windows may warn you</a> when you start it. If Smart App Control is on, Windows may block it completely.</li>
   </ul>
   </div>
 </section>
 
-<section class="install" id="install">
+<section class="install" id="install" data-find="download setup">
   <div class="wrap">
     <h2>Install it with two commands</h2>
     <ol class="steps">
-      <li>
-        <h3>Install the program</h3>
+      <li id="install-program" data-find="powershell">
+        <h3 id="step-1">Install the program</h3>
         <p>Open the Start menu, type PowerShell, press Enter, and paste this. It adds Murmur to your user folder and your PATH.</p>
-        <div class="cmd"><code>irm https://<wbr>pranavdharanipathy.<wbr>github.io/<wbr>Murmur/<wbr>install.ps1 | iex</code></div>
+        <div class="do">
+          <div class="cmd"><code>irm https://<wbr>pranavdharanipathy.<wbr>github.io/<wbr>Murmur/<wbr>install.ps1 | iex</code></div>
+          <label class="tick"><input type="checkbox" id="did-1" aria-describedby="step-1" autocomplete="off"><span class="box" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.5" pathLength="1"/><path d="M9 18.5l6.5 6.5L27.5 12" pathLength="1"/></svg></span>I have done this</label>
+        </div>
       </li>
-      <li>
-        <h3>Download the speech model</h3>
+      <li id="download-model" data-find="setup">
+        <h3 id="step-2">Download the speech model</h3>
         <p>Setup checks your card, shows what it will download, and asks before it starts: the speech model (922 MB) from GitHub, and NVIDIA’s kernel compiler (76 MB) from PyPI. Saying yes also accepts <a href="https://docs.nvidia.com/cuda/eula/">NVIDIA’s terms</a> for the compiler, and you must be an adult to accept them.</p>
-        <div class="cmd"><code>murmur setup</code></div>
+        <div class="do">
+          <div class="cmd"><code>murmur setup</code></div>
+          <label class="tick"><input type="checkbox" id="did-2" aria-describedby="step-2" autocomplete="off"><span class="box" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.5" pathLength="1"/><path d="M9 18.5l6.5 6.5L27.5 12" pathLength="1"/></svg></span>I have done this</label>
+        </div>
       </li>
-      <li>
-        <h3>Transcribe something</h3>
+      <li id="first-file" data-find="">
+        <h3 id="step-3">Transcribe something</h3>
         <p>Right-click a recording, choose “Copy as path”, and paste it in place of FILE. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#5-transcribe-something">No recording at hand?</a></p>
-        <div class="cmd"><code>murmur transcribe FILE</code></div>
+        <div class="do">
+          <div class="cmd"><code>murmur transcribe FILE</code></div>
+          <label class="tick"><input type="checkbox" id="did-3" aria-describedby="step-3" autocomplete="off"><span class="box" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.5" pathLength="1"/><path d="M9 18.5l6.5 6.5L27.5 12" pathLength="1"/></svg></span>I have done this</label>
+        </div>
       </li>
     </ol>
-    <p class="after">You can <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.ps1">read the install script</a> first, or <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#by-hand-without-the-script">install by hand</a>. The <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md">installation guide</a> explains every step.</p>
-    <details id="agent">
+    <div class="last">
+    <div class="beside">
+    <p>You can <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.ps1">read the install script</a> first, or <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#by-hand-without-the-script">install by hand</a>. The <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md">installation guide</a> explains every step.</p>
+    <details id="agent" data-find="automatic assistant">
       <summary>Let an AI agent install it for you</summary>
       <p>If you use an AI agent that can run commands on your computer, you can give it this:</p>
       <div class="cmd"><code>Install Murmur on this computer. Fetch https://<wbr>raw.<wbr>githubusercontent.com/<wbr>PranavDharanipathy/<wbr>Murmur/<wbr>main/<wbr>docs/<wbr>install.md, read all of it, and follow it. Ask me before you download anything or use the microphone.</code></div>
     </details>
+    <!-- page.js shows these two: how many steps are ticked, and where that is kept -->
+    <p class="count" hidden><span id="count">Tick a step when you have done it</span></p>
+    <p class="kept" id="kept" hidden>Your ticks are kept only in this browser. <button type="button" class="plainly" id="clear">Clear my ticks</button></p>
+    </div>
+    <!-- Murmur's mark, 25 by 20 units. The edge of the band is at y = 21, and what ends there reaches a
+         little further, so that no line of the other colour shows. Each step fills one bar. -->
+    <svg class="giant-mark" viewBox="4 5 25 20" shape-rendering="crispEdges" aria-hidden="true">
+      <path class="above line" d="M4 11h4v8H4zM4.3 11.3v7.4h3.4v-7.4zM10 21V5h4v16h-.3V5.3h-3.4V21zM16 21V9h4v12h-.3V9.3h-3.4V21z"/>
+      <path class="below line" d="M10 21v4h4v-4h-.3v3.7h-3.4V21zM22 21v4h7v-4h-.3v3.7h-6.4V21z"/>
+      <path class="above fill fill-1" d="M4 11h4v8H4z"/><path class="above fill fill-2" d="M10 5h4v16.06h-4z"/><path class="above fill fill-3" d="M16 9h4v12.06h-4z"/>
+      <path class="below fill foot" d="M10 21h4v4h-4z"/><path class="below fill block" d="M22 20.94h7v4.06h-7z"/>
+    </svg>
+    </div>
   </div>
 </section>
 
-<section class="speed" id="speed">
+<section class="speed" id="speed" data-find="fast faster benchmark performance comparison">
   <div class="wrap">
     <h2>5.4 hours of audiobooks in 52 seconds, on one laptop</h2>
     <p class="intro">Murmur transcribed 5.4 hours of audiobook sentences, joined into 40 files, in 52 seconds, not counting the time to load. <a class="whole" href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> needed 6.2 minutes with its default settings and 2.7 minutes with the quickest settings that were found, using its model <span class="whole">large-v3-turbo</span>.</p>
@@ -237,7 +312,7 @@ Caoimhe = kweeva, keeva</code></pre>
     </div>
     <div class="notes">
       <p>Everything was measured on one laptop (RTX 5070 Laptop, Ryzen AI 9 HX 370), so your numbers will differ. Both programs were already loaded and warmed up. Murmur uses a different, smaller model, and most of its accuracy comes from that model. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md#other-engines">Other engines</a> are closer to Murmur in speed than faster-whisper is.</p>
-      <details>
+      <details id="measured" data-find="method accuracy">
         <summary>How this was measured, and what to keep in mind</summary>
         <p>Word errors are words that were replaced, left out or added. Where faster-whisper has two numbers, they come from its default settings and from the quickest ones that were found (batches of 32, beam 1, 8-bit weights). The short files were only measured with the default settings; on other short files faster-whisper took about 18% less time with beam 1 and 8-bit weights, partly perhaps because the computer was less busy. A busy processor slows Murmur down more than faster-whisper.</p>
         <p>Loading comes on top of these times. It took 1.5 to 1.7 seconds from starting Murmur to the text of an 11-second file, and 3.4 to 3.6 seconds for faster-whisper. The first start after a while took longer: 4.6 and 7.6 seconds.</p>
@@ -248,7 +323,7 @@ Caoimhe = kweeva, keeva</code></pre>
   </div>
 </section>
 
-<section class="wrap" id="text">
+<section class="wrap" id="text" data-find="accuracy errors quality wrong">
   <h2>It makes mistakes</h2>
   <p class="intro">In the tests one word in 26 to one in 56 was wrong in audiobooks, and one in ten in business calls. Check anything that matters. Here is a sentence from an audiobook with several names that Murmur got wrong.</p>
   <dl class="sample">
@@ -257,12 +332,17 @@ Caoimhe = kweeva, keeva</code></pre>
 <div><dt>Murmur wrote</dt><dd>A single report of a signaling gun followed, and the troops who were already spread out on different sides of Moscow moved into the city through <mark>Ver, Koluga,</mark> and <mark>Dargomolev</mark> gates.</dd></div>
     <!-- end -->
   </dl>
-  <p class="closeup" aria-hidden="true"><span>d<mark>o</mark>r<mark>o</mark>gom<mark>i</mark>lov</span><span>D<mark>a</mark>rgom<mark>o</mark>l<mark>e</mark>v</span></p>
+  <p class="closeup" aria-hidden="true"><span>d<mark>o</mark>r<mark>o</mark>gom<mark>i</mark>l<mark>o</mark>v</span><span>D<mark>a</mark>rgom<mark>o</mark>l<mark>e</mark>v</span></p>
+  <!-- page.js shows this in place of the two words above -->
+  <div class="wide" id="word" hidden>
+    <div class="word-head"><p id="who">Read aloud</p><button type="button" class="turn" id="turn">Show what Murmur wrote</button></div>
+    <p class="giant" id="giant">dorogomilov</p>
+  </div>
   <p class="small">It is one of <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#what-it-gets-wrong">ten samples</a> that were picked by a fixed rule; most of the others have no mistakes. The recording and the text that was read are from <a href="https://www.openslr.org/12">LibriSpeech</a> (CC BY 4.0), whose texts have no punctuation.</p>
 </section>
 
-<section class="wrap" id="privacy">
-  <h2>Your recordings stay with you</h2>
+<section class="wrap" id="privacy" data-find="offline cookies telemetry tracking internet">
+  <h2 class="k-yo">Your recordings stay with you</h2>
   <p class="intro">Murmur has no server, no account and no telemetry. Only the installer and <code>murmur setup</code> use the network, to download the files they need.</p>
   <table class="net">
     <thead><tr><th scope="col">What you run</th><th scope="col">Network</th><th scope="col">Microphone</th></tr></thead>
@@ -278,11 +358,11 @@ Caoimhe = kweeva, keeva</code></pre>
   <div class="cols">
     <p>When you dictate, the sound stays in memory until its phrase has been transcribed. It is never saved to a file.</p>
     <p>After setup Murmur should work without the network, but nobody has tried it offline yet. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#use-it-offline">How far this has been tested</a>.</p>
-    <p>This website has no cookies and no trackers. GitHub hosts it and logs the IP addresses of visitors. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/privacy.md">Every connection, and everything that is stored</a>.</p>
+    <p>This website has no cookies and no trackers. If you tick the installation steps, your browser keeps the ticks until you clear them. GitHub hosts it and logs the IP addresses of visitors. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/privacy.md">Every connection, and everything that is stored</a>.</p>
   </div>
 </section>
 
-<section class="wrap" id="help">
+<section class="wrap" id="help" data-find="problem error remove uninstall support">
   <h2>If something goes wrong, ask the doctor</h2>
   <p class="intro"><code>murmur doctor</code> checks your system and transcribes a short test recording. If a line says WRONG, the next line tells you what to do. On the test laptop it prints this:</p>
 <pre class="doctor" tabindex="0" role="region" aria-label="Output of murmur doctor">ok     murmur       0.1.0
@@ -296,9 +376,9 @@ Murmur works.</pre>
   <p class="after">Still stuck? See <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/troubleshooting.md">troubleshooting</a>, or ask in the <a href="https://github.com/PranavDharanipathy/Murmur/discussions">discussions</a>. To remove Murmur, <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#uninstall">uninstall it</a> with two commands.</p>
 </section>
 
-<section class="wrap" id="contribute">
+<section class="wrap" id="contribute" data-find="contributing developers">
   <h2>Help bring it to more computers</h2>
-  <div class="lead-job">
+  <div class="lead-job" id="try-it" data-find="report test">
     <h3>Try it on your RTX card</h3>
     <p>This is the most useful thing right now. Install Murmur on a card of the 30, 40 or 50 series and <a href="https://github.com/PranavDharanipathy/Murmur/issues/new?template=3-hardware.yml">report how it went</a>, even if it did not start. It should take about ten minutes.</p>
   </div>
@@ -312,7 +392,7 @@ Murmur works.</pre>
 
 </main>
 
-<footer>
+<footer id="credits" data-find="licence license open source author">
   <div class="wrap">
     <h2>Licence and credits</h2>
     <div class="credits">
