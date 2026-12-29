@@ -45,6 +45,8 @@ The owner chose these three. They stay exactly as they are until the owner chang
   shape, and never a text, a thin line, a ring or a small mark. On Charcoal it may be all of these: 9.6.
 - Text has a contrast of at least 4.5. Controls, rings, focus marks and shapes with a meaning have at least 3. This
   holds in light and dark, and on glass over whatever lies behind it. Measure it in the page after a change.
+- Selected text is lime with Charcoal on it, and the other way round where the ground is already lime. In a
+  high-contrast theme of Windows the user's own colours come first; look at the page in it too, light and dark.
 - The values stand at the start of `style.css`. They are also in `index.html` (`theme-color`), `favicon.svg`,
   `favicon.ico` and `card.png`, the picture for shared links.
 

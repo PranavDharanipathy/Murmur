@@ -85,7 +85,12 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-::selection { background: var(--lime); color: var(--charcoal); }
+/* Selected text turns to the other of the two colours where the ground is lime */
+::selection { background: var(--sel, var(--lime)); color: var(--sel-ink, var(--charcoal)); }
+.top, .opening, .install, .lost, .phrase span { --sel: var(--box); --sel-ink: var(--box-in); }
+.go, .skip, .install .found { --sel: var(--box-in); --sel-ink: var(--box); }
+.cmd, .sample mark, .closeup mark { --sel: var(--lime); --sel-ink: var(--charcoal); }
+mark, .giant.wrote, .found { --sel: var(--charcoal); --sel-ink: var(--lime); }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar) + 1rem); }
 body { margin: 0; overflow-wrap: break-word; background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.55 "Instrument Sans", "Instrument Stand-in", "Segoe UI", system-ui, sans-serif; }
 h1, h2, h3, p, ul, ol, dl, dd, pre { margin: 0; padding: 0; }
@@ -314,6 +319,12 @@ button.name { cursor: pointer; }
   .glass i::before { -webkit-backdrop-filter: blur(16px) saturate(1.5) contrast(.6) brightness(.7); backdrop-filter: blur(16px) saturate(1.5) contrast(.6) brightness(.7); }
 }
 @media (prefers-contrast: more) { .pane { box-shadow: 0 0 0 2px var(--g-ink); --g-soft: var(--g-ink); } }
+/* The colours of a high-contrast theme. The waves of the example keep their own, on a filled ground. */
+@media (forced-colors: active) {
+  .first h1 svg, .lost h1 svg { fill: CanvasText; }
+  .phrase svg { forced-color-adjust: none; fill: var(--charcoal) !important; background-color: var(--rest) !important; }
+  .sample mark, .closeup mark { color: CanvasText !important; }
+}
 @media (forced-colors: active) { .pane { background: Canvas; color: CanvasText; border: 2px solid CanvasText; box-shadow: none; } }
 @media (forced-colors: active) { #overview { border: 2px solid CanvasText; } #overview li a:is(:hover, :focus-visible), .pane li a:is(:hover, :focus-visible), #hits [aria-selected="true"] a { forced-color-adjust: none; background: Highlight; color: HighlightText; } #overview li a:is(:hover, :focus-visible) *, #hits [aria-selected="true"] a * { color: HighlightText; } #hits [aria-selected="true"] a mark { background: HighlightText; color: Highlight; } }
 
@@ -509,6 +520,7 @@ details p { margin-block: .6rem 1rem; }
 .track { position: relative; height: 1.6rem; margin-top: .3rem; }
 .track i { position: absolute; inset: 0 auto 0 0; background: var(--rest); }
 .track i:first-child { opacity: .68; }
+.track i:last-child { box-shadow: 2px 0 var(--night); }   /* a gap where the median ends */
 .pair .small { margin-top: 1.3rem; }
 .numbers { width: 100%; font-size: min(1em, 5.4vw); border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .numbers caption { text-align: left; font-size: clamp(1.3rem, 1.15rem + .55vw, 1.75rem); line-height: 1.2; font-weight: 520; padding-bottom: .5rem; }
