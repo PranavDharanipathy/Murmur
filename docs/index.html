@@ -8,10 +8,11 @@
 <link rel="canonical" href="https://pranavdharanipathy.github.io/Murmur/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="32x32">
-<link rel="stylesheet" href="style.css">
+<link rel="preload" href="site/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=ebb7c67c">
 <link rel="alternate" type="text/plain" href="llms.txt" title="Murmur for language models">
-<meta name="theme-color" content="#e9efeb" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b1b15" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7cf3d" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15140f" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Murmur">
 <meta property="og:title" content="Murmur: free speech to text on your own computer">
@@ -19,14 +20,14 @@
 <meta property="og:url" content="https://pranavdharanipathy.github.io/Murmur/">
 <meta property="og:image" content="https://pranavdharanipathy.github.io/Murmur/card.png">
 <meta property="og:image:type" content="image/png">
-<meta property="og:image:width" content="1280">
-<meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="Murmur. Speech to text on your own computer. A waveform, with threads running from each phrase to its words.">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Murmur. Speech to text on your own computer. A waveform stands in the sentence between the words speech and to text.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Murmur: free speech to text on your own computer">
 <meta name="twitter:description" content="Transcribes audio files and takes dictation on Windows PCs with an NVIDIA RTX card. Your recordings never leave your computer.">
 <meta name="twitter:image" content="https://pranavdharanipathy.github.io/Murmur/card.png">
-<meta name="twitter:image:alt" content="Murmur. Speech to text on your own computer. A waveform, with threads running from each phrase to its words.">
+<meta name="twitter:image:alt" content="Murmur. Speech to text on your own computer. A waveform stands in the sentence between the words speech and to text.">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -49,101 +50,250 @@
   "sameAs": "https://github.com/PranavDharanipathy/Murmur"
 }
 </script>
+<script src="site/page.js?v=07ad599c" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="wrap top">
-  <a class="name" href="./"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9h10M5 13h6M1 17h14M4 21h8"/><path d="M17 9c5 0 5 7 9 7M15 13c5 0 6 3 11 3M19 17c3 0 4-1 7-1M16 21c5 0 5-5 10-5"/><path class="t" d="M26 16h5"/></svg>Murmur</a>
-  <nav aria-label="On this page">
+<header class="top" id="top">
+  <button type="button" class="name" popovertarget="overview" aria-label="Murmur, features and contents"><span class="swap sign" aria-hidden="true"><svg class="mark" viewBox="0 0 32 32"><path d="M4 11h4v8H4z"/><path d="M10 5h4v20h-4z"/><path d="M16 9h4v12h-4z"/><path d="M22 21h7v4h-7z"/></svg><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></span><span aria-hidden="true">Mu<span class="rm">r</span>mur</span><svg class="caret" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5"/></svg></button>
+  <nav id="overview" class="pane" popover aria-label="Features and contents">
+    <span class="glass" aria-hidden="true"><i></i></span>
+    <div class="inside">
+      <ul class="four">
+        <li><a href="#transcribe"><i class="spot"><b class="p1"></b></i><span class="words"><strong>Transcribe a recording</strong> <code>murmur transcribe</code></span></a></li>
+        <li><a href="#dictate"><i class="spot"><b class="p2"></b></i><span class="words"><strong>Take dictation</strong> <code>murmur dictate</code></span></a></li>
+        <li><a href="#names"><i class="spot"><b class="p3"></b></i><span class="words"><strong>Expect certain names</strong> <code>--names</code></span></a></li>
+        <li><a href="#json"><i class="spot"><b class="p4"></b></i><span class="words"><strong>Feed other programs</strong> <code>--json</code></span></a></li>
+      </ul>
+      <ul class="rest words">
+        <li><a href="#install">Install</a></li>
+        <li><a href="#speed">Speed</a></li>
+        <li><a href="#limits">Will it run on your computer?</a></li>
+        <li><a href="#text">It makes mistakes</a></li>
+        <li><a href="#privacy">Privacy</a></li>
+        <li><a href="#help">If something goes wrong</a></li>
+        <li><a href="https://github.com/PranavDharanipathy/Murmur">GitHub</a></li>
+      </ul>
+    </div>
+  </nav>
+  <nav class="links" id="links" aria-label="On this page">
     <ul>
+      <li><a href="#install">Install</a></li>
       <li><a href="#speed">Speed</a></li>
       <li><a href="#limits">Limits</a></li>
       <li><a href="#privacy">Privacy</a></li>
-      <li><a href="#contribute">Contribute</a></li>
       <li><a href="https://github.com/PranavDharanipathy/Murmur">GitHub</a></li>
     </ul>
   </nav>
+  <!-- page.js shows the search, because it cannot work without it -->
+  <search class="find" id="find" hidden data-index="site/find.json?v=b9610cfa">
+    <form class="field" id="field">
+      <label class="unseen" for="ask">Search this site</label>
+      <input type="text" id="ask" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hits">
+      <i class="lip"></i>
+    </form>
+    <button type="button" class="open" id="open" aria-label="Search" aria-expanded="false" aria-controls="field" title="Search (/ or Ctrl+K)"><span class="swap" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 15l6 6M16.5 10a6.5 6.5 0 1 1-13 0a6.5 6.5 0 0 1 13 0z"/></svg><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></span></button>
+    <div class="pane sheet" id="sheet">
+      <span class="glass" aria-hidden="true"><i></i></span>
+      <div class="inside words">
+        <div id="hints">
+          <p class="group">For example</p>
+          <ul>
+            <li><a href="#transcribe">Transcribe a recording</a></li>
+            <li><a href="#limits">Will it run on your computer?</a></li>
+            <li><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/commands.md#exit-codes">Exit codes</a></li>
+            <li><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#if-windows-warns-you">If Windows warns you</a></li>
+          </ul>
+        </div>
+        <div id="hits" role="listbox" aria-label="Results" hidden></div>
+        <div id="notice" hidden></div>
+        <p class="foot"><button type="button" class="plainly" id="slash">Turn off the / key</button></p>
+      </div>
+    </div>
+  </search>
 </header>
+<main>
+<div class="opening">
 
-<main id="main">
-<div class="wrap first">
-  <div>
-    <h1>Speech to text on your own computer</h1>
-    <p class="lead">Murmur is a free, open-source program for Windows PCs with an NVIDIA RTX card. It transcribes audio files and takes dictation, in English. Your recordings and your text never leave your computer.</p>
-    <p class="needs"><strong>You need</strong> Windows 11 and an NVIDIA RTX card of the 30, 40 or 50 series. So far Murmur has only been tested on one computer, a laptop with an RTX&nbsp;5070.</p>
-    <ol class="steps">
-      <li><span>1. Install the program. Open the Start menu, type PowerShell, press Enter, and paste this:</span>
-        <div class="cmd"><code>irm https://<wbr>pranavdharanipathy.<wbr>github.io/Murmur/<wbr><span>install.ps1 | iex</span></code></div></li>
-      <li><span>2. Download the speech model and NVIDIA’s kernel compiler, about 1 GB. Murmur asks first. Saying yes also accepts <a href="https://docs.nvidia.com/cuda/eula/">NVIDIA’s terms</a>, and you must be an adult to accept them.</span>
-        <div class="cmd"><code>murmur setup</code></div></li>
-      <li><span>3. Transcribe a recording. Right-click the file, choose “Copy as path”, and paste it in place of FILE. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#5-transcribe-something">No recording at hand?</a></span>
-        <div class="cmd"><code>murmur transcribe FILE</code></div></li>
-    </ol>
-    <p class="under">You can <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.ps1">read the install script</a> first, or <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#by-hand-without-the-script">install by hand</a>. The <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md">installation guide</a> explains every step.</p>
+<section class="first" id="main" data-find="price cost free" tabindex="-1">
+  <h1><span>Speech</span> <svg viewBox="0 0 690 100" preserveAspectRatio="none" aria-hidden="true"><path d="M2 47h6v5h-6zM12 47h6v6h-6zM22 15h6v70h-6zM32 36h6v28h-6zM42 1h6v98h-6zM52 0h6v100h-6zM62 11h6v78h-6zM72 10h6v80h-6zM82 5h6v91h-6zM92 8h6v84h-6zM102 14h6v73h-6zM112 9h6v82h-6zM122 13h6v74h-6zM132 39h6v23h-6zM142 47h6v7h-6zM152 47h6v7h-6zM162 47h6v7h-6zM172 47h6v6h-6zM182 47h6v6h-6zM192 47h6v6h-6zM202 18h6v65h-6zM212 11h6v79h-6zM222 10h6v80h-6zM232 44h6v12h-6zM242 45h6v10h-6zM252 6h6v88h-6zM262 12h6v76h-6zM272 46h6v8h-6zM282 47h6v6h-6zM292 47h6v6h-6zM302 47h6v6h-6zM312 47h6v6h-6zM322 47h6v7h-6zM332 36h6v29h-6zM342 12h6v75h-6zM352 6h6v88h-6zM362 13h6v75h-6zM372 6h6v88h-6zM382 38h6v24h-6zM392 20h6v60h-6zM402 26h6v49h-6zM412 32h6v35h-6zM422 20h6v60h-6zM432 33h6v35h-6zM442 29h6v43h-6zM452 5h6v89h-6zM462 27h6v45h-6zM472 43h6v13h-6zM482 46h6v8h-6zM492 47h6v7h-6zM502 46h6v7h-6zM512 15h6v70h-6zM522 10h6v81h-6zM532 43h6v13h-6zM542 13h6v73h-6zM552 30h6v41h-6zM562 23h6v53h-6zM572 33h6v35h-6zM582 28h6v44h-6zM592 28h6v44h-6zM602 37h6v26h-6zM612 11h6v78h-6zM622 7h6v85h-6zM632 19h6v62h-6zM642 42h6v16h-6zM652 45h6v10h-6zM662 44h6v12h-6zM672 40h6v19h-6zM682 37h6v26h-6z"/></svg> <span>to text</span> <i></i><span>on</span> <span>your own</span> <span>computer</span></h1>
+  <div class="offer">
+    <p>Murmur is a free, open-source program that turns recordings and dictation into English text. Your recordings never leave your computer.</p>
+    <div>
+      <a class="go" href="#install">Install Murmur</a>
+      <p class="needs">For Windows 11 with an NVIDIA RTX 30, 40 or 50 card. Tested on one computer so far, a laptop with an RTX&nbsp;5070.</p>
+    </div>
   </div>
-  <figure class="picture">
-    <svg viewBox="0 0 660 762" role="img" aria-labelledby="pic-t"><title id="pic-t">The loudness of a recording, drawn from top to bottom. Threads connect the sound of each phrase to its text: And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.</title><defs><linearGradient id="turn" gradientUnits="userSpaceOnUse" x1="100" y1="0" x2="322" y2="0"><stop offset="0" class="g0"/><stop offset="1" class="g1"/></linearGradient></defs><path class="hush" d="M94.8 14h2.4M92.7 17.4h6.6M91.5 20.8h9.1M91.7 24.2h8.7M91 27.6h10M90.7 170.4h10.5M90.5 173.8h11M90.4 177.2h11.3M90.3 180.6h11.3M90.7 184h10.6M90.2 187.4h11.7M90.9 190.8h10.2M90.6 194.2h10.7M90.5 197.6h11M91.1 201h9.7M90.7 204.4h10.7M90 207.8h12.1M90.9 211.2h10.3M90.8 214.6h10.3M91.2 218h9.6M91.4 221.4h9.3M90.9 224.8h10.2M91.2 228.2h9.7M90.5 316.6h11M90.4 320h11.1M90.9 323.4h10.2M90.6 326.8h10.9M90.8 330.2h10.5M90.5 333.6h11.1M90.6 337h10.8M91.1 340.4h9.9M91.4 343.8h9.3M90.8 347.2h10.3M90.5 350.6h10.9M90 354h12.1M90.7 357.4h10.5M90.1 360.8h11.9M90 364.2h12.1M90.7 367.6h10.6M90.2 371h11.6M89.6 374.4h12.7M87.7 534.2h16.6M89.1 537.6h13.8M89.8 541h12.3M90.2 544.4h11.6M89.6 547.8h12.7M90.6 551.2h10.8M90.5 554.6h11.1M90.3 558h11.4M89.7 561.4h12.6M89 734.8h14M89.1 738.2h13.7M85.5 741.6h21M85 745h21.9M82 748.4h28.1M79.1 751.8h33.8M77.7 755.2h36.6M73.7 758.6h44.5"/><g class="p p1"><path class="voice" d="M91.6 31h8.8M76.9 34.4h38.2M42 37.8h107.9M32 41.2h128M47.7 44.6h96.6M75.3 48h41.5M85.9 51.4h20.2M89.7 54.8h12.7"/><path class="thread" d="M103.4 31C190.6 31 195.4 48.02 262 48.02H323.2M118.1 34.4C197.2 34.4 201.6 48.30 262 48.30H339.4M153 37.8C212.9 37.8 216.2 48.58 262 48.58H355.7M163 41.2C217.5 41.2 220.4 48.86 262 48.86H371.9M147.3 44.6C210.4 44.6 213.8 49.14 262 49.14H371.9M119.7 48C198 48 202.3 49.42 262 49.42H355.7M109.1 51.4C193.2 51.4 197.8 49.70 262 49.70H339.4M105.3 54.8C191.5 54.8 196.2 49.98 262 49.98H323.2"/><text x="262" y="36">And so,</text></g><g class="p p2"><path class="voice" d="M61.6 58.2h68.8M12.2 61.6h167.5M8.2 65h175.5M8 68.4h176M8 71.8h176M8 75.2h176M34.2 78.6h123.7M44.5 82h102.9M26.6 85.4h138.7M23.8 88.8h144.5M32.7 92.2h126.7M35.2 95.6h121.6M83.3 99h25.5M88.4 102.4h15.2M41.8 105.8h108.3M13.4 109.2h165.1M26.6 112.6h138.8M35.6 116h120.8M37.5 119.4h116.9M31.8 122.8h128.4M48.7 126.2h94.6M68.5 129.6h55M31.1 133h129.7M22.7 136.4h146.6M32.7 139.8h126.6M32.3 143.2h127.4M44.1 146.6h103.8M84.9 150h22.1M80.9 153.4h30.2M80.4 156.8h31.2M89.5 160.2h13M90.3 163.6h11.5M89.9 167h12.2"/><path class="thread" d="M133.4 58.2C204.1 58.2 208 123.09 262 123.09H412.3M182.8 61.6C226.3 61.6 228.7 123.27 262 123.27H423M186.8 65C228.1 65 230.4 123.45 262 123.45H433.7M187 68.4C228.2 68.4 230.5 123.64 262 123.64H444.5M187 71.8C228.2 71.8 230.5 123.82 262 123.82H455.2M187 75.2C228.2 75.2 230.5 124.00 262 124.00H465.9M160.8 78.6C216.5 78.6 219.5 124.18 262 124.18H476.7M150.5 82C211.8 82 215.2 124.36 262 124.36H487.4M168.4 85.4C219.9 85.4 222.7 124.55 262 124.55H498.1M171.2 88.8C221.2 88.8 223.9 124.73 262 124.73H508.9M162.3 92.2C217.2 92.2 220.1 124.91 262 124.91H519.6M159.8 95.6C216 95.6 219.1 125.09 262 125.09H530.3M111.7 99C194.4 99 198.9 125.27 262 125.27H541.1M106.6 102.4C192.1 102.4 196.7 125.45 262 125.45H551.8M153.2 105.8C213 105.8 216.3 125.64 262 125.64H562.5M181.6 109.2C225.8 109.2 228.2 125.82 262 125.82H573.3M168.4 112.6C219.9 112.6 222.7 126.00 262 126.00H584M159.4 116C215.8 116 218.9 126.18 262 126.18H573.3M157.5 119.4C215 119.4 218.1 126.36 262 126.36H562.5M163.2 122.8C217.5 122.8 220.5 126.55 262 126.55H551.8M146.3 126.2C209.9 126.2 213.4 126.73 262 126.73H541.1M126.5 129.6C201 129.6 205.1 126.91 262 126.91H530.3M163.9 133C217.8 133 220.8 127.09 262 127.09H519.6M172.3 136.4C221.6 136.4 224.3 127.27 262 127.27H508.9M162.3 139.8C217.1 139.8 220.1 127.45 262 127.45H498.1M162.7 143.2C217.3 143.2 220.3 127.64 262 127.64H487.4M150.9 146.6C212 146.6 215.3 127.82 262 127.82H476.7M110.1 150C193.6 150 198.2 128.00 262 128.00H465.9M114.1 153.4C195.4 153.4 199.9 128.18 262 128.18H455.2M114.6 156.8C195.7 156.8 200.1 128.36 262 128.36H444.5M105.5 160.2C191.6 160.2 196.3 128.55 262 128.55H433.7M104.7 163.6C191.2 163.6 195.9 128.73 262 128.73H423M105.1 167C191.4 167 196.1 128.91 262 128.91H412.3"/><text x="262" y="113">my fellow Americans,</text></g><g class="p p3"><path class="voice" d="M90.8 231.6h10.4M81.5 235h29M44.4 238.4h103.2M35.7 241.8h120.7M25.2 245.2h141.6M25.8 248.6h140.5M25.1 252h141.7M25.9 255.4h140.1M47.1 258.8h97.9M82.4 262.2h27.3M88.4 265.6h15.2M89.5 269h13M89.5 272.4h13M89.6 275.8h12.7M90.4 279.2h11.2M87.7 282.6h16.6M66.9 286h58.3M29 289.4h133.9M18.2 292.8h155.5M26.3 296.2h139.4M30.3 299.6h131.5M54.8 303h82.4M88.3 306.4h15.5M89.6 309.8h12.8M89.1 313.2h13.8"/><path class="thread" d="M104.2 231.6C191 231.6 195.7 284.12 262 284.12H313M113.5 235C195.2 235 199.6 284.36 262 284.36H317.7M150.6 238.4C211.9 238.4 215.2 284.60 262 284.60H322.5M159.3 241.8C215.8 241.8 218.9 284.84 262 284.84H327.2M169.8 245.2C220.5 245.2 223.3 285.08 262 285.08H332M169.2 248.6C220.3 248.6 223 285.32 262 285.32H336.7M169.9 252C220.5 252 223.3 285.56 262 285.56H341.5M169.1 255.4C220.2 255.4 223 285.80 262 285.80H346.2M147.9 258.8C210.7 258.8 214.1 286.04 262 286.04H351M112.6 262.2C194.8 262.2 199.3 286.28 262 286.28H355.7M106.6 265.6C192.1 265.6 196.7 286.52 262 286.52H360.5M105.5 269C191.6 269 196.3 286.76 262 286.76H365.2M105.5 272.4C191.6 272.4 196.3 287.00 262 287.00H370M105.4 275.8C191.5 275.8 196.2 287.24 262 287.24H365.2M104.6 279.2C191.2 279.2 195.9 287.48 262 287.48H360.5M107.3 282.6C192.4 282.6 197 287.72 262 287.72H355.7M128.1 286C201.8 286 205.8 287.96 262 287.96H351M166 289.4C218.8 289.4 221.7 288.20 262 288.20H346.2M176.8 292.8C223.6 292.8 226.2 288.44 262 288.44H341.5M168.7 296.2C220 296.2 222.8 288.68 262 288.68H336.7M164.7 299.6C218.2 299.6 221.2 288.92 262 288.92H332M140.2 303C207.2 303 210.9 289.16 262 289.16H327.2M106.7 306.4C192.1 306.4 196.8 289.40 262 289.40H322.5M105.4 309.8C191.5 309.8 196.2 289.64 262 289.64H317.7M105.9 313.2C191.8 313.2 196.4 289.88 262 289.88H313"/><text x="262" y="274">ask not</text></g><g class="p p4"><path class="voice" d="M90.7 377.8h10.6M66.8 381.2h58.4M31.3 384.6h129.3M44.3 388h103.3M83.5 391.4h25M84.8 394.8h22.5M68.1 398.2h55.8M21.6 401.6h148.9M26.9 405h138.2M50 408.4h91.9M86.7 411.8h18.6M85.2 415.2h21.7M57.2 418.6h77.7M19.5 422h153.1M48 425.4h96M83.4 428.8h25.2M87.6 432.2h16.8M69.9 435.6h52.1M44.2 439h103.5M49.4 442.4h93.2M71.4 445.8h49.3M77.9 449.2h36.2"/><path class="thread" d="M104.3 377.8C191 377.8 195.8 448.14 262 448.14H392.1M128.2 381.2C201.8 381.2 205.8 448.41 262 448.41H405.8M163.7 384.6C217.8 384.6 220.7 448.68 262 448.68H419.5M150.7 388C211.9 388 215.2 448.95 262 448.95H433.2M111.5 391.4C194.3 391.4 198.8 449.23 262 449.23H447M110.2 394.8C193.7 394.8 198.3 449.50 262 449.50H460.6M126.9 398.2C201.2 398.2 205.3 449.77 262 449.77H474.4M173.4 401.6C222.1 401.6 224.8 450.05 262 450.05H488M168.1 405C219.7 405 222.6 450.32 262 450.32H501.8M145 408.4C209.3 408.4 212.8 450.59 262 450.59H515.5M108.3 411.8C192.8 411.8 197.4 450.86 262 450.86H529.1M109.8 415.2C193.5 415.2 198.1 451.14 262 451.14H529.1M137.8 418.6C206.1 418.6 209.9 451.41 262 451.41H515.5M175.5 422C223.1 422 225.7 451.68 262 451.68H501.8M147 425.4C210.2 425.4 213.7 451.95 262 451.95H488M111.6 428.8C194.3 428.8 198.8 452.23 262 452.23H474.4M107.4 432.2C192.4 432.2 197.1 452.50 262 452.50H460.6M125.1 435.6C200.4 435.6 204.5 452.77 262 452.77H447M150.8 439C211.9 439 215.3 453.05 262 453.05H433.2M145.6 442.4C209.6 442.4 213.1 453.32 262 453.32H419.5M123.6 445.8C199.7 445.8 203.9 453.59 262 453.59H405.8M117.1 449.2C196.8 449.2 201.1 453.86 262 453.86H392.1"/><text x="262" y="438">what your country</text></g><g class="p p5"><path class="voice" d="M85.6 452.6h20.9M55.5 456h80.9M62.2 459.4h67.6M78 462.8h36M81.7 466.2h28.7M70.2 469.6h51.7M44.3 473h103.4M50.6 476.4h90.8M67.2 479.8h57.6M81.8 483.2h28.3M85.7 486.6h20.6M63.4 490h65.2M67.9 493.4h56.2M77.3 496.8h37.5M59.2 500.2h73.6M23.5 503.6h144.9M16.9 507h158.2M30.5 510.4h131M54.1 513.8h83.8M58.4 517.2h75.2M69.3 520.6h53.4M81.9 524h28.3M86 527.4h20M88.9 530.8h14.3"/><path class="thread" d="M109.4 452.6C193.3 452.6 197.9 496.12 262 496.12H371.7M139.5 456C206.9 456 210.5 496.38 262 496.38H382.4M132.8 459.4C203.9 459.4 207.7 496.62 262 496.62H393M117 462.8C196.8 462.8 201.1 496.88 262 496.88H403.6M113.3 466.2C195.1 466.2 199.6 497.12 262 497.12H414.2M124.8 469.6C200.3 469.6 204.4 497.38 262 497.38H424.9M150.7 473C211.9 473 215.2 497.62 262 497.62H435.5M144.4 476.4C209.1 476.4 212.6 497.88 262 497.88H446.1M127.8 479.8C201.6 479.8 205.6 498.12 262 498.12H456.8M113.2 483.2C195 483.2 199.5 498.38 262 498.38H467.4M109.3 486.6C193.3 486.6 197.9 498.62 262 498.62H478.1M131.6 490C203.3 490 207.2 498.88 262 498.88H488.7M127.1 493.4C201.3 493.4 205.3 499.12 262 499.12H488.7M117.7 496.8C197.1 496.8 201.4 499.38 262 499.38H478.1M135.8 500.2C205.2 500.2 209 499.62 262 499.62H467.4M171.5 503.6C221.3 503.6 224 499.88 262 499.88H456.8M178.1 507C224.2 507 226.8 500.12 262 500.12H446.1M164.5 510.4C218.1 510.4 221.1 500.38 262 500.38H435.5M140.9 513.8C207.5 513.8 211.1 500.62 262 500.62H424.9M136.6 517.2C205.6 517.2 209.3 500.88 262 500.88H414.2M125.7 520.6C200.7 520.6 204.7 501.12 262 501.12H403.6M113.1 524C195 524 199.5 501.38 262 501.38H393M109 527.4C193.1 527.4 197.7 501.62 262 501.62H382.4M106.1 530.8C191.9 530.8 196.5 501.88 262 501.88H371.7"/><text x="262" y="486">can do for you,</text></g><g class="p p6"><path class="voice" d="M90.4 564.8h11.1M85.1 568.2h21.9M46.7 571.6h98.7M37.8 575h116.4M34.8 578.4h122.4M23.2 581.8h145.6M38.4 585.2h115.2M67 588.6h58.1M86.1 592h19.7M89.1 595.4h13.7M83.9 598.8h24.1M39.5 602.2h113.1M40.3 605.6h111.4M84.3 609h23.5M87.4 612.4h17.2M86.2 615.8h19.6M65 619.2h62M55.1 622.6h81.8M47.5 626h96.9M56.8 629.4h78.5"/><path class="thread" d="M104.6 564.8C191.2 564.8 195.9 624.34 262 624.34H356.5M109.9 568.2C193.6 568.2 198.1 624.62 262 624.62H367.4M148.3 571.6C210.9 571.6 214.3 624.90 262 624.90H378.3M157.2 575C214.8 575 218 625.18 262 625.18H389.2M160.2 578.4C216.2 578.4 219.2 625.46 262 625.46H400.1M171.8 581.8C221.4 581.8 224.1 625.74 262 625.74H411M156.6 585.2C214.6 585.2 217.7 626.02 262 626.02H421.9M128 588.6C201.7 588.6 205.7 626.30 262 626.30H432.8M108.9 592C193.1 592 197.7 626.58 262 626.58H443.7M105.9 595.4C191.7 595.4 196.4 626.86 262 626.86H454.6M111.1 598.8C194.1 598.8 198.6 627.14 262 627.14H454.6M155.5 602.2C214.1 602.2 217.3 627.42 262 627.42H443.7M154.7 605.6C213.7 605.6 216.9 627.70 262 627.70H432.8M110.7 609C193.9 609 198.5 627.98 262 627.98H421.9M107.6 612.4C192.5 612.4 197.2 628.26 262 628.26H411M108.8 615.8C193.1 615.8 197.7 628.54 262 628.54H400.1M130 619.2C202.6 619.2 206.6 628.82 262 628.82H389.2M139.9 622.6C207.1 622.6 210.7 629.10 262 629.10H378.3M147.5 626C210.5 626 213.9 629.38 262 629.38H367.4M138.2 629.4C206.3 629.4 210 629.66 262 629.66H356.5"/><text x="262" y="614">ask what you</text></g><g class="p p7"><path class="voice" d="M67.4 632.8h57.3M80.2 636.2h31.6M84.9 639.6h22.2M56.7 643h78.7M68.8 646.4h54.5M79.7 649.8h32.7M85.6 653.2h20.8M65.9 656.6h60.1M57.3 660h77.4M62.3 663.4h67.4M79.2 666.8h33.5M83.6 670.2h24.8M76.3 673.6h39.4M70.6 677h50.8M73 680.4h46M43.8 683.8h104.4M18.5 687.2h154.9M48 690.6h96M81.8 694h28.4M76.8 697.4h38.4M40.4 700.8h111.3M65.2 704.2h61.7M84.2 707.6h23.6M86 711h20M83 714.4h26M84.1 717.8h23.8M87.1 721.2h17.9M89.3 724.6h13.5M88.2 728h15.6M85.7 731.4h20.7"/><path class="thread" d="M127.6 632.8C201.5 632.8 205.6 672.10 262 672.10H436.2M114.8 636.2C195.8 636.2 200.2 672.30 262 672.30H449.9M110.1 639.6C193.6 639.6 198.2 672.50 262 672.50H463.5M138.3 643C206.3 643 210.1 672.70 262 672.70H477.1M126.2 646.4C200.9 646.4 205 672.90 262 672.90H490.8M115.3 649.8C196 649.8 200.4 673.10 262 673.10H504.4M109.4 653.2C193.3 653.2 197.9 673.30 262 673.30H518.1M129.1 656.6C202.2 656.6 206.2 673.50 262 673.50H531.7M137.7 660C206.1 660 209.8 673.70 262 673.70H545.3M132.7 663.4C203.8 663.4 207.7 673.90 262 673.90H559M115.8 666.8C196.2 666.8 200.6 674.10 262 674.10H572.6M111.4 670.2C194.2 670.2 198.7 674.30 262 674.30H586.3M118.7 673.6C197.5 673.6 201.8 674.50 262 674.50H599.9M124.4 677C200.1 677 204.2 674.70 262 674.70H613.5M122 680.4C199 680.4 203.2 674.90 262 674.90H627.2M151.2 683.8C212.1 683.8 215.5 675.10 262 675.10H627.2M176.5 687.2C223.5 687.2 226.1 675.30 262 675.30H613.5M147 690.6C210.2 690.6 213.7 675.50 262 675.50H599.9M113.2 694C195 694 199.5 675.70 262 675.70H586.3M118.2 697.4C197.3 697.4 201.6 675.90 262 675.90H572.6M154.6 700.8C213.7 700.8 216.9 676.10 262 676.10H559M129.8 704.2C202.5 704.2 206.5 676.30 262 676.30H545.3M110.8 707.6C194 707.6 198.5 676.50 262 676.50H531.7M109 711C193.1 711 197.7 676.70 262 676.70H518.1M112 714.4C194.5 714.4 199 676.90 262 676.90H504.4M110.9 717.8C194 717.8 198.5 677.10 262 677.10H490.8M107.9 721.2C192.7 721.2 197.3 677.30 262 677.30H477.1M105.7 724.6C191.7 724.6 196.4 677.50 262 677.50H463.5M106.8 728C192.2 728 196.8 677.70 262 677.70H449.9M109.3 731.4C193.3 731.4 197.9 677.90 262 677.90H436.2"/><text x="262" y="662">can do for your country.</text></g></svg>
-    <figcaption>An 11-second clip from President Kennedy’s 1961 inaugural address, drawn from its loudness, with the text that Murmur writes for it. <code>murmur doctor</code> uses this clip to test the installation.</figcaption>
-  </figure>
+</section>
 </div>
+<section class="wrap heard" id="example" data-find="demo sample" aria-labelledby="h-example">
+  <!-- The edge of the opening is the start of the recording below: bars 0 to 63 of the first phrase. -->
+  <svg class="seam" viewBox="0 0 640 100" preserveAspectRatio="none" aria-hidden="true"><path d="M2 0h6v4h-6zM12 0h6v4h-6zM22 0h6v5h-6zM32 0h6v5h-6zM42 0h6v6h-6zM52 0h6v5h-6zM62 0h6v6h-6zM72 0h6v6h-6zM82 0h6v7h-6zM92 0h6v6h-6zM102 0h6v5h-6zM112 0h6v5h-6zM122 0h6v7h-6zM132 0h6v35h-6zM142 0h6v59h-6zM152 0h6v73h-6zM162 0h6v72h-6zM172 0h6v75h-6zM182 0h6v74h-6zM192 0h6v39h-6zM202 0h6v27h-6zM212 0h6v25h-6zM222 0h6v14h-6zM232 0h6v11h-6zM242 0h6v7h-6zM252 0h6v7h-6zM262 0h6v11h-6zM272 0h6v75h-6zM282 0h6v100h-6zM292 0h6v95h-6zM302 0h6v96h-6zM312 0h6v100h-6zM322 0h6v100h-6zM332 0h6v100h-6zM342 0h6v100h-6zM352 0h6v100h-6zM362 0h6v100h-6zM372 0h6v100h-6zM382 0h6v100h-6zM392 0h6v38h-6zM402 0h6v34h-6zM412 0h6v81h-6zM422 0h6v79h-6zM432 0h6v82h-6zM442 0h6v83h-6zM452 0h6v85h-6zM462 0h6v77h-6zM472 0h6v67h-6zM482 0h6v79h-6zM492 0h6v75h-6zM502 0h6v18h-6zM512 0h6v15h-6zM522 0h6v10h-6zM532 0h6v8h-6zM542 0h6v28h-6zM552 0h6v87h-6zM562 0h6v96h-6zM572 0h6v99h-6zM582 0h6v89h-6zM592 0h6v73h-6zM602 0h6v75h-6zM612 0h6v67h-6zM622 0h6v65h-6zM632 0h6v69h-6z"/></svg>
+  <div class="heard-head">
+    <h2 id="h-example" class="k-el">Eleven seconds,<br>heard and written</h2>
+    <p>This is an example: a clip from President Kennedy’s 1961 inaugural address, with the text that Murmur writes for it.</p>
+  </div>
+  <div class="wide"><div class="score" id="score">
+    <div class="phrase" style="--d:3.2" data-from="0" data-to="3.2" data-start="0.3" data-end="2.15">
+      <svg viewBox="0 0 1280 100" preserveAspectRatio="none" aria-hidden="true"><path d="M2 48h5v3h-5zM12 48h5v3h-5zM22 47h5v5h-5zM32 48h5v5h-5zM42 47h5v6h-5zM52 47h5v5h-5zM62 47h5v6h-5zM72 47h5v6h-5zM82 46h5v7h-5zM92 47h5v6h-5zM102 47h5v5h-5zM112 47h5v5h-5zM122 47h5v7h-5zM132 32h5v35h-5zM142 20h5v59h-5zM152 14h5v73h-5zM162 14h5v72h-5zM172 13h5v75h-5zM182 13h5v74h-5zM192 31h5v39h-5zM202 37h5v27h-5zM212 37h5v25h-5zM222 43h5v14h-5zM232 44h5v11h-5zM242 46h5v7h-5zM252 46h5v7h-5zM262 44h5v11h-5zM272 12h5v75h-5zM282 0h5v100h-5zM292 3h5v95h-5zM302 2h5v96h-5zM312 0h5v100h-5zM322 0h5v100h-5zM332 0h5v100h-5zM342 0h5v100h-5zM352 0h5v100h-5zM362 0h5v100h-5zM372 0h5v100h-5zM382 0h5v100h-5zM392 31h5v38h-5zM402 33h5v34h-5zM412 10h5v81h-5zM422 10h5v79h-5zM432 9h5v82h-5zM442 8h5v83h-5zM452 8h5v85h-5zM462 12h5v77h-5zM472 16h5v67h-5zM482 11h5v79h-5zM492 13h5v75h-5zM502 41h5v18h-5zM512 43h5v15h-5zM522 45h5v10h-5zM532 46h5v8h-5zM542 36h5v28h-5zM552 7h5v87h-5zM562 2h5v96h-5zM572 0h5v99h-5zM582 5h5v89h-5zM592 14h5v73h-5zM602 13h5v75h-5zM612 17h5v67h-5zM622 17h5v65h-5zM632 15h5v69h-5zM642 12h5v76h-5zM652 12h5v75h-5zM662 16h5v68h-5zM672 26h5v47h-5zM682 35h5v31h-5zM692 30h5v41h-5zM702 13h5v75h-5zM712 11h5v78h-5zM722 7h5v86h-5zM732 10h5v81h-5zM742 12h5v76h-5zM752 16h5v69h-5zM762 13h5v74h-5zM772 12h5v76h-5zM782 12h5v75h-5zM792 29h5v43h-5zM802 41h5v18h-5zM812 45h5v11h-5zM822 45h5v10h-5zM832 37h5v27h-5zM842 34h5v31h-5zM852 45h5v10h-5zM862 45h5v10h-5zM872 46h5v8h-5zM882 46h5v8h-5zM892 47h5v7h-5zM902 47h5v7h-5zM912 46h5v8h-5zM922 47h5v6h-5zM932 47h5v7h-5zM942 46h5v8h-5zM952 47h5v6h-5zM962 47h5v7h-5zM972 46h5v8h-5zM982 46h5v7h-5zM992 47h5v7h-5zM1002 47h5v7h-5zM1012 47h5v7h-5zM1022 46h5v9h-5zM1032 46h5v7h-5zM1042 46h5v7h-5zM1052 47h5v6h-5zM1062 46h5v7h-5zM1072 46h5v7h-5zM1082 46h5v8h-5zM1092 47h5v7h-5zM1102 46h5v7h-5zM1112 47h5v6h-5zM1122 46h5v8h-5zM1132 47h5v7h-5zM1142 46h5v8h-5zM1152 46h5v8h-5zM1162 47h5v6h-5zM1172 46h5v7h-5zM1182 47h5v7h-5zM1192 46h5v8h-5zM1202 47h5v6h-5zM1212 47h5v6h-5zM1222 47h5v6h-5zM1232 48h5v5h-5zM1242 47h5v7h-5zM1252 47h5v6h-5zM1262 47h5v6h-5zM1272 47h5v5h-5z"/></svg>
+      <p><span>And so, my fellow Americans,</span></p>
+    </div>
+    <div class="phrase" style="--d:2.1" data-from="3.2" data-to="5.3" data-start="3.25" data-end="4.3">
+      <svg viewBox="0 0 840 100" preserveAspectRatio="none" aria-hidden="true"><path d="M2 46h5v8h-5zM12 46h5v7h-5zM22 46h5v8h-5zM32 34h5v32h-5zM42 25h5v51h-5zM52 15h5v71h-5zM62 16h5v67h-5zM72 14h5v73h-5zM82 8h5v85h-5zM92 8h5v83h-5zM102 10h5v80h-5zM112 10h5v80h-5zM122 10h5v79h-5zM132 10h5v80h-5zM142 8h5v84h-5zM152 11h5v79h-5zM162 12h5v77h-5zM172 28h5v44h-5zM182 39h5v22h-5zM192 43h5v15h-5zM202 43h5v14h-5zM212 47h5v6h-5zM222 45h5v10h-5zM232 46h5v8h-5zM242 46h5v8h-5zM252 46h5v8h-5zM262 45h5v10h-5zM272 47h5v6h-5zM282 47h5v7h-5zM292 47h5v6h-5zM302 46h5v8h-5zM312 44h5v11h-5zM322 41h5v18h-5zM332 20h5v61h-5zM342 11h5v79h-5zM352 9h5v81h-5zM362 7h5v86h-5zM372 3h5v94h-5zM382 7h5v86h-5zM392 12h5v77h-5zM402 8h5v84h-5zM412 10h5v81h-5zM422 17h5v66h-5zM432 36h5v28h-5zM442 44h5v13h-5zM452 47h5v7h-5zM462 46h5v8h-5zM472 46h5v7h-5zM482 45h5v9h-5zM492 46h5v7h-5zM502 46h5v8h-5zM512 47h5v6h-5zM522 47h5v6h-5zM532 46h5v7h-5zM542 47h5v6h-5zM552 47h5v6h-5zM562 47h5v7h-5zM572 47h5v7h-5zM582 46h5v7h-5zM592 47h5v6h-5zM602 46h5v7h-5zM612 47h5v7h-5zM622 47h5v7h-5zM632 47h5v6h-5zM642 47h5v6h-5zM652 47h5v7h-5zM662 47h5v6h-5zM672 47h5v6h-5zM682 46h5v7h-5zM692 47h5v7h-5zM702 47h5v7h-5zM712 46h5v7h-5zM722 47h5v7h-5zM732 46h5v9h-5zM742 47h5v6h-5zM752 46h5v7h-5zM762 46h5v8h-5zM772 46h5v8h-5zM782 46h5v7h-5zM792 46h5v8h-5zM802 47h5v6h-5zM812 47h5v7h-5zM822 46h5v8h-5zM832 47h5v7h-5z"/></svg>
+      <p><span>ask not</span></p>
+    </div>
+    <div class="phrase" style="--d:2.8" data-from="5.3" data-to="8.1" data-start="5.4" data-end="7.6">
+      <svg viewBox="0 0 1120 100" preserveAspectRatio="none" aria-hidden="true"><path d="M2 45h5v9h-5zM12 46h5v7h-5zM22 47h5v7h-5zM32 47h5v7h-5zM42 36h5v29h-5zM52 28h5v43h-5zM62 11h5v77h-5zM72 8h5v85h-5zM82 11h5v78h-5zM92 32h5v36h-5zM102 41h5v18h-5zM112 45h5v11h-5zM122 43h5v14h-5zM132 43h5v15h-5zM142 37h5v26h-5zM152 27h5v45h-5zM162 5h5v90h-5zM172 1h5v98h-5zM182 7h5v86h-5zM192 12h5v75h-5zM202 18h5v64h-5zM212 24h5v52h-5zM222 43h5v13h-5zM232 45h5v10h-5zM242 43h5v14h-5zM252 43h5v14h-5zM262 41h5v19h-5zM272 15h5v70h-5zM282 1h5v98h-5zM292 7h5v85h-5zM302 12h5v75h-5zM312 34h5v33h-5zM322 42h5v17h-5zM332 42h5v16h-5zM342 45h5v9h-5zM352 45h5v11h-5zM362 41h5v19h-5zM372 29h5v43h-5zM382 21h5v59h-5zM392 18h5v63h-5zM402 20h5v60h-5zM412 25h5v50h-5zM422 33h5v33h-5zM432 36h5v28h-5zM442 36h5v28h-5zM452 44h5v12h-5zM462 45h5v11h-5zM472 43h5v14h-5zM482 22h5v56h-5zM492 20h5v60h-5zM502 26h5v47h-5zM512 32h5v36h-5zM522 38h5v23h-5zM532 40h5v19h-5zM542 40h5v20h-5zM552 42h5v17h-5zM562 37h5v25h-5zM572 31h5v38h-5zM582 20h5v60h-5zM592 19h5v62h-5zM602 23h5v54h-5zM612 26h5v48h-5zM622 28h5v45h-5zM632 37h5v27h-5zM642 40h5v20h-5zM652 42h5v17h-5zM662 43h5v14h-5zM672 44h5v11h-5zM682 31h5v38h-5zM692 27h5v45h-5zM702 30h5v41h-5zM712 37h5v25h-5zM722 40h5v21h-5zM732 38h5v24h-5zM742 30h5v39h-5zM752 24h5v52h-5zM762 11h5v78h-5zM772 4h5v92h-5zM782 4h5v92h-5zM792 6h5v89h-5zM802 9h5v81h-5zM812 16h5v69h-5zM822 22h5v57h-5zM832 28h5v44h-5zM842 27h5v47h-5zM852 26h5v49h-5zM862 33h5v34h-5zM872 34h5v32h-5zM882 40h5v20h-5zM892 43h5v14h-5zM902 42h5v15h-5zM912 44h5v12h-5zM922 45h5v9h-5zM932 46h5v8h-5zM942 44h5v12h-5zM952 45h5v10h-5zM962 46h5v9h-5zM972 46h5v9h-5zM982 46h5v8h-5zM992 46h5v9h-5zM1002 46h5v8h-5zM1012 46h5v9h-5zM1022 46h5v8h-5zM1032 46h5v9h-5zM1042 47h5v6h-5zM1052 46h5v8h-5zM1062 46h5v9h-5zM1072 47h5v6h-5zM1082 47h5v7h-5zM1092 46h5v8h-5zM1102 46h5v8h-5zM1112 46h5v7h-5z"/></svg>
+      <p><span>what your country can do for you,</span></p>
+    </div>
+    <div class="phrase" style="--d:2.9" data-from="8.1" data-to="11" data-start="8.15" data-end="10.45">
+      <svg viewBox="0 0 1160 100" preserveAspectRatio="none" aria-hidden="true"><path d="M2 46h5v8h-5zM12 47h5v7h-5zM22 47h5v6h-5zM32 39h5v23h-5zM42 26h5v48h-5zM52 12h5v75h-5zM62 10h5v80h-5zM72 20h5v60h-5zM82 18h5v65h-5zM92 12h5v76h-5zM102 7h5v86h-5zM112 8h5v85h-5zM122 17h5v66h-5zM132 16h5v68h-5zM142 19h5v61h-5zM152 40h5v20h-5zM162 44h5v12h-5zM172 43h5v13h-5zM182 45h5v11h-5zM192 47h5v7h-5zM202 46h5v8h-5zM212 39h5v22h-5zM222 24h5v53h-5zM232 11h5v77h-5zM242 13h5v75h-5zM252 16h5v68h-5zM262 39h5v21h-5zM272 45h5v10h-5zM282 44h5v11h-5zM292 45h5v10h-5zM302 44h5v12h-5zM312 44h5v13h-5zM322 37h5v27h-5zM332 27h5v46h-5zM342 27h5v45h-5zM352 24h5v51h-5zM362 23h5v53h-5zM372 20h5v60h-5zM382 21h5v58h-5zM392 28h5v44h-5zM402 30h5v40h-5zM412 33h5v33h-5zM422 40h5v20h-5zM432 41h5v19h-5zM442 42h5v15h-5zM452 43h5v14h-5zM462 28h5v45h-5zM472 24h5v52h-5zM482 29h5v42h-5zM492 37h5v26h-5zM502 39h5v21h-5zM512 40h5v19h-5zM522 43h5v13h-5zM532 41h5v17h-5zM542 35h5v29h-5zM552 30h5v40h-5zM562 28h5v45h-5zM572 27h5v46h-5zM582 28h5v44h-5zM592 32h5v36h-5zM602 38h5v24h-5zM612 41h5v19h-5zM622 39h5v22h-5zM632 44h5v11h-5zM642 43h5v14h-5zM652 35h5v30h-5zM662 36h5v28h-5zM672 32h5v37h-5zM682 38h5v24h-5zM692 33h5v33h-5zM702 28h5v43h-5zM712 13h5v74h-5zM722 5h5v91h-5zM732 6h5v89h-5zM742 11h5v79h-5zM752 34h5v32h-5zM762 41h5v18h-5zM772 41h5v18h-5zM782 40h5v20h-5zM792 34h5v31h-5zM802 17h5v65h-5zM812 15h5v70h-5zM822 22h5v55h-5zM832 39h5v22h-5zM842 42h5v16h-5zM852 44h5v12h-5zM862 44h5v12h-5zM872 43h5v14h-5zM882 44h5v12h-5zM892 41h5v19h-5zM902 42h5v17h-5zM912 44h5v12h-5zM922 44h5v12h-5zM932 44h5v12h-5zM942 46h5v8h-5zM952 46h5v9h-5zM962 47h5v7h-5zM972 44h5v12h-5zM982 46h5v8h-5zM992 42h5v16h-5zM1002 45h5v11h-5zM1012 46h5v7h-5zM1022 46h5v9h-5zM1032 46h5v9h-5zM1042 42h5v15h-5zM1052 43h5v14h-5zM1062 43h5v15h-5zM1072 44h5v13h-5zM1082 41h5v18h-5zM1092 41h5v18h-5zM1102 39h5v23h-5zM1112 41h5v18h-5zM1122 39h5v21h-5zM1132 39h5v23h-5zM1142 37h5v26h-5zM1152 36h5v29h-5z"/></svg>
+      <p><span>ask what you can do for your country.</span></p>
+    </div>
+  </div></div>
+  <div class="player" id="player">
+    <audio id="sound" controls preload="none" src="site/kennedy-1961.mp3" aria-label="The recording, 11 seconds"></audio>
+    <button type="button" class="play" id="play" hidden><span class="swap" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4v16l14-8z"/></svg><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></span><span class="word">Play the recording</span></button>
+    <input type="range" id="seek" min="0" max="11" step="0.1" value="11" aria-label="Position in the recording" hidden>
+    <output id="clock" for="seek" hidden>11.0 s</output>
+    <p class="trouble" id="mute" hidden></p>
+  </div>
+  <p class="small">The clip is well known and easy, so it says little about your own recordings. The sound and the words were lined up by hand for this page. Murmur itself gives a start and an end time for each piece of speech, not for each word. The recording is in the public domain.</p>
+</section>
 
-<section class="rule" id="does">
-  <div class="wrap">
-    <h2>What it does</h2>
-    <p class="intro">Murmur is a small console program. It needs no account, no Python and no administrator rights.</p>
-    <dl class="does">
-      <div><dt>murmur transcribe FILE</dt><dd>Transcribes a recording of any length. It reads WAV files directly, and mp3, m4a, aac, flac, wma and mp4 through Windows. With <code>--json</code>, each piece of text comes with its start and end time.</dd></div>
-      <div><dt>murmur dictate</dt><dd>Writes in the console window while you speak. The microphone is off until you press Enter, and off again when you press Enter a second time.</dd></div>
-      <div><dt>--names FILE</dt><dd>Helps both commands spell the names you expect. The file has one name per line, with the pronunciation if needed: <code>Caoimhe = kweeva</code></dd></div>
-      <div><dt>murmur doctor</dt><dd>Checks your system, transcribes a short test recording, and tells you what to do if something is wrong.</dd></div>
-      <div><dt>murmur uninstall</dt><dd>Deletes the files that Murmur downloaded and created. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#uninstall">How to remove the program too</a>.</dd></div>
-    </dl>
-    <figure class="shown">
-      <figcaption>The output of <code>murmur doctor</code> on the test laptop:</figcaption>
-<pre tabindex="0" role="region" aria-label="Output of murmur doctor">ok     murmur       0.1.0
-ok     windows      Windows 11, build 26300
-ok     card         NVIDIA GeForce RTX 5070 Laptop GPU, 8123 MB, sm_120, driver 617.42 (CUDA 13.4)
-ok     card memory  7013 MB free, Murmur needs 1300
-ok     model        all files are correct, in %LOCALAPPDATA%\Murmur\model
-ok     compiler     NVRTC 12.9, all files are correct
-ok     test         transcribed 11 s of speech in 32 ms, after loading for 1.6 s
-Murmur works.</pre>
-    </figure>
+<section class="wrap" id="does" data-find="features">
+  <h2 class="k-wh">What it does</h2>
+  <p class="intro">Murmur is a small console program. It needs no account, no Python and no administrator rights.</p>
+  <!-- One <li> for each feature: a heading, one paragraph, and an example that really works. -->
+  <ul class="features">
+    <li id="transcribe" data-find="file files audio video">
+      <div><h3>Transcribe a recording</h3>
+      <p>Of any length. Murmur reads WAV files directly, and mp3, m4a, aac, flac, wma and mp4 through Windows. Give it several files at once and it loads only once.</p></div>
+      <pre tabindex="0" aria-label="Example command"><code>murmur transcribe talk.mp3 --output talk.txt</code></pre>
+    </li>
+    <li id="dictate" data-find="mic voice typing">
+      <div><h3>Take dictation</h3>
+      <p>The text appears in the console window while you speak. The microphone is off until you press Enter, and off again when you press Enter a second time.</p></div>
+      <pre tabindex="0" aria-label="Example command and its first line"><code>murmur dictate
+<span>The microphone is off. Press Enter to start it, or q and Enter to quit.</span></code></pre>
+    </li>
+    <li id="names" data-find="vocabulary spelling">
+      <div><h3>Expect certain names</h3>
+      <p>List the names you expect, with the pronunciation if it is not obvious. Murmur writes one where it hears something that sounds like it. That can also go wrong, so list only names that are likely to come up.</p></div>
+      <pre tabindex="0" aria-label="Example of a names file and the command that uses it"><code>murmur transcribe talk.mp3 --names names.txt
+
+<span>names.txt</span>
+Kaliko
+Caoimhe = kweeva, keeva</code></pre>
+    </li>
+    <li id="json" data-find="timestamps script">
+      <div><h3>Feed other programs</h3>
+      <p>With <code>--json</code>, each piece of speech is one line of JSON with its start and end in seconds. The meaning of the exit codes will not change.</p></div>
+      <pre tabindex="0" aria-label="Example command and its first line of output"><code>murmur transcribe speech.wav --json
+<span>{"end":11.0,"file":"speech.wav","schema":1,"start":0.35,"text":"And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.","type":"segment"}</span></code></pre>
+    </li>
+  </ul>
+  <p class="after"><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/commands.md">All commands and options</a></p>
+</section>
+
+<section class="wrap" id="limits" data-find="requirements">
+  <h2 class="k-wi">Will it run on your computer?</h2>
+  <dl class="fit">
+    <div id="tested" data-find="work support 5070"><dt>Yes, tested</dt><dd>A laptop with Windows 11 and an RTX&nbsp;5070. This is the only computer Murmur has been tested on.</dd></div>
+    <div id="should-run" data-find="gpu vram graphics requirements work support compatible 3050 3060 3070 3080 3090 4050 4060 4070 4080 4090 5050 5060 5070 5080 5090 ti super"><dt>It should</dt><dd>Windows 11 with another NVIDIA RTX card of the 30, 40 or 50 series, about 1.3 GB of free memory on the card and driver 525 or newer. Nobody has tried these cards yet.</dd></div>
+    <div id="windows-10" data-find="work support windows 10"><dt>Nobody knows</dt><dd>Windows 10.</dd></div>
+    <div id="will-not-run" data-find="gpu work support compatible amd radeon intel arc apple mac macos macbook linux cpu gtx 1050 1060 1070 1080 1650 1660 2050 2060 2070 2080"><dt>No</dt><dd>RTX 20 and older, AMD, Intel or Apple graphics, Mac, Linux, or a computer without a graphics card.</dd></div>
+  </dl>
+  <div class="more">
+  <div class="more" id="which-card" data-find="gpu graphics">
+    <h3>How to see which card you have</h3>
+    <p>Press Ctrl+Shift+Esc, open Performance, and look for the name under GPU.</p>
+  </div>
+  <h3>Other limits of version 0.1.0</h3>
+  <ul class="plain">
+    <li id="english-only" data-find="language languages german french spanish speakers">It only knows English, and it does not tell you who is speaking.</li>
+    <li id="own-window" data-find="word browser typing">Dictation stays in its own console window. It cannot type into other programs.</li>
+    <li id="file-types" data-find="format formats">On the test laptop, Windows could not read .ogg, .opus and .aiff files. Convert them to WAV first.</li>
+    <li id="unsigned" data-find="smartscreen signature">The program is not signed, so <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#if-windows-warns-you">Windows may warn you</a> when you start it. If Smart App Control is on, Windows may block it completely.</li>
+  </ul>
   </div>
 </section>
 
-<section class="rule" id="text">
+<section class="install" id="install" data-find="download setup">
   <div class="wrap">
-    <h2>What the text looks like</h2>
-    <p class="intro">A sentence from an audiobook with several names that Murmur got wrong. They are marked.</p>
-    <dl class="sample">
-      <!-- counted: site-example -->
-<div><dt>Read aloud</dt><dd>a single report of a signaling gun followed and the troops who were already spread out on different sides of moscow moved into the city through <mark>tver kaluga</mark> and <mark>dorogomilov</mark> gates</dd></div>
-<div><dt>Murmur wrote</dt><dd>A single report of a signaling gun followed, and the troops who were already spread out on different sides of Moscow moved into the city through <mark>Ver, Koluga,</mark> and <mark>Dargomolev</mark> gates.</dd></div>
-      <!-- end -->
-    </dl>
-    <p class="under">It is one of <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#what-it-gets-wrong">ten samples</a>. The ten were picked by a fixed rule; most of the others have no mistakes. The recording and the text that was read are from <a href="https://www.openslr.org/12">LibriSpeech</a> (CC BY 4.0), whose texts have no punctuation.</p>
+    <h2>Install it with two commands</h2>
+    <div class="work">
+    <ol class="steps">
+      <li id="install-program" data-find="powershell">
+        <h3 id="step-1">Install the program</h3>
+        <p>Open the Start menu, type PowerShell, press Enter, and paste this. It adds Murmur to your user folder and your PATH.</p>
+        <div class="do">
+          <div class="cmd"><code>irm https://<wbr>pranavdharanipathy.<wbr>github.io/<wbr>Murmur/<wbr>install.ps1 <span class="whole">| iex</span></code></div>
+          <label class="tick"><input type="checkbox" id="did-1" aria-describedby="step-1" autocomplete="off"><span class="box" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.5" pathLength="1"/><path d="M9 18.5l6.5 6.5L27.5 12" pathLength="1"/></svg></span>I have done this</label>
+        </div>
+      </li>
+      <li id="download-model" data-find="setup">
+        <h3 id="step-2">Download the speech model</h3>
+        <p>Setup checks your card, shows what it will download, and asks before it starts: the speech model (922 MB) from GitHub, and NVIDIA’s kernel compiler (76 MB) from PyPI. Saying yes also accepts <a href="https://docs.nvidia.com/cuda/eula/">NVIDIA’s terms</a> for the compiler, and you must be an adult to accept them.</p>
+        <div class="do">
+          <div class="cmd"><code>murmur setup</code></div>
+          <label class="tick"><input type="checkbox" id="did-2" aria-describedby="step-2" autocomplete="off"><span class="box" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.5" pathLength="1"/><path d="M9 18.5l6.5 6.5L27.5 12" pathLength="1"/></svg></span>I have done this</label>
+        </div>
+      </li>
+      <li id="first-file" data-find="">
+        <h3 id="step-3">Transcribe something</h3>
+        <p>Right-click a recording, choose “Copy as path”, and paste it in place of FILE. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#5-transcribe-something">No recording at hand?</a></p>
+        <div class="do">
+          <div class="cmd"><code>murmur transcribe FILE</code></div>
+          <label class="tick"><input type="checkbox" id="did-3" aria-describedby="step-3" autocomplete="off"><span class="box" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.5" pathLength="1"/><path d="M9 18.5l6.5 6.5L27.5 12" pathLength="1"/></svg></span>I have done this</label>
+        </div>
+      </li>
+    </ol>
+    <!-- The answer to a tick stays in view beside the steps; on phones it follows them. Each step fills one bar of
+         Murmur's mark, 25 by 20 units, and all three together its last piece. page.js shows the two lines. -->
+    <div class="answer"><div class="stay">
+      <p class="count" hidden><span id="count">Tick a step when you have done it</span></p>
+      <svg class="giant-mark" viewBox="4 5 25 20" shape-rendering="crispEdges" aria-hidden="true">
+        <path d="M4 11h4v8H4zM4.3 11.3v7.4h3.4v-7.4zM10 5h4v20h-4zM10.3 5.3v19.4h3.4V5.3zM16 9h4v12h-4zM16.3 9.3v11.4h3.4V9.3zM22 21h7v4h-7zM22.3 21.3v3.4h6.4v-3.4z"/>
+        <path class="fill fill-1" d="M4 11h4v8H4z"/><path class="fill fill-2" d="M10 5h4v20h-4z"/><path class="fill fill-3" d="M16 9h4v12h-4z"/><path class="fill block" d="M22 21h7v4h-7z"/>
+      </svg>
+      <p class="kept" id="kept" hidden>Your ticks are kept only in this browser. <button type="button" class="plainly" id="clear">Clear my ticks</button></p>
+    </div></div>
+    <div class="beside">
+    <p>You can <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.ps1">read the install script</a> first, or <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#by-hand-without-the-script">install by hand</a>. The <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md">installation guide</a> explains every step.</p>
+    <details id="agent" data-find="automatic assistant">
+      <summary>Let an AI agent install it for you</summary>
+      <p>If you use an AI agent that can run commands on your computer, you can give it this:</p>
+      <div class="cmd"><code>Install Murmur on this computer. Fetch https://<wbr>raw.<wbr>githubusercontent.com/<wbr>PranavDharanipathy/<wbr>Murmur/<wbr>main/<wbr>docs/<wbr>install.md, read all of it, and follow it. Ask me before you download anything or use the microphone.</code></div>
+    </details>
+    </div>
+    </div>
   </div>
 </section>
 
-<section class="rule" id="speed">
+<section class="speed" id="speed" data-find="fast faster benchmark performance comparison">
   <div class="wrap">
-    <h2>Speed on the test laptop</h2>
-    <p class="intro">Murmur transcribed 5.4 hours of audiobook sentences, joined into 40 files, in 52 seconds, not counting the time to load. <a href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> needed 6.2 minutes with its default settings and 2.7 minutes with the quickest settings that were found, using its model large-v3-turbo.</p>
-
-    <div class="scale" aria-hidden="true">
-      <h3>Time for a file with one sentence</h3>
-      <!-- counted: site-bars -->
+    <h2>5.4 hours of audiobooks in 52 seconds, on one laptop</h2>
+    <p class="intro">Murmur transcribed 5.4 hours of audiobook sentences, joined into 40 files, in 52 seconds, not counting the time to load. <a class="whole" href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> needed 6.2 minutes with its default settings and 2.7 minutes with the quickest settings that were found, using its model <span class="whole">large-v3-turbo</span>.</p>
+    <dl class="long">
+      <div><dt>faster-whisper, default settings</dt><dd><i style="width:100%"></i><b>6.2 minutes</b></dd></div>
+      <div><dt>faster-whisper, quickest settings found</dt><dd><i style="width:43.6%"></i><b>2.7 minutes</b></dd></div>
+      <div class="mine"><dt>Murmur</dt><dd><i style="width:14%"></i><b>52 seconds</b></dd></div>
+    </dl>
+    <div class="pair">
+      <div>
+        <h3>One short file, one sentence</h3>
+        <!-- counted: site-bars -->
 <div class="bar"><p><b>faster-whisper</b> <span>median 253 ms, 95% within 347 ms</span></p><div class="track"><i style="width:69.48%"></i><i style="width:50.64%"></i></div></div>
 <div class="bar mine"><p><b>Murmur</b> <span>median 28 ms, 95% within 72 ms</span></p><div class="track"><i style="width:14.38%"></i><i style="width:5.68%"></i></div></div>
-      <!-- end -->
-    </div>
-    <p class="key">Both bars use the same scale, from 0 to 500 ms. The solid part ends at the median time. The faint part ends at the time within which 95% of the files were finished.</p>
-
-    <table class="numbers">
-      <caption>Whole files, measured from outside the program</caption>
-      <thead><tr><td></td><th scope="col">faster-whisper</th><th scope="col">Murmur</th></tr></thead>
-      <!-- counted: site-files -->
+        <!-- end -->
+        <p class="small">Both bars run from 0 to 500 ms. The solid part ends at the median time, the faint part at the time within which 95% of the files were finished. faster-whisper ran with its default settings here.</p>
+      </div>
+      <div>
+        <table class="numbers">
+          <caption>Whole files, measured from outside</caption>
+          <thead><tr><td></td><th scope="col">faster-whisper</th><th scope="col">Murmur</th></tr></thead>
+          <!-- counted: site-files -->
 <tbody>
 <tr class="set"><th colspan="3" scope="rowgroup">2620 short files <small>one sentence each</small></th></tr>
 <tr><th scope="row">median time</th><td>253 ms</td><td>28 ms</td></tr>
@@ -155,93 +305,103 @@ Murmur works.</pre>
 <tr><th scope="row">total time</th><td>162 to 372 s</td><td>51 to 52 s</td></tr>
 <tr><th scope="row">word errors</th><td>2.1% to 3.3%</td><td>1.8%</td></tr>
 </tbody>
-      <!-- end -->
-    </table>
-
+          <!-- end -->
+        </table>
+      </div>
+    </div>
     <div class="notes">
-      <p>Both programs were already loaded and warmed up. Word errors are words that were replaced, left out or added. Where faster-whisper has two numbers, they come from its default settings and from the quickest ones that were found (batches of 32, beam 1, 8-bit weights). The short files were only measured with the default settings; on other short files faster-whisper took about 18% less time with beam 1 and 8-bit weights, partly perhaps because the computer was less busy. All of this was measured on one laptop, so your numbers will differ. A busy processor slows Murmur down more than faster-whisper.</p>
-      <p>Loading comes on top of these times. It took 1.5 to 1.7 seconds from starting Murmur to the text of an 11-second file, and 3.4 to 3.6 seconds for faster-whisper. The first start after a while took longer: 4.6 and 7.6 seconds.</p>
-      <p>The recordings are the audiobooks of LibriSpeech test-clean. This project had not used them for anything before, and they were measured once, after a <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/lab/results/check-yourself/PLAN.md">plan</a> that was written first. Murmur’s model was trained further on other readers from LibriSpeech, so it may do better here than on other kinds of speech.</p>
-      <p>For a single short phrase, as in dictation, the difference is much larger, because Whisper always processes a 30-second window. Murmur also uses a different, smaller model, and most of its accuracy comes from that model. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md#other-engines">Other engines</a> are closer to Murmur in speed than faster-whisper is.</p>
-      <p><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md">All results, the method and the caveats</a>. You can also <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md">check these claims yourself</a>.</p>
+      <p>Everything was measured on one laptop (RTX 5070 Laptop, Ryzen AI 9 HX 370), so your numbers will differ. Both programs were already loaded and warmed up. Murmur uses a different, smaller model, and most of its accuracy comes from that model. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md#other-engines">Other engines</a> are closer to Murmur in speed than faster-whisper is.</p>
+      <details id="measured" data-find="method accuracy">
+        <summary>How this was measured, and what to keep in mind</summary>
+        <p>Word errors are words that were replaced, left out or added. Where faster-whisper has two numbers, they come from its default settings and from the quickest ones that were found (batches of 32, beam 1, 8-bit weights). The short files were only measured with the default settings; on other short files faster-whisper took about 18% less time with beam 1 and 8-bit weights, partly perhaps because the computer was less busy. A busy processor slows Murmur down more than faster-whisper.</p>
+        <p>Loading comes on top of these times. It took 1.5 to 1.7 seconds from starting Murmur to the text of an 11-second file, and 3.4 to 3.6 seconds for faster-whisper. The first start after a while took longer: 4.6 and 7.6 seconds.</p>
+        <p>The recordings are the audiobooks of LibriSpeech test-clean. This project had not used them for anything before, and they were measured once, after a <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/lab/results/check-yourself/PLAN.md">plan</a> that was written first. Murmur’s model was trained further on other readers from LibriSpeech, so it may do better here than on other kinds of speech.</p>
+      </details>
+      <p><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/benchmarks.md">All results and the method</a>. You can also <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md">check these claims yourself</a>.</p>
     </div>
   </div>
 </section>
 
-<section class="rule" id="limits">
-  <div class="wrap split">
-    <h2>Limits</h2>
-    <div class="prose">
-      <p>Murmur needs an NVIDIA card, RTX 30 or newer. Only an RTX&nbsp;5070 laptop has been tested; the other cards should work, but nobody has tried them yet. There is no version for AMD, Intel, Mac or Linux, and it does not run without a graphics card.</p>
-      <p>It makes mistakes. In the tests one word in 26 to one in 56 was wrong in audiobooks, and one in ten in business calls, so check anything that matters. It only knows English, and it does not tell you who is speaking.</p>
-      <p>On the test laptop, Windows could not read .ogg, .opus and .aiff files, so convert them to WAV first. Nobody has tried Murmur on Windows 10.</p>
-      <p>Dictation stays in its own console window; it cannot type into other programs yet. The program is not signed, so <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#if-windows-warns-you">Windows may warn you</a> when you start it.</p>
-    </div>
+<section class="wrap" id="text" data-find="accuracy errors quality wrong">
+  <h2>It makes mistakes</h2>
+  <p class="intro">In the tests one word in 26 to one in 56 was wrong in audiobooks, and one in ten in business calls. Check anything that matters. Here is a sentence from an audiobook with several names that Murmur got wrong.</p>
+  <dl class="sample">
+    <!-- counted: site-example -->
+<div><dt>Read aloud</dt><dd>a single report of a signaling gun followed and the troops who were already spread out on different sides of moscow moved into the city through <mark>tver kaluga</mark> and <mark>dorogomilov</mark> gates</dd></div>
+<div><dt>Murmur wrote</dt><dd>A single report of a signaling gun followed, and the troops who were already spread out on different sides of Moscow moved into the city through <mark>Ver, Koluga,</mark> and <mark>Dargomolev</mark> gates.</dd></div>
+    <!-- end -->
+  </dl>
+  <p class="closeup" aria-hidden="true"><span>d<mark>o</mark>r<mark>o</mark>gom<mark>i</mark>l<mark>o</mark>v</span><span>D<mark>a</mark>rgom<mark>o</mark>l<mark>e</mark>v</span></p>
+  <!-- page.js shows this in place of the two words above -->
+  <div class="wide" id="word" hidden>
+    <div class="word-head"><p id="who">Murmur wrote</p><button type="button" class="turn" id="turn">Show what was read</button></div>
+    <p class="giant wrote" id="giant">Dargomolev</p>
+  </div>
+  <p class="small">It is one of <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#what-it-gets-wrong">ten samples</a> that were picked by a fixed rule; most of the others have no mistakes. The recording and the text that was read are from <a href="https://www.openslr.org/12">LibriSpeech</a> (CC BY 4.0), whose texts have no punctuation.</p>
+</section>
+
+<section class="wrap" id="privacy" data-find="offline cookies telemetry tracking internet">
+  <h2 class="k-yo">Your recordings stay with you</h2>
+  <p class="intro">Murmur has no server, no account and no telemetry. Only the installer and <code>murmur setup</code> use the network, to download the files they need.</p>
+  <table class="net">
+    <thead><tr><th scope="col">What you run</th><th scope="col">Network</th><th scope="col">Microphone</th></tr></thead>
+    <tbody>
+      <tr class="yes"><th scope="row">The install script</th><td data-of="Network">Downloads the program, a few MB, from GitHub</td><td data-of="Microphone">No</td></tr>
+      <tr class="yes"><th scope="row"><code>murmur setup</code></th><td data-of="Network">Downloads about 1 GB from GitHub and PyPI, after asking</td><td data-of="Microphone">No</td></tr>
+      <tr><th scope="row"><code>murmur transcribe</code></th><td data-of="Network">No</td><td data-of="Microphone">No</td></tr>
+      <tr><th scope="row"><code>murmur dictate</code></th><td data-of="Network">No</td><td data-of="Microphone">Only after you press Enter</td></tr>
+      <tr><th scope="row"><code>murmur doctor</code></th><td data-of="Network">No</td><td data-of="Microphone">No</td></tr>
+      <tr><th scope="row"><code>murmur uninstall</code></th><td data-of="Network">No</td><td data-of="Microphone">No</td></tr>
+    </tbody>
+  </table>
+  <div class="cols">
+    <p>When you dictate, the sound stays in memory until its phrase has been transcribed. It is never saved to a file.</p>
+    <p>After setup Murmur should work without the network, but nobody has tried it offline yet. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#use-it-offline">How far this has been tested</a>.</p>
+    <p>This website has no cookies and no trackers. If you tick the installation steps, your browser keeps the ticks until you clear them. It also remembers if you turn off the / key for the search, until you turn it on again. GitHub hosts it and logs the IP addresses of visitors. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/privacy.md">Every connection, and everything that is stored</a>.</p>
   </div>
 </section>
 
-<section class="rule" id="privacy">
-  <div class="wrap split">
-    <h2>Privacy</h2>
-    <div class="prose">
-      <p>Murmur has no server, no account and no telemetry. Only the installer and <code>murmur setup</code> use the network, to download the program and the speech model from GitHub, and NVIDIA’s compiler from PyPI. After that it should not need the network. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#use-it-offline">How far that has been tested</a>.</p>
-      <p>When you dictate, the sound stays in memory until its phrase has been transcribed. It is never saved to a file.</p>
-      <p><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/privacy.md">Every connection, and everything that is stored</a>. This website has no cookies and no trackers. GitHub hosts it and logs the IP addresses of visitors.</p>
-    </div>
-  </div>
+<section class="wrap" id="help" data-find="problem error remove uninstall support">
+  <h2>If something goes wrong, ask the doctor</h2>
+  <p class="intro"><code>murmur doctor</code> checks your system and transcribes a short test recording. If a line says WRONG, the next line tells you what to do. On the test laptop it prints this:</p>
+<pre class="doctor" tabindex="0" role="region" aria-label="Output of murmur doctor">ok     murmur       0.1.0
+ok     windows      Windows 11, build 26300
+ok     card         NVIDIA GeForce RTX 5070 Laptop GPU, 8123 MB, sm_120, driver 617.42 (CUDA 13.4)
+ok     card memory  7013 MB free, Murmur needs 1300
+ok     model        all files are correct, in %LOCALAPPDATA%\Murmur\model
+ok     compiler     NVRTC 12.9, all files are correct
+ok     test         transcribed 11 s of speech in 32 ms, after loading for 1.6 s
+Murmur works.</pre>
+  <p class="after">Still stuck? See <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/troubleshooting.md">troubleshooting</a>, or ask in the <a href="https://github.com/PranavDharanipathy/Murmur/discussions">discussions</a>. To remove Murmur, <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#uninstall">uninstall it</a> with two commands.</p>
 </section>
 
-<section class="rule" id="contribute">
-  <div class="wrap">
-    <h2>Help bring it to more computers</h2>
-    <p class="intro">Murmur is open to contributions of every size, and to forks. You do not need to know how speech recognition works.</p>
-    <div class="jobs">
-      <div><h3>Try it on your RTX card</h3><p>Install Murmur on a card of the 30, 40 or 50 series and <a href="https://github.com/PranavDharanipathy/Murmur/issues/new?template=3-hardware.yml">report how it went</a>. This should take about ten minutes, and it is the most useful thing right now.</p></div>
-      <div><h3>Get it running on Linux</h3><p>The code that loads the driver is written, but it has never run on a card. You need one from NVIDIA. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/porting.md#1-linux-with-an-nvidia-card">Start with one test</a>.</p></div>
-      <div><h3>Port it to AMD, Intel or Apple</h3><p>The <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/porting.md">porting guide</a> describes what the engine needs from a graphics card, and which tests show that a port works.</p></div>
-      <div><h3>Improve the rest</h3><p>The code for names, numbers and pauses can be built and tested without a graphics card, and the documentation can always be better. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/CONTRIBUTING.md">How to start</a>.</p></div>
-    </div>
-    <p class="under">See also the <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/ROADMAP.md">roadmap</a>, and the <a href="https://github.com/PranavDharanipathy/Murmur/discussions">discussions</a> for questions.</p>
+<section class="wrap" id="contribute" data-find="contributing developers">
+  <h2>Help bring it to more computers</h2>
+  <div class="lead-job" id="try-it" data-find="report test">
+    <h3>Try it on your RTX card</h3>
+    <p>This is the most useful thing right now. Install Murmur on a card of the 30, 40 or 50 series and <a href="https://github.com/PranavDharanipathy/Murmur/issues/new?template=3-hardware.yml">report how it went</a>, even if it did not start. It should take about ten minutes.</p>
   </div>
+  <dl class="jobs">
+    <div><dt>Linux</dt><dd>The code that loads the driver is written, but it has never run on a card. You need one from NVIDIA. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/porting.md#1-linux-with-an-nvidia-card">Start with one test</a>.</dd></div>
+    <div><dt>AMD, Intel or Apple</dt><dd>The <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/porting.md">porting guide</a> describes what the engine needs from a graphics card, and which tests show that a port works.</dd></div>
+    <div><dt>Everything else</dt><dd>The code for names, numbers and pauses can be built and tested without a graphics card, and the documentation can always be better. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/CONTRIBUTING.md">How to start</a>.</dd></div>
+  </dl>
+  <p class="after">See also the <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/ROADMAP.md">roadmap</a> and the open <a href="https://github.com/PranavDharanipathy/Murmur/issues">issues</a>.</p>
 </section>
 
-<section class="rule" id="agent">
-  <div class="wrap">
-    <h3>Installing with an AI agent</h3>
-    <p class="under">If you use an AI agent that can run commands on your computer, you can give it this:</p>
-    <div class="say cmd"><code>Install Murmur on this computer. Fetch https://<wbr>raw.<wbr>githubusercontent.com/<wbr>PranavDharanipathy/<wbr>Murmur/<wbr>main/<wbr>docs/<wbr>install.md, read all of it, and follow it. Ask me before you download anything or use the microphone.</code></div>
-  </div>
-</section>
 </main>
 
-<footer>
+<footer id="credits" data-find="licence license open source author">
   <div class="wrap">
     <h2>Licence and credits</h2>
-    <div class="two">
-      <div>
-        <p>Murmur is made by <a href="https://github.com/PranavDharanipathy">PranavDharanipathy</a>. The code is under the <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/LICENSE">MIT License</a>. The speech model is under Apache 2.0 (Cohere’s part) and CC BY-SA 4.0 (Murmur’s changes). NVIDIA’s compiler is under NVIDIA’s own terms and is not part of Murmur.</p>
-      </div>
-      <div>
-        <p>Murmur began as a copy of <a href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> by SYSTRAN. Its model is a modified version of <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2.0 Nano</a> by Cohere and Cohere Labs, trained further on <a href="https://github.com/revdotcom/speech-datasets/tree/main/earnings22">Earnings-22</a> by Rev and <a href="https://www.openslr.org/12">LibriSpeech</a> by V. Panayotov, G. Chen, D. Povey and S. Khudanpur. It finds speech with <a href="https://github.com/snakers4/silero-vad">Silero VAD</a> by the Silero Team, and uses text rules from OpenAI’s <a href="https://github.com/openai/whisper">Whisper</a>.</p>
-        <p>The <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/THIRD_PARTY_NOTICES.md">third-party notices</a> have the full list. None of the people and companies named there made, sponsored or endorsed Murmur. Murmur claims no rights in the text you make with it.</p>
-      </div>
+    <div class="credits">
+      <p>Murmur is made by <a href="https://github.com/PranavDharanipathy">PranavDharanipathy</a>. The code is under the <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/LICENSE">MIT License</a>. The speech model is under Apache 2.0 (Cohere’s part) and CC BY-SA 4.0 (Murmur’s changes). NVIDIA’s compiler is under NVIDIA’s own terms and is not part of Murmur.</p>
+      <p>Murmur began as a copy of <a href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> by SYSTRAN. Its model is a modified version of <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano">Cohere Transcribe 2.0 Nano</a> by Cohere and Cohere Labs, trained further on <a href="https://github.com/revdotcom/speech-datasets/tree/main/earnings22">Earnings-22</a> by Rev and <a href="https://www.openslr.org/12">LibriSpeech</a> by V. Panayotov, G. Chen, D. Povey and S. Khudanpur. It finds speech with <a href="https://github.com/snakers4/silero-vad">Silero VAD</a> by the Silero Team, and uses text rules from OpenAI’s <a href="https://github.com/openai/whisper">Whisper</a>.</p>
+      <p>The <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/THIRD_PARTY_NOTICES.md">third-party notices</a> have the full list. None of the people and companies named there made, sponsored or endorsed Murmur. Murmur claims no rights in the text you make with it. For language models there is <a href="llms.txt">llms.txt</a>.</p>
     </div>
   </div>
 </footer>
-<div class="unheard" role="status" id="told"></div>
-<script>
-// The only script on this page: a Copy button next to each command. Without it, one click selects the command.
-if (navigator.clipboard) for (const box of document.querySelectorAll(".cmd")) {
-  const code = box.querySelector("code"), button = document.createElement("button"), told = document.getElementById("told");
-  button.type = "button"; button.className = "copy"; button.textContent = "Copy";
-  button.setAttribute("aria-label", "Copy: " + code.textContent.slice(0, 40));
-  button.onclick = async () => {
-    try { await navigator.clipboard.writeText(code.textContent); button.textContent = told.textContent = "Copied"; }
-    catch { getSelection().selectAllChildren(code); button.textContent = told.textContent = "Selected"; }
-    setTimeout(() => { button.textContent = "Copy"; told.textContent = ""; }, 2000);
-  };
-  box.append(button);
-}
-</script>
+<div class="unseen" role="status" id="told"></div>
+
 </body>
 </html>

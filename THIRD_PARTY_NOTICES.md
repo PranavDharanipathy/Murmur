@@ -15,10 +15,11 @@ They are named here only to show where something comes from.
 | [Rust packages](#rust-packages) | in the program | MIT |
 | [Rust standard library](#rust-standard-library) | in the program | MIT or Apache 2.0, and others |
 | [Common names](#common-names) | in the program | public data |
-| [Test recording](#test-recording) | in the program | public domain |
+| [Test recording](#test-recording) | in the program, and on the website | public domain |
 | Microsoft's C runtime | in the program, added by Microsoft's build tools | Microsoft's terms for Visual Studio |
 | [The speech model](#the-speech-model) | downloaded by `murmur setup` | Apache 2.0 and CC BY-SA 4.0 |
 | [Speech for the engine's tests, and texts](#speech-for-the-engines-tests-and-texts) | only in the repository, not in the program | CC BY 4.0 |
+| [Instrument Sans](#instrument-sans) | the font of the website, not in the program | SIL Open Font License 1.1 |
 | [NVIDIA's kernel compiler](#nvidias-kernel-compiler) | downloaded by `murmur setup` from NVIDIA's package | NVIDIA's terms |
 
 "In the program" means that it is part of `murmur.exe`. That is why this file is included with every copy.
@@ -230,7 +231,7 @@ of the 2010 census, and first names from the Social Security list.
 1961. The John F. Kennedy Library lists
 [its recording of that speech](https://www.jfklibrary.org/asset-viewer/archives/jfkwha-001) as public domain.
 The piece here came with faster-whisper's tests, as `jfk.flac`, which is still in the history of this
-repository.
+repository. The website has the same piece as `docs/site/kennedy-1961.mp3`, and draws its loudness.
 
 ## Speech for the engine's tests, and texts
 
@@ -265,6 +266,13 @@ sound of the calls, and no statement about the rights to it was found. For the m
 that is downloaded with them applies.
 
 Murmur claims no rights in the text you make with it.
+
+## Instrument Sans
+
+The website uses the font [Instrument Sans](https://github.com/Instrument/instrument-sans), in the file
+`docs/site/instrument-sans.woff2`. Copyright 2022 The Instrument Sans Project Authors. It is under the SIL Open
+Font License, Version 1.1, whose text is in `docs/site/instrument-sans-OFL.txt`. The font is not part of
+Murmur's download.
 
 ## NVIDIA's kernel compiler
 

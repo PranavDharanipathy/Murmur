@@ -20,9 +20,10 @@ which also has the rules for measurements.
 | `lab` | the lab report, results (old ones in `lab/archive`), word lists, and `baseline.py`, which runs faster-whisper for comparisons |
 | `lab/check_yourself.py` | times Murmur from outside on public recordings, optionally next to faster-whisper |
 | `lab/watch_connections.py` | runs a program and looks for its network connections |
-| `lab/recount.py` | checks the tables and some sentences on the pages against the raw data. After a change to the data, run `python lab/recount.py --write` |
+| `lab/recount.py` | checks the tables and some sentences on the pages against the raw data. It also makes the list for the search of the website. After a change to the data, the website or the guides in `docs`, run `python lab/recount.py --write` |
 | `legacy/faster-whisper` | the Python library that Murmur began from and is compared with; nothing in Murmur is built from it |
 | `docs` | how to install and use Murmur, and [how to bring it to other hardware](docs/porting.md) |
+| `docs/index.html`, `docs/style.css`, `docs/site` | the website. **Read [docs/website.md](docs/website.md) before changing it:** the owner's list of what it must have |
 
 ## Checks that run anywhere
 

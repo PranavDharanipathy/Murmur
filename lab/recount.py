@@ -1,25 +1,32 @@
 """Recomputes published numbers from the raw files in lab/results.
 
     python lab/recount.py            fails if a page disagrees with the raw files
-    python lab/recount.py --write    writes the tables into the pages
+    python lab/recount.py --write    writes the tables into the pages, and the list for the search
 
-It needs only Python 3.9 or newer: no card, no model, no recordings. It checks three things:
+It needs only Python 3.9 or newer: no card, no model, no recordings. It checks four things:
 
 - the tables between <!-- counted: NAME --> and <!-- end -->. TABLES says which ones each page must
   have, exactly once.
 - the sentences in SENTENCES, which must stand in the page with the computed numbers.
 - every time in ms on a page in TABLES. It must be one of the computed times, or be listed in
   NOT_COUNTED with the place that it comes from.
+- the website: that docs/site/find.json, the list for its search, was made from the present pages,
+  that each address has the hash of its file, that every link into a page leads somewhere, and that
+  no file is larger than LIMITS allows.
 
 It does not check any other number: see NOT_CHECKED, which it prints at the end.
 """
 
 import csv
 import difflib
+import gzip
 import hashlib
+import json
 import random
 import re
 import sys
+import unicodedata
+from html.parser import HTMLParser
 from pathlib import Path
 from statistics import median
 
@@ -402,6 +409,270 @@ def site_bars(s, top=500):
     return "\n".join(lines)
 
 
+# The website: the list for its search, the versions in its addresses, and its weight
+SITE = "docs/index.html"
+FIND = "docs/site/find.json"
+GUIDES = {  # The pages that the search knows besides index.html, and what it calls them
+    "commands": "Commands",
+    "install": "Installing",
+    "troubleshooting": "Troubleshooting",
+    "privacy": "Privacy",
+    "benchmarks": "Benchmarks",
+    "evidence": "Check it yourself",
+    "porting": "Porting",
+}
+FIRST = [SITE, "docs/style.css", "docs/site/page.js", "docs/site/instrument-sans.woff2"]
+FIRST += ["docs/favicon.svg"]  # what the first view loads
+LIMITS = {  # bytes, compressed as GitHub Pages does it, except for the font and the recording
+    SITE: 18_000,
+    "docs/style.css": 12_000,
+    "docs/site/page.js": 12_000,
+    "docs/site/instrument-sans.woff2": 31_000,
+    "docs/site/kennedy-1961.mp3": 60_000,
+    FIND: 25_000,
+}
+FIRST_VIEW = 80_000
+LITTLE = set(
+    "a an and are as at be but by can do does for from has have if in into is it its of on or so "
+    "than that the their them then there these they this to was were will with you your not no "
+    "which when where what how one two also only more most other each every some same such".split()
+)
+VOID = {"br", "wbr", "img", "input", "meta", "link", "hr"}
+FILES = "https://github.com/PranavDharanipathy/Murmur/blob/main/"
+GITHUB = FILES + "docs/"
+
+
+class Site(HTMLParser):
+    """The entries of index.html: every element with an id and the attribute data-find.
+
+    Its text is the text of its element without the entries inside. The title is its first
+    heading, or else its first sentence."""
+
+    BLOCKS = set("p li dd dt div h1 h2 h3 td th tr pre summary".split())
+    TITLES = {"h1", "h2", "h3", "dt", "summary"}
+
+    def __init__(self, text):
+        super().__init__()
+        self.found, self.open, self.ids, self.links = [], [], [], []
+        self.places, self.lost = (
+            [],
+            [],
+        )  # open elements with an id, places the search misses
+        self.feed(text)
+
+    def handle_starttag(self, tag, attributes):
+        a = dict(attributes)
+        self.ids += [a["id"]] if "id" in a else []
+        if tag in ("section", "h2", "h3"):
+            near = a if tag == "section" else next(filter(None, self.places[::-1]), {})
+            if "data-find" not in near and near.get("id"):
+                self.lost.append(near["id"])
+        self.links += [a["href"]] if tag == "a" else []
+        if tag in VOID:
+            return self.handle_data("" if tag == "wbr" else " ")
+        _, entry, silent = self.open[-1] if self.open else ("", None, False)
+        silent = silent or "hidden" in a or tag in ("svg", "script", "style", "title")
+        if "data-find" in a:
+            entry = dict(id=a["id"], title="", text="", more=a["data-find"], head=None)
+            entry["inside"] = self.open[-1][1] if self.open else None
+            self.found.append(entry)
+        if entry and tag in self.TITLES and entry["head"] is None:
+            entry["head"] = len(self.open)
+            if (
+                tag == "dt" and entry["inside"]
+            ):  # "No" says nothing without its question
+                entry["title"] = entry["inside"]["title"] + " "
+                entry["whole"] = True  # its text is the answer, so it is not cut
+        self.open.append((tag, entry, silent))
+        self.places.append(a if "id" in a else None)
+        self.handle_data(" " if tag in self.BLOCKS else "")
+
+    def handle_endtag(self, tag):
+        last, after = "", ": " if tag == "dt" else " "
+        while self.open and last != tag:
+            last, entry, _ = self.open.pop()
+            self.places.pop()
+            if entry and entry["head"] == len(self.open):
+                entry["head"], after = "done", " "
+        self.handle_data(after if tag in self.BLOCKS else "")
+
+    def handle_data(self, data):
+        _, entry, silent = self.open[-1] if self.open else ("", None, True)
+        if entry and not silent:
+            entry["title" if isinstance(entry["head"], int) else "text"] += data
+
+
+def sections(name):
+    """The headings of a page in docs, with GitHub's anchors, and the text below each."""
+    out, seen, code = [], {}, False
+    for line in (ROOT / "docs" / f"{name}.md").read_text(encoding="utf-8").splitlines():
+        code ^= line.startswith("```")
+        head = None if code else re.match(r"#{1,3} (.+)", line)
+        if head:
+            title = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", head[1]).replace("`", "")
+            anchor = re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-")
+            seen[anchor] = seen.get(anchor, -1) + 1
+            anchor += f"-{seen[anchor]}" if seen[anchor] else ""
+            out.append(dict(id=anchor, title=title, text="", more=""))
+        elif out:
+            out[-1]["text"] += line + "\n"
+    return out
+
+
+def listed(section):
+    """The options, exit codes and variables in the tables of a section of commands.md."""
+    for line in section["text"].splitlines():
+        row = re.match(r"\| `?(--[\w-]+[^`|]*|MURMUR_\w+|\d+)`? \|(.*)\|\s*$", line)
+        if row and (section["title"] == "Exit codes" or not row[1].isdigit()):
+            title = "Exit code " * row[1].isdigit() + row[1]
+            # The last cell explains an option. The one before it, if any, is its default.
+            rest, _, text = (
+                row[2].rpartition("|") if not row[1].isdigit() else ("", "", row[2])
+            )
+            more = f"{section['title']} {rest}"
+            yield dict(id=section["id"], title=title, text=text, more=more)
+
+
+def plain(text):
+    """Markdown without its signs, on one line. What stands in code stays as it is."""
+    code = []
+
+    def keep(found):
+        code.append(found[1])
+        return f"\0{len(code) - 1}\0"
+
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    text = re.sub(
+        r"```\w*\n(.*?)```|`([^`]+)`",
+        lambda m: keep([0, m[1] or m[2]]),
+        text,
+        flags=re.S,
+    )
+    text = re.sub(r"^\s*\|?[-| :]+\|\s*$", "", text, flags=re.M)
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"[|]|^> ", " ", text.replace("*", ""), flags=re.M)
+    return " ".join(re.sub(r"\0(\d+)\0", lambda m: code[int(m[1])], text).split())
+
+
+def opening(text):
+    """The start of a section, for its excerpt. A command and the sentence after it are not run
+    together: it ends with the command if words lead to it, and leaves it out if none do.
+    """
+    before, block, after = re.match(
+        r"(.*?)(```.*?```|$)(.*)", text, flags=re.S
+    ).groups()
+    if not block or len(plain(before)) >= 25:
+        return before
+    return before + block if before.strip() else opening(after)
+
+
+def small(text):
+    """The words as page.js cuts them: small letters, without accents."""
+    text = unicodedata.normalize("NFKD", text).lower()
+    return re.findall(
+        r"[a-z0-9]+", "".join(c for c in text if not unicodedata.combining(c))
+    )
+
+
+def excerpt(text, most=110):
+    first = re.match(r"(.{25,%d}?[.:!?])(\s|$)" % most, text)
+    if first or len(text) <= most:
+        return first[1] if first else text
+    return text[:most].rsplit(" ", 1)[0] + " …"
+
+
+def search_list(site):
+    """docs/site/find.json: [page, anchor, title, first sentence, the other words once each].
+
+    The words of data-find come first and end with a |, because they weigh more."""
+    entries = []
+    for number_, name in enumerate(["", *GUIDES]):
+        found = sections(name) if name else site.found
+        for s in found:
+            both = [s, *listed(s)] if name == "commands" else [s]
+            for e in both:
+                text = plain(e["text"]) if name else " ".join(e["text"].split())
+                title = " ".join(e["title"].split())
+                if not title:  # one of the limits: its first sentence is the title
+                    title, _, text = text.partition(". ")
+                    title = title.rstrip(".") + "."
+                line = (
+                    text
+                    if e.get("whole")
+                    else excerpt(plain(opening(e["text"])) if name else text)
+                )
+                have = set(small(f"{title} {line}")) | LITTLE
+                first = "" if name else " ".join(small(e["more"]))
+                more = set(small(f"{text} {e['more']}")) - have - set(first.split())
+                # Lone digits help nobody, nor do the many numbers of the measurements
+                few = name in ("benchmarks", "evidence", "porting")
+                more = {
+                    w
+                    for w in more
+                    if len(w) > 1 and not (w.isdigit() and (few or len(w) < 3))
+                }
+                more = first + "|" * bool(first) + " ".join(sorted(more))
+                entries.append([number_, e["id"], title, line, more])
+    pages = json.dumps(list(GUIDES.items()), separators=(",", ":"))
+    lines = [json.dumps(e, ensure_ascii=False, separators=(",", ":")) for e in entries]
+    body = f'"p":{pages},"e":[\n' + ",\n".join(lines) + "\n]}\n"
+    version = hashlib.sha256(body.encode()).hexdigest()[:8]
+    return f'{{"v":"{version}",{body}', version
+
+
+def website(new, write):
+    """What is wrong with the website. `new` is the text of index.html with its tables."""
+
+    def content(name):
+        return (ROOT / name).read_bytes().replace(b"\r\n", b"\n")
+
+    site, bad = Site(new), []
+    found, version = search_list(site)
+    versions = {"site/find.json": version}
+    for name in ("style.css", "site/page.js"):
+        versions[name] = hashlib.sha256(content(f"docs/{name}")).hexdigest()[:8]
+    wanted = {FIND: found}
+    for page, text in (
+        (SITE, new),
+        ("docs/404.html", content("docs/404.html").decode()),
+    ):
+        for name, v in versions.items():
+            text = re.sub(re.escape(name) + r"(\?v=\w*)?\"", f'{name}?v={v}"', text)
+        wanted[page] = text
+    for page, text in wanted.items():
+        path = ROOT / page
+        if path.exists() and content(page) == text.encode():
+            continue
+        if write:
+            path.write_text(text, encoding="utf-8", newline="\n")
+        else:
+            bad.append(
+                f"{page}: does not match the pages. Run python lab/recount.py --write"
+            )
+    twice = {i for i in site.ids if site.ids.count(i) > 1}
+    bad += [f"{SITE}: the id {i} is there twice" for i in sorted(twice)]
+    bad += [f"{SITE}: the search misses {i}, it needs data-find" for i in site.lost]
+    guides = {name: {s["id"] for s in sections(name)} for name in GUIDES}
+    for link in dict.fromkeys(site.links):
+        page, _, anchor = link.partition("#")
+        name = page[len(GITHUB) :][:-3] if page.startswith(GITHUB) else None
+        there = site.ids if not page else guides.get(name, [anchor])
+        if anchor and anchor not in there:
+            bad.append(f"{SITE}: the link {link} leads nowhere")
+        elif page.startswith(FILES) and not (ROOT / page[len(FILES) :]).exists():
+            bad.append(f"{SITE}: the file of the link {link} does not exist")
+    size = {}
+    for name in [*LIMITS, *FIRST]:
+        data = wanted[name].encode() if name in wanted else content(name)
+        packed = name.endswith((".woff2", ".mp3"))
+        size[name] = len(data if packed else gzip.compress(data, 6))
+        if size[name] > LIMITS.get(name, FIRST_VIEW):
+            bad.append(f"{name}: {size[name]} bytes, more than {LIMITS[name]}")
+    if sum(size[name] for name in FIRST) > FIRST_VIEW:
+        bad.append(f"{SITE}: the first view is larger than {FIRST_VIEW} bytes")
+    return bad
+
+
 # Sentences that the pages must contain, with the computed values filled in.
 LONG = (
     "{long[hours]:.1f} hours of audiobook sentences, joined into {long[files]} files, in "
@@ -501,6 +772,8 @@ def main():
             path.write_text(new, encoding="utf-8", newline="\n")
         elif new != old:
             bad.append(f"{page}: a table does not match the raw files")
+        if page == SITE:
+            bad += website(new, "--write" in sys.argv)
         plain = " ".join(
             re.sub(r"<!--.*?-->|</?[a-z][^>]*>|\*\*", "", new, flags=re.S).split()
         )
@@ -516,7 +789,7 @@ def main():
         sys.exit("\n".join(bad))
     print(
         f"{sum(map(len, TABLES.values()))} tables and {sum(map(len, SENTENCES.values()))} "
-        f"sentences match the raw files.\n{NOT_CHECKED}"
+        f"sentences match the raw files, and the search list matches the pages.\n{NOT_CHECKED}"
     )
 
 

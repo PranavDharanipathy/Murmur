@@ -52,6 +52,11 @@ contain file names and text, so please read it before you paste it. Never attach
 [pranavdharanipathy.github.io/Murmur](https://pranavdharanipathy.github.io/Murmur/) has no cookies and no
 trackers, and loads nothing from other sites. GitHub hosts it and logs the IP addresses of visitors.
 
+It keeps two things in your browser and sends neither of them: which installation steps you ticked, until you
+press "Clear my ticks", and whether you turned off the `/` key for the search, until you turn it on again. What
+you type into the search is neither kept nor sent. The search looks through a list that your browser downloads
+from the same site.
+
 ## Other programs
 
 If an AI agent runs Murmur for you, the agent sees the text and may send it to the company that runs it.
