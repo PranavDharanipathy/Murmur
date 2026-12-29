@@ -221,6 +221,7 @@ button.name { cursor: pointer; }
 .open .swap svg { stroke-width: 2.4; }
 .open:hover { background: var(--band-ink); color: var(--band); }
 .past .open:hover { background: var(--ink); color: var(--paper); }
+html.finding { scroll-padding-top: 0; }   /* the field is in the bar: the page need not move to show it */
 .finding .open { border-color: transparent; }
 .finding .top .open { background: none; color: var(--ink); }
 .field { position: absolute; right: var(--side); width: var(--wide); height: var(--tap); margin: 0; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); overflow: clip; visibility: hidden; }
