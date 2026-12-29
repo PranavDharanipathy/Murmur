@@ -1,0 +1,11 @@
+{
+  "name": "website-screen-readers",
+  "description": "What listen.mjs needs to start and hear NVDA, VoiceOver and Orca. Only for GitHub's machines.",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=24" },
+  "dependencies": {
+    "@guidepup/guidepup": "0.41.1",
+    "@guidepup/setup": "0.30.0"
+  }
+}

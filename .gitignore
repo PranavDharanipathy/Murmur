@@ -11,6 +11,9 @@ venv/
 .idea/
 .vscode/
 
+# The packages of lab/website-tests/screen-readers
+node_modules/
+
 # Files that are still being written
 *.tmp
 

@@ -1,0 +1,204 @@
+# The website in the browsers and with the screen readers that no computer of the project has. What runs, and what only a
+# person can tell, is in lab/website-tests/README.md.
+#
+# Nothing waits for this: it is no required check. Like ci.yml it may run code from strangers, so it gets a token that can
+# only read, no secrets, and no cache. Never use pull_request_target here.
+name: Website
+
+on:
+  push:
+    # site-test: to try the tests themselves
+    branches: [main, site-test]
+    paths: [docs/**, lab/website-tests/**, .github/workflows/website.yml]
+  pull_request:
+    paths: [docs/**, lab/website-tests/**, .github/workflows/website.yml]
+  workflow_dispatch:
+    inputs:
+      address:
+        description: Address of the site to test, such as the one that is online. Empty for the copy in the branch.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: lab/website-tests
+
+env:
+  # Not put into a command directly: somebody typed it
+  ADDRESS: ${{ inputs.address }}
+
+jobs:
+  # The rules for main wait for checks named "Windows" and "Linux", so no job here may have one of these names.
+  linux:
+    name: Website, Firefox and Chrome, Orca
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Firefox
+        run: node test.mjs --browser firefox --clipboard --out "$RUNNER_TEMP/website/firefox" ${ADDRESS:+--address "$ADDRESS"}
+      - name: Chrome
+        if: ${{ !cancelled() }}
+        run: node test.mjs --browser chrome --clipboard --out "$RUNNER_TEMP/website/chrome" ${ADDRESS:+--address "$ADDRESS"}
+      - name: Get Orca
+        id: orca
+        if: ${{ !cancelled() }}
+        working-directory: lab/website-tests/screen-readers
+        run: |
+          npm ci --ignore-scripts --omit=optional --no-audit --no-fund
+          npx --no-install guidepup setup --ci
+          npx --no-install guidepup install orca
+      - name: Orca in Firefox
+        if: ${{ !cancelled() && steps.orca.outcome == 'success' }}
+        run: xvfb-run --auto-servernum --server-args "-screen 0 1440x900x24" dbus-run-session -- node listen.mjs --reader orca --out "$RUNNER_TEMP/website/orca" ${ADDRESS:+--address "$ADDRESS"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: website-linux
+          path: ${{ runner.temp }}/website
+          retention-days: 14
+
+  windows:
+    name: Website, Edge and Firefox, NVDA
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The program that starts NVDA needs Node 24, this machine has 22
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Edge
+        run: node test.mjs --browser edge --clipboard --out "$RUNNER_TEMP/website/edge" ${ADDRESS:+--address "$ADDRESS"}
+      - name: Firefox
+        if: ${{ !cancelled() }}
+        run: node test.mjs --browser firefox --clipboard --out "$RUNNER_TEMP/website/firefox" ${ADDRESS:+--address "$ADDRESS"}
+      - name: Get NVDA
+        id: nvda
+        if: ${{ !cancelled() }}
+        working-directory: lab/website-tests/screen-readers
+        run: |
+          npm ci --ignore-scripts --omit=optional --no-audit --no-fund
+          npx --no-install guidepup setup --ci
+          npx --no-install guidepup install nvda
+      - name: NVDA in Edge
+        if: ${{ !cancelled() && steps.nvda.outcome == 'success' }}
+        run: node listen.mjs --reader nvda --out "$RUNNER_TEMP/website/nvda" ${ADDRESS:+--address "$ADDRESS"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: website-windows
+          path: ${{ runner.temp }}/website
+          retention-days: 14
+
+  mac:
+    name: Website, Safari and Firefox on a Mac, VoiceOver
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Safari
+        run: |
+          sudo safaridriver --enable
+          node test.mjs --browser safari --clipboard --out "$RUNNER_TEMP/website/safari" ${ADDRESS:+--address "$ADDRESS"}
+      - name: Firefox
+        if: ${{ !cancelled() }}
+        run: node test.mjs --browser firefox --clipboard --out "$RUNNER_TEMP/website/firefox" ${ADDRESS:+--address "$ADDRESS"}
+      - name: Get VoiceOver ready
+        id: voiceover
+        if: ${{ !cancelled() }}
+        working-directory: lab/website-tests/screen-readers
+        run: |
+          npm ci --ignore-scripts --omit=optional --no-audit --no-fund
+          npx --no-install guidepup setup --ci
+          npx --no-install guidepup install voiceover
+      - name: VoiceOver in Safari
+        if: ${{ !cancelled() && steps.voiceover.outcome == 'success' }}
+        run: node listen.mjs --reader voiceover --out "$RUNNER_TEMP/website/voiceover" ${ADDRESS:+--address "$ADDRESS"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: website-mac
+          path: ${{ runner.temp }}/website
+          retention-days: 14
+
+  ios:
+    name: Website, Safari on iPhone and iPad (simulator)
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: iPhone
+        run: |
+          sudo safaridriver --enable
+          node test.mjs --browser iphone --clipboard --out "$RUNNER_TEMP/website/iphone" ${ADDRESS:+--address "$ADDRESS"}
+      - name: iPad
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun simctl shutdown all
+          node test.mjs --browser ipad --clipboard --out "$RUNNER_TEMP/website/ipad" ${ADDRESS:+--address "$ADDRESS"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: website-ios
+          path: ${{ runner.temp }}/website
+          retention-days: 14
+
+  android:
+    name: Website, Chrome on Android (emulator)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      IMAGE: system-images;android-36;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start a phone
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | tail -1)
+          "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" < /dev/null > /dev/null
+          echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_7
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/website"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -memory 4096 > "$RUNNER_TEMP/website/emulator.log" 2>&1 &
+          timeout 420 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+      - name: Get the driver for the Chrome of the phone
+        run: |
+          major=$(adb shell dumpsys package com.android.chrome | sed -n 's/.*versionName=\([0-9]*\)\..*/\1/p' | sort -n | tail -1)
+          echo "Chrome $major"
+          list=https://googlechromelabs.github.io/chrome-for-testing/latest-versions-per-milestone-with-downloads.json
+          address=$(curl -fsSL --max-time 60 "$list" | jq -er --arg v "$major" '.milestones[$v].downloads.chromedriver[] | select(.platform == "linux64").url')
+          curl -fsSL --max-time 120 -o "$RUNNER_TEMP/driver.zip" "$address"
+          unzip -q "$RUNNER_TEMP/driver.zip" -d "$RUNNER_TEMP/driver"
+          echo "ANDROID_CHROMEDRIVER=$RUNNER_TEMP/driver/chromedriver-linux64/chromedriver" >> "$GITHUB_ENV"
+      - name: Chrome
+        run: node test.mjs --browser android --clipboard --out "$RUNNER_TEMP/website/android" ${ADDRESS:+--address "$ADDRESS"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: website-android
+          path: ${{ runner.temp }}/website
+          retention-days: 14
