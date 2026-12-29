@@ -544,7 +544,7 @@ function draw() {
       else group.setAttribute("aria-labelledby", "group-0");
       for (const { href, title, text, guide } of of) {
         const link = make("a", { href, tabIndex: -1 }, make("b", {}, ...marked(title, answer)));
-        if (guide) link.append(make("i", { textContent: guide }));
+        if (guide) link.append(" ", make("i", { textContent: guide }));
         if (text) link.append(make("small", {}, ...marked(text, answer)));
         const option = make("div", { id: "hit-" + n++ }, link);
         option.setAttribute("role", "option");
