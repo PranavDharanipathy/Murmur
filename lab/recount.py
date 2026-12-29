@@ -438,7 +438,8 @@ LITTLE = set(
     "which when where what how one two also only more most other each every some same such".split()
 )
 VOID = {"br", "wbr", "img", "input", "meta", "link", "hr"}
-GITHUB = "https://github.com/PranavDharanipathy/Murmur/blob/main/docs/"
+FILES = "https://github.com/PranavDharanipathy/Murmur/blob/main/"
+GITHUB = FILES + "docs/"
 
 
 class Site(HTMLParser):
@@ -453,11 +454,19 @@ class Site(HTMLParser):
     def __init__(self, text):
         super().__init__()
         self.found, self.open, self.ids, self.links = [], [], [], []
+        self.places, self.lost = (
+            [],
+            [],
+        )  # open elements with an id, places the search misses
         self.feed(text)
 
     def handle_starttag(self, tag, attributes):
         a = dict(attributes)
         self.ids += [a["id"]] if "id" in a else []
+        if tag in ("section", "h2", "h3"):
+            near = a if tag == "section" else next(filter(None, self.places[::-1]), {})
+            if "data-find" not in near and near.get("id"):
+                self.lost.append(near["id"])
         self.links += [a["href"]] if tag == "a" else []
         if tag in VOID:
             return self.handle_data("" if tag == "wbr" else " ")
@@ -465,16 +474,24 @@ class Site(HTMLParser):
         silent = silent or "hidden" in a or tag in ("svg", "script", "style", "title")
         if "data-find" in a:
             entry = dict(id=a["id"], title="", text="", more=a["data-find"], head=None)
+            entry["inside"] = self.open[-1][1] if self.open else None
             self.found.append(entry)
         if entry and tag in self.TITLES and entry["head"] is None:
             entry["head"] = len(self.open)
+            if (
+                tag == "dt" and entry["inside"]
+            ):  # "No" says nothing without its question
+                entry["title"] = entry["inside"]["title"] + " "
+                entry["whole"] = True  # its text is the answer, so it is not cut
         self.open.append((tag, entry, silent))
+        self.places.append(a if "id" in a else None)
         self.handle_data(" " if tag in self.BLOCKS else "")
 
     def handle_endtag(self, tag):
         last, after = "", ": " if tag == "dt" else " "
         while self.open and last != tag:
             last, entry, _ = self.open.pop()
+            self.places.pop()
             if entry and entry["head"] == len(self.open):
                 entry["head"], after = "done", " "
         self.handle_data(after if tag in self.BLOCKS else "")
@@ -517,14 +534,36 @@ def listed(section):
 
 
 def plain(text):
-    """Markdown without its signs, on one line."""
+    """Markdown without its signs, on one line. What stands in code stays as it is."""
+    code = []
+
+    def keep(found):
+        code.append(found[1])
+        return f"\0{len(code) - 1}\0"
+
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
     text = re.sub(
-        r"<!--.*?-->|```\w*|^\s*\|?[-| :]+\|\s*$", "", text, flags=re.S | re.M
+        r"```\w*\n(.*?)```|`([^`]+)`",
+        lambda m: keep([0, m[1] or m[2]]),
+        text,
+        flags=re.S,
     )
+    text = re.sub(r"^\s*\|?[-| :]+\|\s*$", "", text, flags=re.M)
     text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
-    return " ".join(
-        re.sub(r"[|]|^> ", " ", re.sub("[`*]", "", text), flags=re.M).split()
-    )
+    text = re.sub(r"[|]|^> ", " ", text.replace("*", ""), flags=re.M)
+    return " ".join(re.sub(r"\0(\d+)\0", lambda m: code[int(m[1])], text).split())
+
+
+def opening(text):
+    """The start of a section, for its excerpt. A command and the sentence after it are not run
+    together: it ends with the command if words lead to it, and leaves it out if none do.
+    """
+    before, block, after = re.match(
+        r"(.*?)(```.*?```|$)(.*)", text, flags=re.S
+    ).groups()
+    if not block or len(plain(before)) >= 25:
+        return before
+    return before + block if before.strip() else opening(after)
 
 
 def small(text):
@@ -557,7 +596,11 @@ def search_list(site):
                 if not title:  # one of the limits: its first sentence is the title
                     title, _, text = text.partition(". ")
                     title = title.rstrip(".") + "."
-                line = excerpt(text)
+                line = (
+                    text
+                    if e.get("whole")
+                    else excerpt(plain(opening(e["text"])) if name else text)
+                )
                 have = set(small(f"{title} {line}")) | LITTLE
                 first = "" if name else " ".join(small(e["more"]))
                 more = set(small(f"{text} {e['more']}")) - have - set(first.split())
@@ -608,6 +651,7 @@ def website(new, write):
             )
     twice = {i for i in site.ids if site.ids.count(i) > 1}
     bad += [f"{SITE}: the id {i} is there twice" for i in sorted(twice)]
+    bad += [f"{SITE}: the search misses {i}, it needs data-find" for i in site.lost]
     guides = {name: {s["id"] for s in sections(name)} for name in GUIDES}
     for link in dict.fromkeys(site.links):
         page, _, anchor = link.partition("#")
@@ -615,6 +659,8 @@ def website(new, write):
         there = site.ids if not page else guides.get(name, [anchor])
         if anchor and anchor not in there:
             bad.append(f"{SITE}: the link {link} leads nowhere")
+        elif page.startswith(FILES) and not (ROOT / page[len(FILES) :]).exists():
+            bad.append(f"{SITE}: the file of the link {link} does not exist")
     size = {}
     for name in [*LIMITS, *FIRST]:
         data = wanted[name].encode() if name in wanted else content(name)

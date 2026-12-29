@@ -5,6 +5,7 @@
 const $ = id => document.getElementById(id);
 const root = document.documentElement, told = $("told");
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const dark = () => matchMedia("(prefers-color-scheme: dark)").matches;
 const style = getComputedStyle(root);
 const settle = style.getPropertyValue("--settle").trim(), land = style.getPropertyValue("--land").trim();
 const out = "cubic-bezier(.22, 1, .36, 1)";
@@ -55,7 +56,8 @@ function shared(a, b) {
   return pairs;
 }
 const moving = new Map();
-function morph(e, text, wrong = {}, colour) {
+// `sweep`: the yellow marker runs in (true) or out (false) under the word, and its edge turns the letters to ink
+function morph(e, text, wrong = {}, sweep) {
   const before = e.firstChild.data, now = moving.get(e);
   if (before === text) return;
   if (now && now.from === text) {      // on its way from there: turn round
@@ -65,26 +67,33 @@ function morph(e, text, wrong = {}, colour) {
     return now.end();
   }
   now?.stop();
-  const old = calm() ? null : places(e);
+  const old = calm() ? null : places(e), was = e.offsetWidth;
   e.firstChild.data = text;
   if (!old || !e.offsetWidth) return;
-  const next = places(e), layer = make("span", { className: "letters" }), parts = [];
+  const next = places(e), parts = [];
+  const layers = Array.from({ length: sweep !== undefined && dark() ? 2 : 1 }, () => make("span", { className: "letters" }));
   const pairs = shared(before.toLowerCase(), text.toLowerCase());
   const top = next[0].y;
-  const put = (p, i, name) => {
-    const s = make("span", { textContent: p.letter });
-    s.style.left = p.x + "px";
-    s.style.top = p.y - top + "px";
-    if (wrong[name]?.includes(i)) s.append(line(p.w));
-    layer.append(s);
-    return (frames, options) => { parts.push(s.animate(frames, { fill: "both", ...options })); return s; };
+  const put = (p, i, name, lined = wrong[name]?.includes(i)) => {
+    const twins = layers.map(layer => {
+      const s = make("span", { textContent: p.letter });
+      s.style.left = p.x + "px";
+      s.style.top = p.y - top + "px";
+      if (lined) s.append(line(p.w));
+      layer.append(s);
+      return s;
+    });
+    const go = (frames, options, at = s => s) => { twins.forEach(s => parts.push(at(s).animate(frames, { fill: "both", ...options }))); return go; };
+    return go;
   };
   for (const [i, j] of pairs) {
     const move = `translate(${old[i].x - next[j].x}px, ${old[i].y - next[j].y}px)`;
     const slide = { duration: 420, easing: settle };
-    const s = put(next[j], j, text)([{ transform: move }, { transform: "none" }], slide);
+    const [a, b] = [!!wrong[before]?.includes(i), !!wrong[text]?.includes(j)];
+    const go = put(next[j], j, text, a || b)([{ transform: move }, { transform: "none" }], slide);
+    if (a !== b) go([{ opacity: +a }, { opacity: +b }], { duration: 120 }, s => s.lastChild);
     if (before[i] !== text[j]) {       // d and D: both slide, one fades into the other
-      parts.push(s.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: "both" }));
+      go([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
       const back = `translate(${next[j].x - old[i].x}px, ${next[j].y - old[i].y}px)`;
       put(old[i], i, before)([{ transform: "none", opacity: 1 }, { opacity: 0, offset: .38 }, { transform: back, opacity: 0 }], slide);
     }
@@ -92,17 +101,19 @@ function morph(e, text, wrong = {}, colour) {
   old.forEach((p, i) => pairs.some(q => q[0] === i) || put(p, i, before)([{ opacity: 1 }, { opacity: 0 }], { duration: 120 }));
   next.forEach((p, j) => pairs.some(q => q[1] === j)
     || put(p, j, text)([{ opacity: 0, transform: "translateY(.15em)" }, { opacity: 1, transform: "none" }], { duration: 180, delay: 60, easing: out }));
-  layer.setAttribute("aria-hidden", "true");
-  const last = getComputedStyle(e).color;
-  layer.style.setProperty("--letters", last);
-  e.append(layer);
-  if (colour && colour !== last) parts.push(layer.animate([{ color: colour }, { color: last }], { duration: 160, fill: "both" }));
+  layers.forEach(layer => { layer.setAttribute("aria-hidden", "true"); e.append(layer); });
+  if (sweep !== undefined) {           // the marker reaches from .01em before the word to .1em behind it, see .giant::before
+    const em = parseFloat(getComputedStyle(e).fontSize), now = e.offsetWidth, long = (sweep ? now : was) + .11 * em;
+    const run = (at, frames, more) => parts.push(at.animate(sweep ? frames : frames.reverse(), { duration: 420, easing: out, fill: "both", ...more }));
+    run(e, [{ transform: "scaleX(0)" }, { transform: `scaleX(${long / (now + .11 * em)})` }], { pseudoElement: "::before" });
+    if (layers[1]) run(layers[1], [0, long].map(x => ({ clipPath: `inset(-1em ${now + .01 * em - x}px -1em -1em)` })));
+  }
   e.classList.add("moving");
   const state = {
     from: before, to: text, parts, turn: 0,
     stop() {
       parts.forEach(a => a.cancel());
-      layer.remove();
+      layers.forEach(layer => layer.remove());
       e.classList.remove("moving");
       if (moving.get(e) === state) moving.delete(e);
     },
@@ -224,13 +235,14 @@ ticks.forEach((t, i) => t.addEventListener("change", () => {
 clear.addEventListener("click", () => {
   ticks.forEach(t => { t.checked = false; t.parentNode.classList.remove("near"); });
   counted();
-  ticks[0].focus({ preventScroll: true });
+  count.focus({ preventScroll: true });   // the button is about to vanish, and the first box may be far away
   told.textContent = words(0) + (keep() ? "" : ". " + cannot);
   if (note.firstChild.data.startsWith(cannot)) note.parentNode.classList.remove("none");
 });
 count.addEventListener("click", e => { if (e.target.matches("a") && plain(e) && jump("#dictate")) e.preventDefault(); });
 addEventListener("storage", e => { if (e.key === "murmur-steps" || e.key === null) restore(); });
 count.parentNode.hidden = note.hidden = false;
+count.tabIndex = -1;
 restore();
 
 /* The recording */
@@ -288,22 +300,23 @@ seek.addEventListener("input", () => {
 
 /* The wrong word */
 const giant = $("giant"), turn = $("turn"), who = $("who"), read = "dorogomilov", wrote = "Dargomolev";
-const wrong = { [read]: [1, 3, 7, 9], [wrote]: [1, 6, 8] };
+const wrong = { [read]: [], [wrote]: [1, 6, 8] };
 function under() {                     // in em, so that it still fits after a change of size
   giant.querySelectorAll(":scope > .under").forEach(u => u.remove());
   const size = parseFloat(getComputedStyle(giant).fontSize), all = places(giant);
   for (const i of wrong[giant.firstChild.data]) {
     const u = line(0);
     u.style.left = all[i].x / size + .027 + "em";
+    u.style.top = (all[i].y - all[0].y) / size + .92 + "em";
     u.style.width = all[i].w / size - .035 + "em";
     u.setAttribute("aria-hidden", "true");
     giant.append(u);
   }
 }
 function word(text) {
-  const heard = text === wrote, colour = getComputedStyle(giant).color;
+  const heard = text === wrote;
   giant.classList.toggle("wrote", heard);
-  morph(giant, text, wrong, colour);
+  morph(giant, text, wrong, heard);
   under();
   who.textContent = heard ? "Murmur wrote" : "Read aloud";
   turn.textContent = heard ? "Show what was read" : "Show what Murmur wrote";
@@ -361,27 +374,33 @@ if (overview.showPopover) {
     overview.hidePopover();
     if (link.hash && link.host === location.host && jump(link.hash)) e.preventDefault();
   });
+  addEventListener("focusin", e => { if (!overview.contains(e.target) && e.target !== logo && overview.matches(":popover-open")) overview.hidePopover(); });
+} else {                               // an old browser: the logo leads to the top
+  logo.setAttribute("aria-label", "Murmur, to the top of the page");
+  logo.addEventListener("click", () => scrollTo(0, 0));
 }
 
 /* The search. The list is asked for once, when somebody reaches for the search. Words that are typed go nowhere. */
 const search = $("find"), open = $("open"), field = $("field"), ask = $("ask"), sheet = $("sheet");
 const hits = $("hits"), hints = $("hints"), notice = $("notice"), slash = $("slash"), bar = $("top");
 const docs = "https://github.com/PranavDharanipathy/Murmur/blob/main/docs/";
-let list, find, failed, again, late, drawn, spoken, chosen = -1;
+let list, find, failed, late, drawn, spoken, entered, chosen = -1;
 const finding = () => root.classList.contains("finding");
 
 function need() {                      // one request for all who ask; after a failure it may be tried again
-  return list ??= get().then(x => { find = x; failed = false; }, () => { list = undefined; failed = again = true; }).then(() => finding() && draw());
+  return list ??= get().then(x => { find = x; failed = false; }, () => { list = undefined; failed = true; }).then(() => {
+    if (!finding()) return;
+    draw();
+    if (find && entered && entered === ask.value) enter();   // Enter was pressed while the list was on its way
+    entered = "";
+  });
 }
+// The list may be newer than a page that has been open for long. It is used all the same, without the places that this page lacks.
 async function get() {
-  const address = search.dataset.index;
-  for (const cache of again ? ["reload"] : ["force-cache", "reload"]) {
-    const answer = await fetch(address, { cache, signal: AbortSignal.timeout(10000) });
-    if (!answer.ok) throw Error(answer.status);
-    const x = await answer.json();
-    if (address.endsWith(x.v)) return ready(x);
-  }
-  throw Error("The list is an old one");
+  const answer = await fetch(search.dataset.index, { cache: failed === undefined ? "force-cache" : "reload", signal: AbortSignal.timeout(10000) });
+  if (!answer.ok) throw Error(answer.status);
+  const { p, e } = await answer.json();
+  return ready({ p, e: e.filter(x => x[0] || $(x[1])) });
 }
 // The words of a text: small letters, without accents
 const cut = s => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g) || [];
@@ -405,13 +424,15 @@ function slips(a, b, most) {
 // Entries: [page, anchor, title, excerpt, other words]. Page 0 is this one. Before a | stand the words of data-find.
 function ready({ p: pages, e: entries }) {
   const where = new Map();             // word -> Map(entry -> weight of its best field)
-  entries.forEach((e, n) => [[e[2], 8], [/^[^|]*(?=\|)/.exec(e[4])?.[0] || "", 5], [e[3], 2], [e[4], 1]].forEach(([text, weight]) => {
+  entries.forEach((e, n) => [[e[2], 8], [/^[^|]*(?=\|)/.exec(e[4])?.[0] || "", 6], [e[3], 2], [e[4], 1]].forEach(([text, weight]) => {
     for (const w of cut(text)) {
       if (!where.has(w)) where.set(w, new Map());
       const found = where.get(w);
       if (!(found.get(n) >= weight)) found.set(n, weight);
     }
   }));
+  // Whether it runs is asked most. This page answers it, the guide for programmers only seems to.
+  const worth = entries.map(e => e[0] ? e[0] === pages.length ? .5 : 1 : $(e[1]).closest(".fit") ? 3 : 1.5);
   const known = [...where.keys()], titles = entries.map(e => cut(e[2]).join(" ")), seen = new Map();
 
   function one(q, last) {
@@ -422,7 +443,7 @@ function ready({ p: pages, e: entries }) {
       else if (w.startsWith(q) && (last || q.length > 2)) add(w, .5 + .3 * q.length / w.length);
       else if (q.length > 3 && w.includes(q)) add(w, .3);
     }
-    if (!found.size && q.length > 3) {
+    if (!found.size && q.length > 3 && !/\d/.test(q)) {   // 5080 is another card than 5070, not a slip
       const most = q.length > 7 ? 2 : 1;
       for (const w of known) if (w[0] === q[0] && w.length > 2 && Math.abs(w.length - q.length) < 7) {
         const s = slips(q, w, most);
@@ -448,7 +469,7 @@ function ready({ p: pages, e: entries }) {
         for (const { found } of parts) if (found.has(n)) { got++; score += found.get(n) * Math.log(1 + entries.length / found.size); }
         if (got < least) return [0, n];
         if (titles[n] === key) score *= 2; else if (titles[n].startsWith(key)) score *= 1.4;
-        return [score * got / q.length * (e[0] ? 1 : 1.5), n];
+        return [score * got / q.length * worth[n], n];
       }).filter(h => h[0]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
       for (const [score, n] of order) {   // each place once, at most four of a group and eight in all
         if (score < order[0][0] / 7) break;   // a word somewhere in the text says little if a title has it
@@ -456,7 +477,7 @@ function ready({ p: pages, e: entries }) {
         const href = page ? `${docs}${pages[page - 1][0]}.md#${anchor}` : "#" + anchor;
         if (sum === 8 || group.length === 4 || there.has(href)) continue;
         there.add(href);
-        group.push({ href, title, text, guide: page > 1 ? pages[page - 1][1] : "", rank: sum++ });
+        group.push({ href, title, text, guide: page > 1 ? pages[page - 1][1] : title.startsWith("--") ? anchor.replace("-", " ") : "", rank: sum++ });
       }
       const names = ["On this page", "Commands and options", "Guides on GitHub"];
       const near = parts.flatMap(p => p.near);
@@ -505,7 +526,7 @@ const commands = () => make("a", { href: docs + "commands.md", textContent: "See
 function draw() {
   cancelAnimationFrame(drawn);
   drawn = 0;
-  const text = ask.value, typed = cut(text).length > 0;
+  const text = ask.value, typed = text.trim() !== "";
   clearTimeout(spoken);
   hints.hidden = typed;
   hits.hidden = notice.hidden = true;
@@ -515,7 +536,7 @@ function draw() {
     answer = find(text);
     let n = 0;
     answer.groups.forEach(({ name, of }, i) => {
-      const group = make("div");
+      const group = make("div", { className: name === "On this page" ? "here" : "" });
       group.setAttribute("role", "group");
       group.setAttribute("aria-labelledby", "group-" + i);
       const title = answer.near.size ? (i ? "" : "Closest matches") : name;
@@ -537,7 +558,7 @@ function draw() {
     const button = make("button", { type: "button", className: "plainly", textContent: "Try again" });
     button.addEventListener("click", () => { failed = false; ask.focus(); need(); wait(); draw(); });
     say(make("p", { textContent: "The search list could not be loaded." }), make("p", {}, button, commands()));
-  } else if (typed && late) say(make("p", { textContent: "Loading the search list" }));
+  } else if (typed && late) say(make("p", { textContent: told.textContent = "Loading the search list" }));
   ask.setAttribute("aria-expanded", !hits.hidden);
   choose(0);
   sheet.querySelector(".inside").scrollTop = 0;
@@ -557,8 +578,10 @@ function state(on) {
   open.setAttribute("aria-expanded", on);
   open.setAttribute("aria-label", on ? "Close search" : "Search");
   $("links").inert = on;
-  logo.inert = on && matchMedia("(max-width: 47.5rem)").matches;
+  logo.inert = on && narrow.matches;     // the field lies over it
 }
+const narrow = matchMedia("(max-width: 47.5rem)");
+narrow.addEventListener("change", () => { logo.inert = finding() && narrow.matches; });
 function atOnce(e, change) {           // without movement
   e.classList.add("at-once");
   change();
@@ -569,6 +592,7 @@ function grow() {
   state(true);
   ask.focus();
   ask.select();
+  entered = "";
   if (failed) failed = false;
   need();
   wait();
@@ -598,9 +622,11 @@ ask.addEventListener("keydown", e => {
 field.addEventListener("submit", e => {
   e.preventDefault();
   if (drawn) draw();
-  options()[Math.max(chosen, 0)]?.querySelector("a").click();
+  if (find) enter(); else entered = ask.value;
 });
-search.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented) shut(true); });
+function enter() { options()[Math.max(chosen, 0)]?.querySelector("a").click(); }
+// A click between the results leaves the focus in the field. The scroll bar keeps its click.
+sheet.addEventListener("mousedown", e => { if (!e.target.closest("a, button") && e.offsetX < e.target.clientWidth) e.preventDefault(); });
 hits.addEventListener("pointermove", e => {
   const n = options().indexOf(e.target.closest("[role=option]"));
   if (n >= 0 && n !== chosen) choose(n, false);
@@ -617,8 +643,13 @@ sheet.addEventListener("click", e => {
 addEventListener("pointerdown", e => { if (!search.contains(e.target)) shut(); });
 search.addEventListener("focusout", () => setTimeout(() => {
   const now = document.activeElement;
-  if (document.hasFocus() && now !== document.body && !search.contains(now) && !ask.value) shut();
+  if (document.hasFocus() && now !== document.body && !search.contains(now)) shut();
 }));
+// Back, forward or another address: nothing may lie over the place that was reached
+for (const change of ["popstate", "hashchange"]) addEventListener(change, () => {
+  if (finding()) atOnce(search, shut);
+  if (overview.showPopover && overview.matches(":popover-open")) atOnce(overview, () => overview.hidePopover());
+});
 
 let key = kept.get("murmur-slash") !== "off";
 function named() {
@@ -632,6 +663,7 @@ slash.addEventListener("click", () => {
 });
 addEventListener("keydown", e => {
   if (e.defaultPrevented || e.isComposing || e.altKey) return;
+  if (e.key === "Escape" && finding()) return shut(true);
   const control = e.ctrlKey || e.metaKey;
   if (!(control ? e.key.toLowerCase() === "k" && !e.shiftKey : e.key === "/" && key)) return;
   const at = document.activeElement;

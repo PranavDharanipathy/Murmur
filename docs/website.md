@@ -38,11 +38,14 @@ those about glass.
 The search looks through `site/find.json`. `python lab/recount.py --write` makes that file from `index.html` and
 the guides in this folder, and puts a new version into the addresses of the list, the style sheet and the
 script, so that a browser never mixes old and new files. Run it after every change to one of these files. Without
-`--write` it fails if something is out of date, if a link into a page leads nowhere, or if a file is larger than
-the limits that it lists.
+`--write` it fails if something is out of date, if a link leads to a file or a heading of this repository that does
+not exist, if a section cannot be found by the search, or if a file is larger than the limits that it lists.
 
 - An element of `index.html` with `data-find` can be found, and needs an `id`. The attribute holds other words
-  that people use for the same thing, but only words whose answer is really there. It may be empty.
+  that people use for the same thing, but only words whose answer is really there. It may be empty. The answers to
+  "Will it run on your computer?" come before everything else, so list the cards there by their numbers.
+- The answer to a tick must be in view where the tick is made. That is why the mark stays beside the steps, and why it
+  stands on one surface: its four pieces must be easy to count when it is finished.
 - The yellow bars below the opening are the first 64 bars of the recording, and each step of the installation
   fills one bar of the mark. Neither is invented decoration, so do not change their data for the looks.
 - The first view may need 5 requests and 80 KB. The list is fetched when somebody reaches for the search, the

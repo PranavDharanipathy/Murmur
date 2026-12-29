@@ -9,7 +9,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="preload" href="site/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=c6d683b5">
+<link rel="stylesheet" href="style.css?v=ebb7c67c">
 <link rel="alternate" type="text/plain" href="llms.txt" title="Murmur for language models">
 <meta name="theme-color" content="#f7cf3d" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#15140f" media="(prefers-color-scheme: dark)">
@@ -50,7 +50,7 @@
   "sameAs": "https://github.com/PranavDharanipathy/Murmur"
 }
 </script>
-<script src="site/page.js?v=a542eee6" defer></script>
+<script src="site/page.js?v=07ad599c" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -86,7 +86,7 @@
     </ul>
   </nav>
   <!-- page.js shows the search, because it cannot work without it -->
-  <search class="find" id="find" hidden data-index="site/find.json?v=8665081d">
+  <search class="find" id="find" hidden data-index="site/find.json?v=b9610cfa">
     <form class="field" id="field">
       <label class="unseen" for="ask">Search this site</label>
       <input type="text" id="ask" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hits">
@@ -199,10 +199,10 @@ Caoimhe = kweeva, keeva</code></pre>
 <section class="wrap" id="limits" data-find="requirements">
   <h2 class="k-wi">Will it run on your computer?</h2>
   <dl class="fit">
-    <div id="tested" data-find=""><dt>Yes, tested</dt><dd>A laptop with Windows 11 and an RTX&nbsp;5070. This is the only computer Murmur has been tested on.</dd></div>
-    <div id="should-run" data-find="gpu vram graphics requirements 3060 3070 3080 3090 4060 4070 4080 4090"><dt>It should</dt><dd>Windows 11 with another NVIDIA RTX card of the 30, 40 or 50 series, about 1.3 GB of free memory on the card and driver 525 or newer. Nobody has tried these cards yet.</dd></div>
-    <div id="windows-10" data-find=""><dt>Nobody knows</dt><dd>Windows 10.</dd></div>
-    <div id="will-not-run" data-find="gpu macos macbook radeon"><dt>No</dt><dd>RTX 20 and older, AMD, Intel or Apple graphics, Mac, Linux, or a computer without a graphics card.</dd></div>
+    <div id="tested" data-find="work support 5070"><dt>Yes, tested</dt><dd>A laptop with Windows 11 and an RTX&nbsp;5070. This is the only computer Murmur has been tested on.</dd></div>
+    <div id="should-run" data-find="gpu vram graphics requirements work support compatible 3050 3060 3070 3080 3090 4050 4060 4070 4080 4090 5050 5060 5070 5080 5090 ti super"><dt>It should</dt><dd>Windows 11 with another NVIDIA RTX card of the 30, 40 or 50 series, about 1.3 GB of free memory on the card and driver 525 or newer. Nobody has tried these cards yet.</dd></div>
+    <div id="windows-10" data-find="work support windows 10"><dt>Nobody knows</dt><dd>Windows 10.</dd></div>
+    <div id="will-not-run" data-find="gpu work support compatible amd radeon intel arc apple mac macos macbook linux cpu gtx 1050 1060 1070 1080 1650 1660 2050 2060 2070 2080"><dt>No</dt><dd>RTX 20 and older, AMD, Intel or Apple graphics, Mac, Linux, or a computer without a graphics card.</dd></div>
   </dl>
   <div class="more">
   <div class="more" id="which-card" data-find="gpu graphics">
@@ -222,12 +222,13 @@ Caoimhe = kweeva, keeva</code></pre>
 <section class="install" id="install" data-find="download setup">
   <div class="wrap">
     <h2>Install it with two commands</h2>
+    <div class="work">
     <ol class="steps">
       <li id="install-program" data-find="powershell">
         <h3 id="step-1">Install the program</h3>
         <p>Open the Start menu, type PowerShell, press Enter, and paste this. It adds Murmur to your user folder and your PATH.</p>
         <div class="do">
-          <div class="cmd"><code>irm https://<wbr>pranavdharanipathy.<wbr>github.io/<wbr>Murmur/<wbr>install.ps1 | iex</code></div>
+          <div class="cmd"><code>irm https://<wbr>pranavdharanipathy.<wbr>github.io/<wbr>Murmur/<wbr>install.ps1 <span class="whole">| iex</span></code></div>
           <label class="tick"><input type="checkbox" id="did-1" aria-describedby="step-1" autocomplete="off"><span class="box" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.5" pathLength="1"/><path d="M9 18.5l6.5 6.5L27.5 12" pathLength="1"/></svg></span>I have done this</label>
         </div>
       </li>
@@ -248,7 +249,16 @@ Caoimhe = kweeva, keeva</code></pre>
         </div>
       </li>
     </ol>
-    <div class="last">
+    <!-- The answer to a tick stays in view beside the steps; on phones it follows them. Each step fills one bar of
+         Murmur's mark, 25 by 20 units, and all three together its last piece. page.js shows the two lines. -->
+    <div class="answer"><div class="stay">
+      <p class="count" hidden><span id="count">Tick a step when you have done it</span></p>
+      <svg class="giant-mark" viewBox="4 5 25 20" shape-rendering="crispEdges" aria-hidden="true">
+        <path d="M4 11h4v8H4zM4.3 11.3v7.4h3.4v-7.4zM10 5h4v20h-4zM10.3 5.3v19.4h3.4V5.3zM16 9h4v12h-4zM16.3 9.3v11.4h3.4V9.3zM22 21h7v4h-7zM22.3 21.3v3.4h6.4v-3.4z"/>
+        <path class="fill fill-1" d="M4 11h4v8H4z"/><path class="fill fill-2" d="M10 5h4v20h-4z"/><path class="fill fill-3" d="M16 9h4v12h-4z"/><path class="fill block" d="M22 21h7v4h-7z"/>
+      </svg>
+      <p class="kept" id="kept" hidden>Your ticks are kept only in this browser. <button type="button" class="plainly" id="clear">Clear my ticks</button></p>
+    </div></div>
     <div class="beside">
     <p>You can <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.ps1">read the install script</a> first, or <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md#by-hand-without-the-script">install by hand</a>. The <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/install.md">installation guide</a> explains every step.</p>
     <details id="agent" data-find="automatic assistant">
@@ -256,18 +266,7 @@ Caoimhe = kweeva, keeva</code></pre>
       <p>If you use an AI agent that can run commands on your computer, you can give it this:</p>
       <div class="cmd"><code>Install Murmur on this computer. Fetch https://<wbr>raw.<wbr>githubusercontent.com/<wbr>PranavDharanipathy/<wbr>Murmur/<wbr>main/<wbr>docs/<wbr>install.md, read all of it, and follow it. Ask me before you download anything or use the microphone.</code></div>
     </details>
-    <!-- page.js shows these two: how many steps are ticked, and where that is kept -->
-    <p class="count" hidden><span id="count">Tick a step when you have done it</span></p>
-    <p class="kept" id="kept" hidden>Your ticks are kept only in this browser. <button type="button" class="plainly" id="clear">Clear my ticks</button></p>
     </div>
-    <!-- Murmur's mark, 25 by 20 units. The edge of the band is at y = 21, and what ends there reaches a
-         little further, so that no line of the other colour shows. Each step fills one bar. -->
-    <svg class="giant-mark" viewBox="4 5 25 20" shape-rendering="crispEdges" aria-hidden="true">
-      <path class="above line" d="M4 11h4v8H4zM4.3 11.3v7.4h3.4v-7.4zM10 21V5h4v16h-.3V5.3h-3.4V21zM16 21V9h4v12h-.3V9.3h-3.4V21z"/>
-      <path class="below line" d="M10 21v4h4v-4h-.3v3.7h-3.4V21zM22 21v4h7v-4h-.3v3.7h-6.4V21z"/>
-      <path class="above fill fill-1" d="M4 11h4v8H4z"/><path class="above fill fill-2" d="M10 5h4v16.06h-4z"/><path class="above fill fill-3" d="M16 9h4v12.06h-4z"/>
-      <path class="below fill foot" d="M10 21h4v4h-4z"/><path class="below fill block" d="M22 20.94h7v4.06h-7z"/>
-    </svg>
     </div>
   </div>
 </section>
@@ -335,8 +334,8 @@ Caoimhe = kweeva, keeva</code></pre>
   <p class="closeup" aria-hidden="true"><span>d<mark>o</mark>r<mark>o</mark>gom<mark>i</mark>l<mark>o</mark>v</span><span>D<mark>a</mark>rgom<mark>o</mark>l<mark>e</mark>v</span></p>
   <!-- page.js shows this in place of the two words above -->
   <div class="wide" id="word" hidden>
-    <div class="word-head"><p id="who">Read aloud</p><button type="button" class="turn" id="turn">Show what Murmur wrote</button></div>
-    <p class="giant" id="giant">dorogomilov</p>
+    <div class="word-head"><p id="who">Murmur wrote</p><button type="button" class="turn" id="turn">Show what was read</button></div>
+    <p class="giant wrote" id="giant">Dargomolev</p>
   </div>
   <p class="small">It is one of <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#what-it-gets-wrong">ten samples</a> that were picked by a fixed rule; most of the others have no mistakes. The recording and the text that was read are from <a href="https://www.openslr.org/12">LibriSpeech</a> (CC BY 4.0), whose texts have no punctuation.</p>
 </section>
@@ -358,7 +357,7 @@ Caoimhe = kweeva, keeva</code></pre>
   <div class="cols">
     <p>When you dictate, the sound stays in memory until its phrase has been transcribed. It is never saved to a file.</p>
     <p>After setup Murmur should work without the network, but nobody has tried it offline yet. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#use-it-offline">How far this has been tested</a>.</p>
-    <p>This website has no cookies and no trackers. If you tick the installation steps, your browser keeps the ticks until you clear them. GitHub hosts it and logs the IP addresses of visitors. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/privacy.md">Every connection, and everything that is stored</a>.</p>
+    <p>This website has no cookies and no trackers. If you tick the installation steps, your browser keeps the ticks until you clear them. It also remembers if you turn off the / key for the search, until you turn it on again. GitHub hosts it and logs the IP addresses of visitors. <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/privacy.md">Every connection, and everything that is stored</a>.</p>
   </div>
 </section>
 
