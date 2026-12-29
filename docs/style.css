@@ -1,5 +1,7 @@
-/* What the website must have: website.md. Yellow is the only colour. In the content it marks what Murmur has heard,
-   what the search has found and what is done: flat, square, with ink on it. Everything else is ink on paper. */
+/* What the website must have: website.md. Three values make the theme: Lime Green, Soft White, Charcoal. Lime is
+   the only colour. In the content it marks what Murmur has heard, what the search has found and what is done: flat,
+   square, with Charcoal on it. On Soft White lime is only a fill or a large shape, never a text, a thin line or a small
+   mark: its contrast there is 1.4. Every other neutral is a mixture of Soft White and Charcoal, or a deeper Charcoal. */
 @font-face {
   font-family: "Instrument Sans";
   font-weight: 400 700;
@@ -11,22 +13,30 @@
 @font-face { font-family: "Instrument Stand-in"; src: local("Arial"); size-adjust: 102%; ascent-override: 95%; descent-override: 24.5%; line-gap-override: 0%; }
 :root {
   color-scheme: light dark;
-  --paper: #fff;
-  --ink: #1a1811;
-  --soft: #575343;
-  --line: #d5d2c6;
-  --code: #f3f2ec;
-  --mark: #f7cf3d;
-  --band: #f7cf3d;
-  --band-ink: #1a1811;
-  --wave: #1a1811;
-  --night: #1c1a13;
-  --night-line: #4a4637;
-  --step: #f7cf3d;
-  --box: #1a1811;            /* a ticked box, and the tick in it */
-  --box-in: #f7cf3d;
-  --button: #1a1811;
-  --button-ink: #fff;
+  --lime: #a3e635;           /* the accent */
+  --white: #f7f9f5;          /* the light base */
+  --charcoal: #252b27;       /* the dark base, and the ink on light surfaces and on lime */
+  --paper: var(--white);
+  --ink: var(--charcoal);
+  --soft: #535854;
+  --line: #cdd1cc;
+  --code: #eaede8;
+  --well: var(--charcoal);   /* the boxes of the command line */
+  --mark: var(--lime);
+  --band: var(--lime);
+  --band-ink: var(--charcoal);
+  --wave: var(--charcoal);
+  --night: var(--charcoal);
+  --night-line: #5a605b;
+  --rest: #969b96;           /* the bars of others, and sound that is not played yet */
+  --step: var(--lime);
+  --box: var(--charcoal);    /* a ticked box, and the tick in it */
+  --box-in: var(--lime);
+  --button: var(--charcoal);
+  --button-ink: var(--white);
+  --pick: var(--charcoal);   /* the chosen row on glass, its words, and the mark at its left end */
+  --pick-ink: var(--white);
+  --pick-mark: var(--lime);
   --side: clamp(1.15rem, 4vw, 5rem);
   /* In px at the usual size of text, and larger for people who have set a larger one */
   --bar: max(72px, 4.5rem);  /* height of the header */
@@ -44,21 +54,23 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #15140f;
-    --ink: #f2eedf;
-    --soft: #b9b39d;
-    --line: #3d3a2d;
-    --code: #211f17;
-    --band: #15140f;
-    --band-ink: #f2eedf;
-    --wave: #f7cf3d;
-    --night: #15140f;
-    --night-line: #514c3b;
-    --step: #2a271c;
-    --box: #f7cf3d;
-    --box-in: #1a1811;
-    --button: #f7cf3d;
-    --button-ink: #1a1811;
+    --paper: var(--charcoal);
+    --ink: var(--white);
+    --soft: #bcbfbb;
+    --line: #4f5450;
+    --code: #1b201d;
+    --well: #1b201d;
+    --band: var(--charcoal);
+    --band-ink: var(--white);
+    --wave: var(--lime);
+    --step: #363c38;
+    --box: var(--lime);
+    --box-in: var(--charcoal);
+    --button: var(--lime);
+    --button-ink: var(--charcoal);
+    --pick: var(--white);
+    --pick-ink: var(--charcoal);
+    --pick-mark: transparent;
   }
 }
 
@@ -73,7 +85,12 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-::selection { background: #f7cf3d; color: #1a1811; }
+/* Selected text turns to the other of the two colours where the ground is lime */
+::selection { background: var(--sel, var(--lime)); color: var(--sel-ink, var(--charcoal)); }
+.top, .opening, .install, .lost, .phrase span { --sel: var(--box); --sel-ink: var(--box-in); }
+.go, .skip, .install .found { --sel: var(--box-in); --sel-ink: var(--box); }
+.cmd, .sample mark, .closeup mark { --sel: var(--lime); --sel-ink: var(--charcoal); }
+mark, .giant.wrote, .found { --sel: var(--charcoal); --sel-ink: var(--lime); }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar) + 1rem); }
 body { margin: 0; overflow-wrap: break-word; background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.55 "Instrument Sans", "Instrument Stand-in", "Segoe UI", system-ui, sans-serif; }
 h1, h2, h3, p, ul, ol, dl, dd, pre { margin: 0; padding: 0; }
@@ -107,6 +124,7 @@ p { text-wrap: pretty; }
 a { color: inherit; text-decoration-thickness: .08em; text-underline-offset: .2em; }
 a:hover { text-decoration-thickness: .18em; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+:is(.skip, .go, .play, .doctor):focus-visible { outline-color: var(--ink); }   /* the ring lies on the page, not on the filled shape */
 code, pre { font-family: var(--mono); font-size: .92em; font-variant-ligatures: none; }
 .wrap { padding-inline: var(--side); max-width: 100rem; margin-inline: auto; }
 main { overflow-x: clip; }   /* the large graphics leave their boxes */
@@ -166,10 +184,10 @@ button.name { cursor: pointer; }
 .spot { flex: none; width: 14px; display: grid; justify-items: center; }
 .spot b { display: block; width: 8px; background: currentColor; }
 .p1 { height: 16px; } .p2 { height: 40px; } .p3 { height: 24px; } .spot .p4 { width: 14px; height: 8px; }
-.pane li a:hover, .pane li a:focus-visible { background: #1a1811; color: #fff; }
-.pane li a:hover code, .pane li a:focus-visible code { color: #fff; }
+#overview li a:hover, #overview li a:focus-visible, .pane li a:hover, .pane li a:focus-visible { background: var(--pick); color: var(--pick-ink); }
+#overview a:hover code, #overview a:focus-visible code { color: var(--pick-ink); }
 #overview a:focus-visible { outline-offset: -3px; }
-@media (prefers-color-scheme: dark) { .spot b { background: #f7cf3d; } }
+@media (prefers-color-scheme: dark) { .spot b { background: var(--lime); } .pane li a:is(:hover, :focus-visible) .spot b { background: currentColor; } }
 @media (prefers-reduced-motion: no-preference) {
   #overview { transition: display var(--close) allow-discrete, overlay var(--close) allow-discrete; }
   #overview .glass { transform: scale(.06, .1); transform-origin: 0 0; transition: transform var(--close) var(--back); }
@@ -203,6 +221,7 @@ button.name { cursor: pointer; }
 .open .swap svg { stroke-width: 2.4; }
 .open:hover { background: var(--band-ink); color: var(--band); }
 .past .open:hover { background: var(--ink); color: var(--paper); }
+html.finding { scroll-padding-top: 0; }   /* the field is in the bar: the page need not move to show it */
 .finding .open { border-color: transparent; }
 .finding .top .open { background: none; color: var(--ink); }
 .field { position: absolute; right: var(--side); width: var(--wide); height: var(--tap); margin: 0; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); overflow: clip; visibility: hidden; }
@@ -238,8 +257,8 @@ button.name { cursor: pointer; }
 #hits small { display: block; overflow: hidden; font-size: 1rem; white-space: nowrap; text-overflow: ellipsis; color: var(--g-soft); }
 #hits .here small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }   /* an answer, not only a place */
 @media (max-width: 47.5rem) { #hits .here small { -webkit-line-clamp: 3; } }
-#hits [aria-selected="true"] a, .sheet li a:hover, .sheet li a:focus-visible { background: #1a1811; color: #fff; box-shadow: inset 4px 0 #f7cf3d; outline: 0; }
-#hits [aria-selected="true"] :is(i, small) { color: #fff; }
+#hits [aria-selected="true"] a, .sheet li a:hover, .sheet li a:focus-visible { background: var(--pick); color: var(--pick-ink); box-shadow: inset 4px 0 var(--pick-mark); outline: 0; }
+#hits [aria-selected="true"] :is(i, small) { color: var(--pick-ink); }
 #hits [role="option"] { scroll-margin: 40px 0 12px; }
 #notice { padding: 10px 12px; }
 #notice p + p { margin-top: .5rem; }
@@ -260,10 +279,10 @@ button.name { cursor: pointer; }
    32px further, so that the rim does not go dark. How it was made: a rim that is nearly clear, a body that evens out
    what lies behind it, light from above. The words always have a contrast of at least 4.5. */
 .pane {
-  --g-ink: #1a1811; --g-soft: #3f3b2b; --g-solid: #fff;
-  --g-tint: rgb(255 251 236 / .76); --g-rim: rgb(255 255 255 / .18);
+  --g-ink: var(--charcoal); --g-soft: #3a403c; --g-solid: var(--white);
+  --g-tint: rgb(247 249 245 / .76); --g-rim: rgb(255 255 255 / .18);
   --g-top: rgb(255 255 255 / .9); --g-low: rgb(255 255 255 / .35);
-  --g-line: rgb(26 24 17 / .2); --g-shade: rgb(26 24 17 / .26);
+  --g-line: rgb(37 43 39 / .2); --g-shade: rgb(37 43 39 / .26);
   --g-edge: 5px;
   position: absolute; color: var(--g-ink);
   background: var(--g-solid); box-shadow: 0 0 0 1px var(--g-line);
@@ -272,8 +291,8 @@ button.name { cursor: pointer; }
 .glass { display: none; }
 @media (prefers-color-scheme: dark) {
   .pane {
-    --g-ink: #f2eedf; --g-soft: #cfc9b4; --g-solid: #24221a;
-    --g-tint: rgb(26 23 14 / .64); --g-rim: rgb(255 255 255 / .08);
+    --g-ink: var(--white); --g-soft: #d2d5d0; --g-solid: #363c38;
+    --g-tint: rgb(37 43 39 / .7); --g-rim: rgb(255 255 255 / .08);
     --g-top: rgb(255 255 255 / .34); --g-low: rgb(255 255 255 / .08);
     --g-line: rgb(0 0 0 / .6); --g-shade: rgb(0 0 0 / .55);
   }
@@ -289,7 +308,7 @@ button.name { cursor: pointer; }
         .glass::before { background: var(--g-rim); -webkit-backdrop-filter: blur(2px) brightness(1.06); backdrop-filter: blur(2px) brightness(1.06); }
         /* 2. the body: clipped here, sampled 32px further out */
         .glass i { inset: var(--g-edge); overflow: hidden; }
-        .glass i::before { inset: -32px; background: var(--g-tint); -webkit-backdrop-filter: blur(16px) saturate(1.35) contrast(.6) brightness(1.25); backdrop-filter: blur(16px) saturate(1.35) contrast(.6) brightness(1.25); }
+        .glass i::before { inset: -32px; background: var(--g-tint); -webkit-backdrop-filter: blur(16px) saturate(1.35) contrast(.45) brightness(1.3); backdrop-filter: blur(16px) saturate(1.35) contrast(.45) brightness(1.3); }
         /* 3. light on the edge, and the shadow */
         .glass::after { box-shadow: inset 0 1px 0 var(--g-top), inset 0 -1px 0 var(--g-low), 0 0 0 1px var(--g-line), 0 2px 6px var(--g-shade), 0 22px 48px -14px var(--g-shade); }
       }
@@ -301,8 +320,14 @@ button.name { cursor: pointer; }
   .glass i::before { -webkit-backdrop-filter: blur(16px) saturate(1.5) contrast(.6) brightness(.7); backdrop-filter: blur(16px) saturate(1.5) contrast(.6) brightness(.7); }
 }
 @media (prefers-contrast: more) { .pane { box-shadow: 0 0 0 2px var(--g-ink); --g-soft: var(--g-ink); } }
+/* The colours of a high-contrast theme. The waves of the example keep their own, on a filled ground. */
+@media (forced-colors: active) {
+  .first h1 svg, .lost h1 svg { fill: CanvasText; }
+  .phrase svg { forced-color-adjust: none; fill: var(--charcoal) !important; background-color: var(--rest) !important; }
+  .sample mark, .closeup mark { color: CanvasText !important; }
+}
 @media (forced-colors: active) { .pane { background: Canvas; color: CanvasText; border: 2px solid CanvasText; box-shadow: none; } }
-@media (forced-colors: active) { #overview { border: 2px solid CanvasText; } .pane li a:hover, .pane li a:focus-visible, #hits [aria-selected="true"] a { forced-color-adjust: none; background: Highlight; color: HighlightText; } #hits [aria-selected="true"] a * { color: HighlightText; } #hits [aria-selected="true"] a mark { background: HighlightText; color: Highlight; } }
+@media (forced-colors: active) { #overview { border: 2px solid CanvasText; } #overview li a:is(:hover, :focus-visible), .pane li a:is(:hover, :focus-visible), #hits [aria-selected="true"] a { forced-color-adjust: none; background: Highlight; color: HighlightText; } #overview li a:is(:hover, :focus-visible) *, #hits [aria-selected="true"] a * { color: HighlightText; } #hits [aria-selected="true"] a mark { background: HighlightText; color: Highlight; } }
 
 /* Opening */
 .first { padding: clamp(2.5rem, 9vh, 7rem) var(--side) clamp(2.5rem, 6vw, 5.5rem); outline: 0; }
@@ -323,7 +348,7 @@ button.name { cursor: pointer; }
   .offer { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* The example. The yellow opening ends in the first bars of the recording; the heading stands in the silence before them. */
+/* The example. The lime opening ends in the first bars of the recording; the heading stands in the silence before them. */
 .heard { position: relative; }
 .heard > * { position: relative; }
 .heard.wrap { padding-top: clamp(3rem, 6vw, 6.5rem); }
@@ -358,7 +383,7 @@ button.name { cursor: pointer; }
   .phrase p { font-size: max(1rem, calc(var(--second) * .137)); max-width: 100cqi; }
 }
 @media (prefers-color-scheme: dark) {
-  .phrase svg { fill: #15140f; background-color: #8f8973; }
+  .phrase svg { fill: var(--charcoal); background-color: var(--rest); }
   .phrase span { color: transparent; background: linear-gradient(var(--mark), var(--mark)) 0 / var(--words, 100%) 100% no-repeat, linear-gradient(var(--ink), var(--ink)); -webkit-background-clip: text; background-clip: text; }
 }
 
@@ -392,12 +417,12 @@ main > section { scroll-margin-top: -1rem; }   /* they have their own space abov
 .steps .cmd code { font-size: 1.02rem; }
 .do { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.5rem; margin-top: 1rem; }
 .do .cmd { flex: 0 0 100%; }
-.cmd { display: flex; align-items: center; gap: 1rem; background: #1a1811; color: #fff; padding: .85rem .85rem .85rem 1.25rem; min-height: 4.5rem; }
+.cmd { display: flex; align-items: center; gap: 1rem; background: var(--well); color: var(--white); padding: .85rem .85rem .85rem 1.25rem; min-height: 4.5rem; }
 .cmd code { flex: 1; min-width: 0; font-size: clamp(1rem, .9rem + .18vw, 1.15rem); line-height: 1.5; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
-.copy { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .45em; min-height: 2.75rem; padding: 0 .5rem 0 1.5rem; border: 0; background: #f7cf3d; color: #1a1811; font: 590 1rem/1 "Instrument Sans", "Instrument Stand-in", "Segoe UI", system-ui, sans-serif; cursor: pointer; }
-.copy:hover { background: #fff; }
+.copy { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .45em; min-height: 2.75rem; padding: 0 .5rem 0 1.5rem; border: 0; background: var(--lime); color: var(--charcoal); font: 590 1rem/1 "Instrument Sans", "Instrument Stand-in", "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+.copy:hover { background: var(--white); }
 .copy .word::after { content: "Selected"; }
-.cmd :focus-visible { outline-color: #fff; }
+.cmd :focus-visible { outline-color: var(--white); }
 details { margin-top: 1.5rem; }
 summary { cursor: pointer; font-weight: 590; padding-block: .5rem; }
 details p { margin-block: .6rem 1rem; }
@@ -408,7 +433,7 @@ details p { margin-block: .6rem 1rem; }
 .box { position: relative; width: 36px; height: 36px; }
 .box::before { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--box); opacity: 0; }
 .box svg { position: absolute; inset: 0; fill: none; stroke-width: 3; }
-.box::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--box); opacity: .55; }
+.box::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--box); opacity: .6; }
 .box circle { stroke: var(--box); stroke-width: 5; stroke-dasharray: .25 1; transform: rotate(-90deg); transform-origin: center; }
 .box path { stroke: var(--box-in); stroke-width: 4; stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; }
 .tick :focus-visible + .box circle { stroke-dasharray: .4 1; }
@@ -478,24 +503,25 @@ details p { margin-block: .6rem 1rem; }
 @media (max-width: 30rem) { .cmd { flex-wrap: wrap; padding: 1rem; } .cmd code { flex-basis: 100%; } .copy { width: 100%; } }
 
 /* Speed */
-.speed { background: var(--night); color: #f2eedf; padding-block: clamp(3.5rem, 7vw, 7.5rem); --soft: #bfb9a4; }
+.speed { background: var(--night); color: var(--white); padding-block: clamp(3.5rem, 7vw, 7.5rem); --soft: #bcbfbb; }
 .speed h2 { max-width: 15em; }
 .long { margin-top: clamp(2.5rem, 5vw, 4.5rem); }
 .long > div + div { margin-top: 1.4rem; }
 .long dt { font-size: 1.1rem; }
 .long { --room: clamp(10rem, 18vw, 17rem); }
 .long dd { display: flex; align-items: center; gap: 1rem; margin-top: .35rem; padding-right: var(--room); }
-.long i { flex: none; height: clamp(2.6rem, 4.6vw, 4.5rem); background: #8f8973; }
+.long i { flex: none; height: clamp(2.6rem, 4.6vw, 4.5rem); background: var(--rest); }
 .long b { font-size: clamp(1.4rem, 1rem + 1.6vw, 2.6rem); font-weight: 520; line-height: 1; flex: none; width: calc(var(--room) + var(--side) - 1.5rem); margin-right: calc(-1 * var(--room) - var(--side)); }
-.mine i { background: #f7cf3d !important; }
-.mine b, .mine dt { color: #f7cf3d; }
+.mine i { background: var(--lime) !important; }
+.mine b, .mine dt { color: var(--lime); }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem clamp(2rem, 5vw, 6rem); margin-top: clamp(3rem, 6vw, 5.5rem); }
 .bar { margin-top: 1.1rem; }
 .bar p { display: flex; flex-wrap: wrap; gap: 0 .8rem; }
 .bar b { font-weight: 590; }
 .track { position: relative; height: 1.6rem; margin-top: .3rem; }
-.track i { position: absolute; inset: 0 auto 0 0; background: #8f8973; }
-.track i:first-child { opacity: .5; }
+.track i { position: absolute; inset: 0 auto 0 0; background: var(--rest); }
+.track i:first-child { opacity: .68; }
+.track i:last-child { box-shadow: 2px 0 var(--night); }   /* a gap where the median ends */
 .pair .small { margin-top: 1.3rem; }
 .numbers { width: 100%; font-size: min(1em, 5.4vw); border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .numbers caption { text-align: left; font-size: clamp(1.3rem, 1.15rem + .55vw, 1.75rem); line-height: 1.2; font-weight: 520; padding-bottom: .5rem; }
@@ -503,7 +529,7 @@ details p { margin-block: .6rem 1rem; }
 .numbers th, .numbers td { padding: .4rem 0 .4rem .8rem; }
 .numbers th:first-child { padding-left: 0; }
 .numbers td, .numbers thead th { text-align: right; }
-.numbers td:last-child { font-weight: 650; color: #f7cf3d; white-space: nowrap; }
+.numbers td:last-child { font-weight: 650; color: var(--lime); white-space: nowrap; }
 .numbers .set th { padding-top: 1rem; font-weight: 590; border-bottom: 1px solid var(--night-line); }
 .numbers small { font-size: min(1rem, 5.4vw); font-weight: 400; color: var(--soft); }
 .notes { margin-top: clamp(2.5rem, 5vw, 4rem); max-width: 48rem; }
@@ -512,7 +538,7 @@ details p { margin-block: .6rem 1rem; }
 @media (max-width: 47.5rem) { .long dd { padding-right: 0; flex-wrap: wrap; gap: .5rem; } .long b { width: 100%; margin-right: 0; } }
 
 /* Mistakes */
-mark { background: var(--mark); color: #1a1811; }
+mark { background: var(--mark); color: var(--charcoal); }
 .sample mark, .closeup mark { background: none; color: inherit; text-decoration: underline; text-decoration-thickness: max(2px, .045em); text-underline-offset: .14em; text-decoration-skip-ink: none; }
 .sample { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.6rem clamp(2rem, 5vw, 6rem); margin-top: clamp(2rem, 4vw, 3.5rem); }
 .sample dt { color: var(--soft); }
@@ -523,15 +549,15 @@ mark { background: var(--mark); color: #1a1811; }
 .turn { min-height: 44px; padding: .4rem 1rem; border: 2px solid; background: none; color: inherit; font: 590 1rem/1.3 "Instrument Sans", "Instrument Stand-in", "Segoe UI", system-ui, sans-serif; cursor: pointer; }
 .turn::after { content: "Show what Murmur wrote"; display: block; height: 0; overflow: hidden; visibility: hidden; }   /* keeps its width */
 .turn:hover { background: var(--ink); color: var(--paper); }
-/* One wrong word as wide as the page. Yellow runs in under what Murmur heard; a line of ink stands under each wrong letter. */
+/* One wrong word as wide as the page. Lime runs in under what Murmur heard; a line of ink stands under each wrong letter. */
 .giant { position: relative; width: max-content; max-width: 100%; overflow-wrap: anywhere; margin: .12em 0 .24em; font-size: min(100cqi / 5.75, 15.5rem); line-height: 1; font-weight: 520; letter-spacing: -.03em; z-index: 0; }
 .giant::before { content: ""; position: absolute; inset: -.06em -.1em -.13em -.01em; z-index: -1; background: var(--mark); transform: scaleX(0); transform-origin: 0 50%; }
-.giant.wrote { color: #1a1811; }
+.giant.wrote { color: var(--charcoal); }
 .giant.wrote::before { transform: none; }
 .under { position: absolute; height: .045em; background: currentColor; }
 .moving { color: transparent !important; }   /* the letters above it move */
 .letters { position: absolute; inset: 0; color: var(--ink); pointer-events: none; }
-.letters + .letters { color: #1a1811; }
+.letters + .letters { color: var(--charcoal); }
 .letters > * { position: absolute; white-space: pre; }
 @media (max-width: 47.5rem) { .word-head { flex-direction: column; align-items: flex-start; } .giant { margin-top: .35em; } .sample, .closeup { grid-template-columns: minmax(0, 1fr); } .closeup { font-size: 14vw; line-height: 1.18; } }
 
@@ -561,8 +587,7 @@ mark { background: var(--mark); color: #1a1811; }
 @media (max-width: 47.5rem) { .lost h1 { font-size: 15vw; } .lost h1 svg { flex-basis: 100%; } }
 
 /* Doctor, helping, credits */
-.doctor { margin-top: 2rem; padding: clamp(1.1rem, 2.4vw, 2.2rem); background: #1a1811; color: #f2eedf; overflow-x: auto; font-size: clamp(.9rem, .7rem + .5vw, 1.1rem); line-height: 1.7; }
-@media (prefers-color-scheme: dark) { .doctor { background: var(--code); } }
+.doctor { margin-top: 2rem; padding: clamp(1.1rem, 2.4vw, 2.2rem); background: var(--well); color: var(--white); overflow-x: auto; font-size: clamp(.9rem, .7rem + .5vw, 1.1rem); line-height: 1.7; }
 .lead-job { margin-top: clamp(2rem, 4vw, 3.5rem); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: .6rem clamp(2rem, 5vw, 6rem); }
 .lead-job h3 { font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.75rem); line-height: 1.1; }
 .lead-job p { font-size: clamp(1.1rem, 1.02rem + .35vw, 1.3rem); max-width: 40rem; }
@@ -577,7 +602,7 @@ footer h2 { font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); }
 @media (max-width: 58rem) { .credits { grid-template-columns: minmax(0, 1fr); max-width: 44rem; } }
 
 /* A heading that the search has led to */
-.found { width: fit-content; color: #1a1811; background: linear-gradient(var(--mark), var(--mark)) 0 / 100% 100% no-repeat; }
+.found { width: fit-content; color: var(--charcoal); background: linear-gradient(var(--mark), var(--mark)) 0 / 100% 100% no-repeat; }
 .install .found { color: var(--box-in); background-image: linear-gradient(var(--box), var(--box)); }
 @media (prefers-reduced-motion: no-preference) { .found { animation: found var(--open) var(--out); } @keyframes found { from { background-size: 0 100%; } } }
 

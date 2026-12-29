@@ -7,7 +7,7 @@ owner can change the list.
 | # | requirement | what it means here |
 |---|---|---|
 | 1 | Optical kerning | Large type is spaced by eye, pair by pair where it needs it, and tracking follows the size. The browser's own kerning stays on. |
-| 2 | One ownable colour | One colour belongs to Murmur. Everything else is neutral. No second accent, no colour gradients. |
+| 2 | One ownable colour | One colour belongs to Murmur: Lime Green. Everything else is neutral. No second accent, no colour gradients. The three values are [below](#the-colours). |
 | 3 | Supergraphics | Very large, cropped graphics made from Murmur's own mark and waveform, as part of the layout. |
 | 4 | Text morphing | Text changes shape into other text where the change means something, such as speech becoming text. |
 | 5 | Search | Finds features, commands, options, limits and help, and leads straight to the place. |
@@ -29,6 +29,27 @@ These hold for all of them:
 - The page can be read and used with the keyboard alone, with a screen reader, without JavaScript, with reduced
   motion, with reduced transparency and in high contrast.
 
+## The colours
+
+The owner chose these three. They stay exactly as they are until the owner changes them.
+
+| name | value | role | what it does |
+|---|---|---|---|
+| Lime Green | `#A3E635` | accent | the one colour: the opening, the installation, and what was heard, found or done |
+| Soft White | `#F7F9F5` | base 1 | the ground of the light page, and the text on dark |
+| Charcoal | `#252B27` | base 2 | the ground of the dark page, and the text on light and on lime |
+
+- Every other neutral is a mixture of Soft White and Charcoal, or a deeper Charcoal. No other hue, no lighter or
+  darker lime, no glow. The only exception is the faint part of the two bars that show a median and a 95% time.
+- Lime on Soft White has a contrast of only 1.4. So on a light surface lime is a fill with Charcoal on it, or a large
+  shape, and never a text, a thin line, a ring or a small mark. On Charcoal it may be all of these: 9.6.
+- Text has a contrast of at least 4.5. Controls, rings, focus marks and shapes with a meaning have at least 3. This
+  holds in light and dark, and on glass over whatever lies behind it. Measure it in the page after a change.
+- Selected text is lime with Charcoal on it, and the other way round where the ground is already lime. In a
+  high-contrast theme of Windows the user's own colours come first; look at the page in it too, light and dark.
+- The values stand at the start of `style.css`. They are also in `index.html` (`theme-color`), `favicon.svg`,
+  `favicon.ico` and `card.png`, the picture for shared links.
+
 ## How it is made
 
 There is no build step: `index.html`, `style.css` and `site/page.js` are what visitors get. The page must stay
@@ -46,7 +67,7 @@ not exist, if a section cannot be found by the search, or if a file is larger th
   "Will it run on your computer?" come before everything else, so list the cards there by their numbers.
 - The answer to a tick must be in view where the tick is made. That is why the mark stays beside the steps, and why it
   stands on one surface: its four pieces must be easy to count when it is finished.
-- The yellow bars below the opening are the first 64 bars of the recording, and each step of the installation
+- The lime bars below the opening are the first 64 bars of the recording, and each step of the installation
   fills one bar of the mark. Neither is invented decoration, so do not change their data for the looks.
 - The first view may need 5 requests and 80 KB. The list is fetched when somebody reaches for the search, the
   recording when somebody plays it.
