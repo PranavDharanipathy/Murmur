@@ -3,7 +3,7 @@
 Murmur's own code is under the [MIT License](LICENSE). It contains, uses or is based on the work listed
 below. Thank you to everyone who made it.
 
-SYSTRAN, Silero, OpenAI, Unicode, Cohere, NVIDIA, Rev and Microsoft did not make, sponsor or endorse Murmur.
+SYSTRAN, Silero, OpenAI, Unicode, Cohere, NVIDIA, Rev, Microsoft and Statbel did not make, sponsor or endorse Murmur.
 They are named here only to show where something comes from.
 
 | what | where | licence |
@@ -14,7 +14,7 @@ They are named here only to show where something comes from.
 | [Unicode data](#unicode-data) | properties of characters, in the program | Unicode License V3 |
 | [Rust packages](#rust-packages) | in the program | MIT |
 | [Rust standard library](#rust-standard-library) | in the program | MIT or Apache 2.0, and others |
-| [Common names](#common-names) | in the program | public data |
+| [Common names](#common-names) | in the program | public data and CC BY 4.0 |
 | [Test recording](#test-recording) | in the program, and on the website | public domain |
 | Microsoft's C runtime | in the program, added by Microsoft's build tools | Microsoft's terms for Visual Studio |
 | [The speech model](#the-speech-model) | downloaded by `murmur setup` | Apache 2.0 and CC BY-SA 4.0 |
@@ -224,6 +224,15 @@ Murmur's download, and in `share/doc/rust/COPYRIGHT-library.html` of the Rust th
 
 `crates/words/data/names.txt` was made from public data of the United States government: family names
 of the 2010 census, and first names from the Social Security list.
+
+It also includes common Belgian names from [Statbel](https://statbel.fgov.be/en) (Statistics Belgium),
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+[Family names of the total population by municipality](https://statbel.fgov.be/en/open-data/family-names-total-population-municipality)
+(2026) and
+[First names of the total population by municipality](https://data.europa.eu/data/datasets/nodeid6397)
+(2025, men and women). Changes: counts were added up across all municipalities (combining men and
+women for first names, case-insensitively), cut off at 200 or more people, lower-cased, split at spaces
+and hyphens with accents kept, deduplicated, and merged with the United States list.
 
 ## Test recording
 

@@ -35,7 +35,20 @@ All numbers are hexadecimal, and every entry is `first.count.value`:
 - second part: what NFKD makes of a character; in a run, each next character has the next result.
   Hangul is left out, because it can be computed.
 
-`names.txt` holds common names in lower case, one per line, for `known.rs`: family names that at
-least 1,000 people had in the 2010 United States census, and first names from the United States
-Social Security list of the 1,000 most given ones of each year, 1880 to 2008. Both are public data
-of the United States government. So names that are common elsewhere can be missing.
+`names.txt` holds common names in lower case, one per line, for `known.rs`:
+
+- United States (public data of the United States government): family names that at least 1,000 people
+  had in the 2010 United States census, and first names from the United States Social Security list of
+  the 1,000 most given ones of each year, 1880 to 2008.
+- Belgium ([Statbel](https://statbel.fgov.be/en), Statistics Belgium, under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)):
+  - [Family names of the total population by municipality](https://statbel.fgov.be/en/open-data/family-names-total-population-municipality)
+    (2026)
+  - [First names of the total population by municipality](https://data.europa.eu/data/datasets/nodeid6397)
+    (2025, men and women)
+
+  Changes made to the Statbel data: counts were added up across all municipalities (combining men and
+  women for first names, case-insensitively), cut off at 200 or more people, lower-cased, split at
+  spaces and hyphens with accents kept, deduplicated, sorted, and merged with the United States list.
+
+Names that are common elsewhere can still be missing.
