@@ -23,6 +23,7 @@ which also has the rules for measurements.
 | `lab/recount.py` | checks the tables and some sentences on the pages against the raw data. After a change to the data, run `python lab/recount.py --write` |
 | `legacy/faster-whisper` | the Python library that Murmur began from and is compared with; nothing in Murmur is built from it |
 | `docs` | how to install and use Murmur, and [how to bring it to other hardware](docs/porting.md) |
+| `docs/index.html`, `docs/style.css`, `docs/site` | the website. **Read [docs/website.md](docs/website.md) before changing it:** the owner's list of what it must have |
 
 ## Checks that run anywhere
 
