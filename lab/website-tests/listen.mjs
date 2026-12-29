@@ -11,7 +11,7 @@ import { DOCS, serve } from "./serve.mjs";
 import { wait } from "./webdriver.mjs";
 
 const { values: given } = parseArgs({ options: {
-  reader: { type: "string" }, address: { type: "string", default: "" }, docs: { type: "string", default: DOCS }, out: { type: "string", default: "" }, minutes: { type: "string", default: "12" },
+  reader: { type: "string" }, address: { type: "string", default: "" }, docs: { type: "string", default: DOCS }, out: { type: "string", default: "" }, minutes: { type: "string", default: "10" },
 } });
 const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", TITLE = "Murmur: free speech to text on your own computer";
 const READERS = { nvda: "win32", voiceover: "darwin", orca: "linux", "stand-in": process.platform };
@@ -35,7 +35,8 @@ async function begin() {
   const { nvda, voiceOver, orca, windowsActivate, macOSActivate } = guidepup.default ?? guidepup;
   if (given.reader === "nvda") child = spawn(EDGE, ["--no-first-run", "--no-default-browser-check", "--mute-audio", "--start-maximized", "--force-renderer-accessibility", "--user-data-dir=" + profile, base], { stdio: "ignore" });
   if (given.reader === "orca") {
-    fs.writeFileSync(path.join(profile, "user.js"), [["browser.aboutwelcome.enabled", false], ["browser.shell.checkDefaultBrowser", false], ["datareporting.policy.dataSubmissionEnabled", false], ["accessibility.force_disabled", -1]].map(([k, v]) => `user_pref("${k}", ${v});`).join("\n"));
+    // Without the windows that greet a new profile: they would lie over the page
+    fs.writeFileSync(path.join(profile, "user.js"), [["browser.aboutwelcome.enabled", false], ["browser.preonboarding.enabled", false], ["termsofuse.bypassNotification", true], ["browser.shell.checkDefaultBrowser", false], ["datareporting.policy.dataSubmissionEnabled", false], ["accessibility.force_disabled", -1]].map(([k, v]) => `user_pref("${k}", ${v});`).join("\n"));
     child = spawn("firefox", ["--new-instance", "--profile", profile, base], { stdio: "ignore", env: { ...process.env, GNOME_ACCESSIBILITY: "1" } });
   }
   if (given.reader === "voiceover") spawnSync("open", ["-a", "Safari", base], { timeout: 60_000 });
@@ -84,7 +85,8 @@ async function go() {
   heard = [await type("mac"), await later(1500)].join(" | ");
   ok(says(heard, "Will it run on your computer"), `the first result is not read: ${heard}`);
   ok(/\b1 result/i.test(heard), `the number of results is not said: ${heard}`);
-  await press("Escape");
+  // Not with Escape: in a field, NVDA takes the first one for itself
+  for (const _ of "mac") await press("Backspace");
   heard = [await type("names"), await later(1500)].join(" | ");
   ok(/\b\d+ results/i.test(heard), `the number of results is not said: ${heard}`);
   const first = heard;
@@ -101,7 +103,7 @@ async function go() {
   ok(says(heard, "I have done this") && BOX.test(heard) && OFF.test(heard), `the box of the first step is not read as an empty box: ${heard}`);
   ok(says(heard, "Install the program"), `the box does not say which step it belongs to: ${heard}`);
   heard = [await press("Space"), await later(1000)].join(" | ");
-  ok(ON.test(heard), `the tick is not said: ${heard}`);
+  ok(ON.test(heard.replace(/\d of 3 steps ticked/gi, "")), `the tick is not said: ${heard}`);
   ok(says(heard, "1 of 3 steps ticked"), `the count of the steps is not said: ${heard}`);
 
   // Headings, from the place of the box to the end, and links on the way back

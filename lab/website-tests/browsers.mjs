@@ -21,6 +21,9 @@ const WANTED = {
 // The media query that is true if the browser has followed a wish
 export const proof = look => Object.entries(WANTED[look]).map(([name, value]) => `(${name}: ${value})`)[0] || "all";
 
+// follows: the looks that a browser is known to follow. If it does not, that is a fault and not "not tested".
+const ALL = Object.keys(WANTED);
+
 // GitHub's machines say in the environment where the drivers are; elsewhere they must be on the PATH
 const driver = (variable, name) => process.env[variable] ? path.join(process.env[variable], name + (process.platform === "win32" ? ".exe" : "")) : name;
 const emulated = vendor => (t, look) => t.ask("POST", `/${vendor}/cdp/execute`, {
@@ -31,7 +34,7 @@ const emulated = vendor => (t, look) => t.ask("POST", `/${vendor}/cdp/execute`, 
 const FIREFOX = {
   dark: { "ui.systemUsesDarkTheme": 1 },
   calm: { "ui.prefersReducedMotion": 1 },
-  solid: { "ui.prefersReducedTransparency": 1 },
+  solid: { "ui.prefersReducedTransparency": 1, "layout.css.prefers-reduced-transparency.enabled": true },   // Firefox has it, but turned off
   forced: { "browser.display.document_color_use": 2 },
 };
 const simctl = (...all) => run("xcrun", "simctl", ...all);
@@ -45,7 +48,7 @@ function boot(kind) {
   return udid;
 }
 const simulator = kind => ({
-  name: `Safari on ${kind} (iOS Simulator)`, phone: true, program: () => "/usr/bin/safaridriver", arguments: port => ["--port", port], fresh: true,
+  name: `Safari on ${kind} (iOS Simulator)`, phone: true, program: () => "/usr/bin/safaridriver", arguments: port => ["--port", port], fresh: true, follows: ["dark"],
   prepare(options) { options.udid ||= boot(kind); },
   capabilities: (_, { udid }) => ({ browserName: "Safari", platformName: "iOS", "safari:useSimulator": true, "safari:deviceUDID": udid }),
   look(look, { udid }) {
@@ -60,7 +63,7 @@ const simulator = kind => ({
 
 export const BROWSERS = {
   firefox: {
-    name: "Firefox", program: () => driver("GECKOWEBDRIVER", "geckodriver"), arguments: port => ["--port", port], fresh: true, paste: true,
+    name: "Firefox", program: () => driver("GECKOWEBDRIVER", "geckodriver"), arguments: port => ["--port", port], fresh: true, paste: true, follows: ["dark", "calm"],
     capabilities: (look, { show }) => ({
       browserName: "firefox",
       "moz:firefoxOptions": { args: show ? [] : ["-headless"], prefs: { "ui.systemUsesDarkTheme": 0, "ui.prefersReducedMotion": 0, ...FIREFOX[look] } },
@@ -68,12 +71,12 @@ export const BROWSERS = {
     look() {},
   },
   chrome: {
-    name: "Chrome", program: () => driver("CHROMEWEBDRIVER", "chromedriver"), arguments: port => ["--port=" + port], paste: true,
+    name: "Chrome", program: () => driver("CHROMEWEBDRIVER", "chromedriver"), arguments: port => ["--port=" + port], paste: true, follows: ALL,
     capabilities: (_, { show }) => ({ browserName: "chrome", "goog:chromeOptions": { args: [...CHROMIUM, ...(show ? [] : ["--headless=new"])] } }),
     look: emulated("goog"),
   },
   edge: {
-    name: "Edge", program: () => driver("EDGEWEBDRIVER", "msedgedriver"), arguments: port => ["--port=" + port], paste: true,
+    name: "Edge", program: () => driver("EDGEWEBDRIVER", "msedgedriver"), arguments: port => ["--port=" + port], paste: true, follows: ALL,
     capabilities: (_, { show }) => ({ browserName: "MicrosoftEdge", "ms:edgeOptions": { args: [...CHROMIUM, ...(show ? [] : ["--headless=new"])] } }),
     look: emulated("ms"),
   },
@@ -93,15 +96,15 @@ export const BROWSERS = {
   iphone: simulator("iPhone"),
   ipad: simulator("iPad"),
   android: {
-    name: "Chrome on Android (emulator)", phone: true, program: () => process.env.ANDROID_CHROMEDRIVER || "chromedriver", arguments: port => ["--port=" + port],
+    name: "Chrome on Android (emulator)", phone: true, program: () => process.env.ANDROID_CHROMEDRIVER || "chromedriver", arguments: port => ["--port=" + port], follows: ALL,
     capabilities: () => ({ browserName: "chrome", "goog:chromeOptions": { androidPackage: "com.android.chrome", args: CHROMIUM } }),
     reach: port => run("adb", "reverse", `tcp:${port}`, `tcp:${port}`),   // localhost of the phone is this computer
     look: emulated("goog"),
   },
   // Without a driver, for a computer that has only the browser. Close to the real thing, but not a proof of it.
-  "chrome-bridge": { name: "Chrome (by our own bridge)", bridge: "chrome", capabilities: () => ({}), look: emulated("goog") },
-  "phone-bridge": { name: "Chrome in the size of a phone (by our own bridge)", bridge: "chrome", phone: true, capabilities: () => ({}), look: emulated("goog") },
-  "edge-bridge": { name: "Edge (by our own bridge)", bridge: "edge", capabilities: () => ({}), look: emulated("goog") },
+  "chrome-bridge": { name: "Chrome (by our own bridge)", bridge: "chrome", follows: ALL, capabilities: () => ({}), look: emulated("goog") },
+  "phone-bridge": { name: "Chrome in the size of a phone (by our own bridge)", bridge: "chrome", phone: true, follows: ALL, capabilities: () => ({}), look: emulated("goog") },
+  "edge-bridge": { name: "Edge (by our own bridge)", bridge: "edge", follows: ALL, capabilities: () => ({}), look: emulated("goog") },
 };
 
 const freePort = () => new Promise((done, fail) => {

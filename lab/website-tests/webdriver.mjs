@@ -18,7 +18,7 @@ export async function call(url, method = "GET", body, limit = 60_000) {
   });
   const text = await answer.text();
   let value;
-  try { value = JSON.parse(text).value; } catch { throw new Error(`the driver answered ${answer.status}: ${text.slice(0, 200)}`); }
+  try { value = JSON.parse(text).value; } catch { throw Object.assign(new Error(`the driver answered ${answer.status}: ${text.slice(0, 200)}`), { code: answer.status === 404 ? "unknown command" : "" }); }
   if (!answer.ok) throw Object.assign(new Error(`${value?.error}: ${(value?.message || "").split("\n")[0]}`), { code: value?.error });
   return value;
 }

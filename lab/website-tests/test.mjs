@@ -1,6 +1,7 @@
 /* Tests the website in one browser, in the same way in all of them. README.md says what runs where.
      node test.mjs --browser firefox [--address https://...] [--out FOLDER] [--only PART] [--show] [--clipboard] [--udid ID]
-   The exit code is 0 only if nothing has failed. What a browser cannot do or be told is listed as "not tested". */
+   The exit code is 0 only if nothing has failed and at least one test has passed. What a browser cannot do or be told is
+   listed as "not tested". */
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -18,7 +19,7 @@ const { values: given } = parseArgs({ options: {
   show: { type: "boolean", default: false },          // with a window
   clipboard: { type: "boolean", default: false },     // may change the real clipboard: only on a machine that is thrown away
   udid: { type: "string" },                           // a certain device of the iOS Simulator
-  minutes: { type: "string", default: "15" },
+  minutes: { type: "string", default: "10" },
 } });
 if (!given.browser) throw new Error("say which --browser");
 if (given.address && !/^https?:$/.test(new URL(given.address).protocol)) throw new Error("the address must be a web address");
@@ -34,12 +35,19 @@ const test = (name, run, look = "light") => tests.push({ name, run, look });
 const ok = (yes, what) => { now.checks++; if (!yes) now.faults.push(what); };
 const is = (got, want, what) => ok(JSON.stringify(got) === JSON.stringify(want), `${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
 const missing = why => { now.missing.push(why); };
-const shot = name => t.png(given.out && path.join(given.out, `${String(results.length + 1).padStart(2, "0")}-${name}.png`));
+const shot = async name => t.png(given.out && path.join(given.out, `${String(results.length + 1).padStart(2, "0")}-${name}.png`));
 
 const READY = `$("find") && !$("find").hidden && document.readyState === "complete" && document.fonts.status === "loaded"`;
 const STILL = `document.getAnimations().every(a => a.playState !== "running")`;
 const FINDING = `document.documentElement.classList.contains("finding")`, SHEET = `$("overview").matches(":popover-open")`, FOCUS = "document.activeElement.id";
-const open = async (query = "watch") => { await t.go(base + (query && "?" + query)); await t.until(READY); };
+const open = async (query = "watch") => {
+  await t.go(base + (query && "?" + query));
+  await t.until(READY);
+  if (site && query && !await t.js("!!window.__errors")) throw new Error("the local server did not put its lines into the page, see watch() in serve.mjs");
+};
+const quiet = async () => site ? is(await t.js("window.__errors"), [], "errors") : missing("script errors: only the local server can listen for them");
+// Only an answer like "unknown command" means that a browser cannot do it. Every other error is a fault.
+const cannot = (e, what) => { if (!/^(unknown command|unknown method|unsupported operation)$/.test(e.code)) throw e; missing(`${what}: ${e.message}`); };
 const still = () => t.until(STILL);
 const drawn = async () => { await t.run("window.__drawn = false; requestAnimationFrame(() => requestAnimationFrame(() => { window.__drawn = true; }))"); await t.until("__drawn"); };
 const bring = (css, block = "start") => t.run(`one(${JSON.stringify(css)}).scrollIntoView({ block: "${block}", behavior: "instant" })`);
@@ -70,11 +78,10 @@ test("the page loads without errors", async () => {
   await shot("top");
   for (const id of ["example", "does", "limits", "install", "speed", "text", "privacy", "help", "contribute", "credits"]) { await bring("#" + id); await shot(id); }
   await open();
-  if (!await t.js("!!window.__errors")) return missing("script errors: only the local server can listen for them");
   await t.run(`scrollTo(0, document.documentElement.scrollHeight)`);
   await search();
   await query("names");
-  is(await t.js("__errors"), [], "errors");
+  await quiet();
 });
 
 test("the search finds what is there", async () => {
@@ -205,13 +212,13 @@ test("the logo opens into the features", async () => {
   }
   await search();
   is(await t.js(SHEET), false, "the search and the logo sheet are open together");
-  is(await t.js("window.__errors || []"), [], "errors");
+  await quiet();
 });
 
 const COPY = "#install-program .copy", COMMAND = "irm https://pranavdharanipathy.github.io/Murmur/install.ps1 | iex";
 test("copying: the tick, the ring, and what happens if it is refused", async () => {
   await open();
-  if (!await t.js("!!window.__clip")) return missing("copying: without the local server it would change the real clipboard");
+  if (!site) return missing("copying: without the local server it would change the real clipboard");
   const face = `(b => [b.classList.contains("on"), b.querySelector(".word > span").firstChild.data])(one("${COPY}"))`;
   const ring = `parseFloat(getComputedStyle(one("#install-program circle")).strokeDasharray)`, box = `(r => [r.width, r.height])(one("${COPY}").getBoundingClientRect())`;
   await bring("#install-program");
@@ -247,7 +254,7 @@ test("the real clipboard gets the command", async () => {
   if (browser.clipboard) return is(browser.clipboard().trim(), COMMAND, "the clipboard");
   if (!browser.kind.paste) return missing("what is in the clipboard: nothing here can read it, only the browser's answer was checked");
   await search();
-  await t.key("Control", "v");
+  await t.key(process.platform === "darwin" ? "Meta" : "Control", "v");
   await t.until(`$("ask").value !== ""`);
   is(await t.js(`$("ask").value`), COMMAND, "pasted");
 });
@@ -280,7 +287,7 @@ test("the three steps: ticked, kept, cleared", async () => {
     await t.key(" ");
     is(await t.js(did), [false, true, false], "the space key ticks");
   }
-  is(await t.js("window.__errors || []"), [], "errors");
+  await quiet();
 });
 
 test("a tick that cannot be kept says so", async () => {
@@ -315,7 +322,7 @@ test("the wrong word changes into the right one", async () => {
   })()`);
   ok(far.every(x => x < .2), "the lines do not stand under the wrong letters: " + far);
   ok(await t.js(`$("giant").getBoundingClientRect().right <= innerWidth`), "the word does not fit");
-  is(await t.js("window.__errors || []"), [], "errors");
+  await quiet();
 });
 
 test("the recording plays", async () => {
@@ -329,7 +336,8 @@ test("the recording plays", async () => {
   is(await t.js(face), [true, "Pause", false], "while it plays");
   const long = await t.js(`$("sound").duration`);
   ok(long > 10.8 && long < 11.3, "the length of the recording: " + long);
-  ok(await t.js(`parseFloat(one(".phrase").style.getPropertyValue("--sound")) < 100 && parseFloat($("clock").textContent) > .3`), "the yellow does not follow the sound");
+  ok(await t.js(`parseFloat(one(".phrase").style.getPropertyValue("--sound")) < 100`), "the yellow does not follow the sound");
+  ok(await t.js(`Math.abs(parseFloat($("clock").textContent) - $("sound").currentTime) < .4`), "the clock does not follow the sound");
   await shot("recording");
   await t.click("#play");
   await t.until(`$("sound").paused`);
@@ -340,7 +348,7 @@ test("the recording plays", async () => {
   await t.until(`$("sound").ended`, 15_000);
   await t.until(`$("clock").textContent === "11.0 s"`);
   is(await t.js(face), [false, "Play the recording", true], "at the end");
-  is(await t.js("window.__errors || []"), [], "errors");
+  await quiet();
   if (!site) return missing("a missing recording: only the local server can hold it back");
   const place = "/Murmur/site/kennedy-1961.mp3";
   site.change[place] = send => send(404, "", { "cache-control": "no-store" });
@@ -548,7 +556,7 @@ test("the printed page", async () => {
   await open();
   if (t.phone) missing("a real print: phones give none to a test"); else {
     let pdf;
-    try { pdf = await t.pdf(); } catch (e) { missing("a real print: " + e.message); }
+    try { pdf = await t.pdf(); } catch (e) { cannot(e, "a real print"); }
     if (pdf) {
       is(pdf.toString("latin1", 0, 5), "%PDF-", "the print");
       if (given.out) fs.writeFileSync(path.join(given.out, "print.pdf"), pdf);
@@ -586,7 +594,7 @@ test("the Tab key reaches everything, and the focus can be seen", async () => {
 
 test("what the browser tells a screen reader", async () => {
   await open("");
-  try { await t.spoken("h1"); } catch (e) { return missing("roles and names: " + e.message); }
+  try { await t.spoken("h1"); } catch (e) { return cannot(e, "roles and names"); }
   const controls = [
     [".name", "button", "Murmur, features and contents"], ["#open", "button", "Search"], [".go", "link", "Install Murmur"], ["#play", "button", "Play the recording"],
     ["#seek", "slider", "Position in the recording"], [COPY, "button", "Copy the command irm"], ["#did-1", "checkbox", "I have done this"], ["#turn", "button", "Show what was read"],
@@ -600,15 +608,25 @@ test("what the browser tells a screen reader", async () => {
   // By way of another page, because a browser keeps the place in a page that is loaded again
   await t.go(base + "not-there/");
   await open("");
+  is(await t.js(`all("main > section").filter(s => !s.querySelector("h1, h2")).map(s => s.id)`), [], "parts of the page without a heading");
   const count = await t.run(`let n = 0; for (const h of all("h1, h2, h3")) if (!h.closest("[hidden]")) h.dataset.test = n++; return n;`), lost = [];
   for (let i = 0; i < count; i++) {
     const [role, name] = await t.spoken(`[data-test="${i}"]`);
     if (role !== "heading" || !name) lost.push(await t.js(`one('[data-test="${i}"]').textContent`));
   }
-  is(lost, [], `headings that a screen reader does not get from the top of the page, of ${count}`);
+  is(lost, [], "headings that a screen reader does not get from the top of the page");
   await search();
   const field = await t.spoken("#ask");
   is([field[0], field[1]], ["combobox", "Search this site"], "the field of the search");
+});
+
+test("a screen reader is not flooded, and words stay apart", async () => {
+  await open();
+  is(await t.js(`$("clock").matches('output:not([aria-live="off"]), [role="status"]:not([aria-live="off"]), [aria-live="polite"], [aria-live="assertive"]')`), false, "the clock beside the recording is a live region, so each of its changes may be said");
+  ok(/second/.test(await t.js(`$("seek").getAttribute("aria-valuetext")`)), "the position in the recording has no unit before its first use");
+  await search();
+  await query("names");
+  is(await t.js(`all("#hits a").filter(a => { const b = a.querySelector("b"), next = b.nextSibling; return next && !/^\\s/.test(next.textContent) && !/\\s$/.test(b.textContent) && getComputedStyle(next.nodeType === 1 ? next : a).display === "inline"; }).map(a => a.textContent.slice(0, 40))`), [], "results whose title runs into the next word");
 });
 
 console.log(`${browser.kind.name}, ${given.address || "the copy in this folder"}`);
@@ -623,7 +641,7 @@ async function finish() {
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${end}\n\n${results.flatMap(r => [...r.faults.map(f => `- **failed**: ${r.name}: \`${f.replaceAll("`", "'")}\``), ...r.missing.map(m => `- not tested: ${r.name}: ${m}`)]).join("\n")}\n\n`);
   await Promise.race([browser.stop().catch(e => console.error("the browser did not end well: " + e.message)), wait(30_000)]);
   site?.close();
-  process.exit(failed || !results.length ? 1 : 0);
+  process.exit(failed || !count("passed") ? 1 : 0);
 }
 setTimeout(() => { over = true; finish(); }, given.minutes * 60_000);
 
@@ -635,8 +653,9 @@ for (const { name, run, look } of chosen) {
     version ||= browser.version();
     await t.go(base + "not-there/");
     await t.run("localStorage.clear()");
-    if (look !== "light" && !await t.js(`matchMedia("${proof(look)}").matches`)) missing("this browser could not be told to look like this");
-    else await run();
+    if (look === "light" || await t.js(`matchMedia("${proof(look)}").matches`)) await run();
+    else if (browser.kind.follows?.includes(look)) ok(false, "this browser did not follow the wish to look like this, although it can");
+    else missing("this browser could not be told to look like this");
   } catch (e) {
     now.faults.push("stopped: " + e.message);
     await shot("stopped").catch(() => {});

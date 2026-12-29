@@ -24,6 +24,8 @@ Each job keeps its pictures, the printed page, `results.json` and everything tha
 - **passed** means that every check of the test was made and was right.
 - **not tested** means that this browser cannot do it, or could not be told to. It is never counted as passed.
 - One test can pass and still name a part that was not tested.
+- A look that a browser is known to follow, such as dark in Chrome, counts as **failed** if the browser does not
+  follow it. A run in which no test has passed counts as failed too.
 
 ## Run them here
 
