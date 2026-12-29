@@ -56,7 +56,7 @@ function shared(a, b) {
   return pairs;
 }
 const moving = new Map();
-// `sweep`: the yellow marker runs in (true) or out (false) under the word, and its edge turns the letters to ink
+// `sweep`: the lime marker runs in (true) or out (false) under the word, and its edge turns the letters to ink
 function morph(e, text, wrong = {}, sweep) {
   const before = e.firstChild.data, now = moving.get(e);
   if (before === text) return;
