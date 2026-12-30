@@ -215,6 +215,7 @@ function restore() {                   // from the last visit or from another ta
   counted(true);
   requestAnimationFrame(() => requestAnimationFrame(() => install.classList.remove("still")));
 }
+let soon;
 function keep() {
   const now = ticks.map(t => +t.checked).join("");
   const fine = kept.set("murmur-steps", now === "000" ? "" : now);
@@ -227,16 +228,19 @@ ticks.forEach((t, i) => t.addEventListener("change", () => {
   t.parentNode.classList.remove("near");
   if (t.checked && !calm()) t.nextElementSibling.animate([{ transform: "scale(.92)" }, { transform: "none" }], { duration: 240, delay: 180, easing: land, fill: "backwards" });
   counted();
-  told.textContent = words(number()) + (number() === 3 ? "try dictation" : "");
+  let news = words(number()) + (number() === 3 ? "try dictation" : "");
   if (!keep()) {
     trouble.textContent = cannot;
     trouble.hidden = false;
-    told.textContent += ". " + cannot;
+    news += ". " + cannot;
   }
+  clearTimeout(soon);                  // first a screen reader says that the box is ticked
+  soon = setTimeout(() => { told.textContent = news; }, 400);
 }));
 clear.addEventListener("click", () => {
   ticks.forEach(t => { t.checked = false; t.parentNode.classList.remove("near"); });
   counted();
+  clearTimeout(soon);
   count.focus({ preventScroll: true });   // the button is about to vanish, and the first box may be far away
   told.textContent = words(0) + (keep() ? "" : ". " + cannot);
   if (note.firstChild.data.startsWith(cannot)) note.parentNode.classList.remove("none");
