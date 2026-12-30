@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Murmur: free speech to text on your own computer</title>
 <meta name="description" content="Murmur is a free, open-source speech-to-text program for Windows PCs with an NVIDIA RTX card. It transcribes audio files and takes dictation in English, on your own computer.">
 <link rel="canonical" href="https://pranavdharanipathy.github.io/Murmur/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="preload" href="site/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=a2f32d90">
+<link rel="stylesheet" href="style.css?v=f6fc37ed">
 <link rel="alternate" type="text/plain" href="llms.txt" title="Murmur for language models">
 <meta name="theme-color" content="#a3e635" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#252b27" media="(prefers-color-scheme: dark)">
@@ -50,7 +50,7 @@
   "sameAs": "https://github.com/PranavDharanipathy/Murmur"
 }
 </script>
-<script src="site/page.js?v=0bf8ed13" defer></script>
+<script src="site/page.js?v=9613293b" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -86,7 +86,7 @@
     </ul>
   </nav>
   <!-- page.js shows the search, because it cannot work without it -->
-  <search class="find" id="find" hidden data-index="site/find.json?v=b9610cfa">
+  <search class="find" id="find" hidden data-index="site/find.json?v=7ced9f22">
     <form class="field" id="field">
       <label class="unseen" for="ask">Search this site</label>
       <input type="text" id="ask" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hits">
@@ -196,7 +196,7 @@ Caoimhe = kweeva, keeva</code></pre>
   <p class="after"><a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/commands.md">All commands and options</a></p>
 </section>
 
-<section class="wrap" id="limits" data-find="requirements">
+<section class="wrap" id="limits" data-find="limits requirements">
   <h2 class="k-wi">Will it run on your computer?</h2>
   <dl class="fit">
     <div id="tested" data-find="work support 5070"><dt>Yes, tested</dt><dd>A laptop with Windows 11 and an RTX&nbsp;5070. This is the only computer Murmur has been tested on.</dd></div>
@@ -271,7 +271,7 @@ Caoimhe = kweeva, keeva</code></pre>
   </div>
 </section>
 
-<section class="speed" id="speed" data-find="fast faster benchmark performance comparison">
+<section class="speed" id="speed" data-find="speed fast faster benchmark performance comparison">
   <div class="wrap">
     <h2>5.4 hours of audiobooks in 52 seconds, on one laptop</h2>
     <p class="intro">Murmur transcribed 5.4 hours of audiobook sentences, joined into 40 files, in 52 seconds, not counting the time to load. <a class="whole" href="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> needed 6.2 minutes with its default settings and 2.7 minutes with the quickest settings that were found, using its model <span class="whole">large-v3-turbo</span>.</p>
@@ -340,7 +340,7 @@ Caoimhe = kweeva, keeva</code></pre>
   <p class="small">It is one of <a href="https://github.com/PranavDharanipathy/Murmur/blob/main/docs/evidence.md#what-it-gets-wrong">ten samples</a> that were picked by a fixed rule; most of the others have no mistakes. The recording and the text that was read are from <a href="https://www.openslr.org/12">LibriSpeech</a> (CC BY 4.0), whose texts have no punctuation.</p>
 </section>
 
-<section class="wrap" id="privacy" data-find="offline cookies telemetry tracking internet">
+<section class="wrap" id="privacy" data-find="privacy private data offline cookies telemetry tracking internet">
   <h2 class="k-yo">Your recordings stay with you</h2>
   <p class="intro">Murmur has no server, no account and no telemetry. Only the installer and <code>murmur setup</code> use the network, to download the files they need.</p>
   <table class="net">
@@ -361,7 +361,7 @@ Caoimhe = kweeva, keeva</code></pre>
   </div>
 </section>
 
-<section class="wrap" id="help" data-find="problem error remove uninstall support">
+<section class="wrap" id="help" data-find="help problem error remove uninstall support">
   <h2>If something goes wrong, ask the doctor</h2>
   <p class="intro"><code>murmur doctor</code> checks your system and transcribes a short test recording. If a line says WRONG, the next line tells you what to do. On the test laptop it prints this:</p>
 <pre class="doctor" tabindex="0" role="region" aria-label="Output of murmur doctor">ok     murmur       0.1.0
