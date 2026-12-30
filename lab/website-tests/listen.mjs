@@ -85,7 +85,11 @@ const BUTTON = /button/i, BOX = /(check|tick) ?box/i, OFF = /\b(not |un)(checked
 async function go() {
   // Into the page: its first stop is the link that leads past the header
   let heard = "";
-  for (let i = 0; i < 15 && !says(heard, "Skip to content"); i++) heard = await tab();
+  for (let i = 0; i < 15 && !says(heard, "Skip to content"); i++) {
+    heard = await tab();
+    // VoiceOver may already stand on the first stop when it starts
+    if (given.reader === "voiceover" && !i && says(heard, "features and contents")) heard = await press("Alt+Shift+Tab");
+  }
   if (given.out) picture(path.join(given.out, "desktop.png"));
   if (!says(heard, "Skip to content")) throw new Error("did not get into the page: heard no “Skip to content”");
   ok(/link/i.test(heard), `“Skip to content” is not called a link: ${heard}`);

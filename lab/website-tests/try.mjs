@@ -13,16 +13,12 @@ if (which === "android") {
   console.log($("adb", "shell", "dumpsys", "package", "com.android.chrome").match(/versionName=.*/g));
   const css = t => `const s = document.createElement("style"); s.textContent = ${JSON.stringify(t)}; document.head.append(s);`;
   const V = {
+    "overlay only": css("#overview{transition:overlay 200ms allow-discrete!important}"),
+    "display only": css("#overview{transition:display 200ms allow-discrete!important}"),
     "as it is": "",
-    "no blur": css(".glass::before,.glass i::before{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}"),
-    "blur only 16": css(".glass::before{backdrop-filter:none!important}"),
-    "only blur, no colour filters": css(".glass::before{backdrop-filter:blur(2px)!important}.glass i::before{backdrop-filter:blur(16px)!important}"),
-    "no movement of the sheet": css("#overview,#overview *,#overview *::before{transition:none!important}"),
-    "no overlay transition": css("#overview{transition:none!important}"),
-    "no scale": css("#overview .glass{transform:none!important}"),
-    "no flying clip": css("#overview.flying .inside{clip-path:none!important}"),
-    "pieces do not fly": `Element.prototype.animate = () => ({ finished: Promise.resolve(), cancel() {} });`,
-    "nothing moves": css("*,*::before,*::after{transition:none!important;animation:none!important}") + `Element.prototype.animate = () => ({ finished: Promise.resolve(), cancel() {} });`,
+    "both, not fixed": css("#overview{position:absolute!important}"),
+    "both, no overflow": css("#overview .inside{overflow:visible!important;clip-path:none!important}"),
+    "both, search": css("#overview{transition:display 200ms allow-discrete, overlay 200ms allow-discrete!important}#overview .glass,#overview .words{transition:none!important}"),
   };
   for (const [name, js] of Object.entries(V)) {
     $("adb", "logcat", "-c");
@@ -50,29 +46,33 @@ if (which === "android") {
   }
 }
 if (which === "safari") {
-  const shot = n => console.log(n, $("screencapture", "-x", path.join(out, n + ".png")) || "taken");
-  const b = await launch("safari", { port: site.port }), t = await b.look("light");
-  await t.go("data:text/html,<body style='background:gold'><h1>Only a heading</h1>"); await wait(1500);
-  await t.png(path.join(out, "driver-plain.png")); shot("screen-plain");
-  await t.go(site.base); await wait(3000);
-  await t.png(path.join(out, "driver-page.png")); shot("screen-page");
-  console.log(await t.js(`JSON.stringify({ hidden: document.hidden, state: document.visibilityState, focus: document.hasFocus(), size: [innerWidth, innerHeight], scale: devicePixelRatio, transparency: matchMedia("(prefers-reduced-transparency)").media })`));
-  const id = await t.find("h1");
-  fs.writeFileSync(path.join(out, "driver-h1.png"), Buffer.from(await t.ask("GET", `/element/${id}/screenshot`), "base64"));
-  await t.click(".name"); await wait(1000); await t.png(path.join(out, "driver-sheet.png")); shot("screen-sheet");
-  await t.key("Escape"); await wait(500); console.log("focus after Escape:", await t.js("document.activeElement.className"));
-  // Where the first command is wider than its box
-  await t.go(site.base + "not-there/");
-  await t.run(`document.body.className = ""; document.body.innerHTML = '<iframe id="frame" style="border:0;display:block;width:912px;height:1368px" src="${site.base}"></iframe>'`);
-  await wait(3000);
-  for (const w of [860, 900, 912, 928, 1100, 1280]) console.log(w, await t.js(`(() => { $("frame").style.width = "${w}px"; const d = $("frame").contentDocument, c = d.querySelector(".cmd code"), r = d.createRange(); r.selectNodeContents(c); return JSON.stringify({ client: c.clientWidth, scroll: c.scrollWidth, box: c.getBoundingClientRect().toJSON(), lines: [...r.getClientRects()].map(x => [x.left, x.right, x.top]) }); })()`));
-  for (const [name, on] of [["dark", ["osascript", "-e", 'tell application "System Events" to tell appearance preferences to set dark mode to true']], ["contrast", ["defaults", "write", "com.apple.universalaccess", "increaseContrast", "-bool", "true"]], ["transparency", ["defaults", "write", "com.apple.universalaccess", "reduceTransparency", "-bool", "true"]]]) {
-    console.log(name, $(...on));
-    await b.stop().catch(() => {}); $("killall", "Safari"); await wait(1500);
-    BROWSERS.safari.look = () => {}; const b2 = await launch("safari", { port: site.port }), t2 = await b2.look("calm");
-    await t2.go(site.base); await wait(1500);
-    console.log(name, await t2.js(`JSON.stringify(["(prefers-color-scheme: dark)", "(prefers-contrast: more)", "(prefers-reduced-transparency: reduce)", "(prefers-reduced-motion: reduce)", "(forced-colors: active)"].map(q => [q, matchMedia(q).media, matchMedia(q).matches]))`));
-    shot("screen-" + name); await b2.stop().catch(() => {});
+  const { pixels } = await import("./png.mjs");
+  const shown = png => { const p = pixels(png), s = new Set(); for (let x = 5; x < p.width - 30; x += 5) for (let y = 40; y < p.height - 5; y += 5) s.add(p.at(x, y).join()); return s.size + " colours, " + p.width + " x " + p.height; };
+  BROWSERS.safari.look = () => {};
+  const names = ["UseGPUProcessForDOMRenderingEnabled", "UseGPUProcessForDisplayCapture", "AcceleratedDrawingEnabled", "UseCGDisplayListsForDOMRendering", "RemoteLayerTreeEnabled"];
+  const sets = {
+    "as it is": [],
+    "no GPU process": names.slice(0, 1), "no display lists": [names[3]], "no accelerated drawing": [names[2]], "none of them": names,
+  };
+  for (const [name, off] of Object.entries(sets)) {
+    $("killall", "Safari"); await wait(1000);
+    for (const n of off) for (const k of ["WebKitPreferences." + n[0].toLowerCase() + n.slice(1), "WebKitPreferences." + n, "WebKitExperimental" + n, "WebKitInternal" + n, "WebKitDebug" + n, "WebKit" + n]) for (const d of ["com.apple.Safari", "com.apple.WebDriver", "com.apple.WebKit.WebContent"]) $("defaults", "write", d, k, "-bool", "false");
+    const b = await launch("safari", { port: site.port }), t = await b.look("light");
+    await t.go(site.base); await wait(2500);
+    const f = n => path.join(out, name.replaceAll(" ", "-") + "-" + n + ".png");
+    console.log(name, "|", b.version(), "|", shown(await t.png(f("driver"))));
+    if (name === "as it is") {
+      for (const css of ["html", "body", ".top"]) { const id = await t.find(css), png = Buffer.from(await t.ask("GET", "/element/" + id + "/screenshot"), "base64"); fs.writeFileSync(f(css.replace(".", "")), png); console.log(css, shown(png)); }
+      await t.run('one("#speed").scrollIntoView()'); await t.click(".name"); await wait(1000);
+      for (const css of ["html", "#overview"]) { const id = await t.find(css), png = Buffer.from(await t.ask("GET", "/element/" + id + "/screenshot"), "base64"); fs.writeFileSync(f("sheet-" + css.replace("#", "")), png); console.log(css, shown(png)); }
+      await t.go(site.base + "not-there/");
+      await t.run("document.body.className = ''; document.body.innerHTML = '<iframe id=frame style=\"border:0;display:block;width:912px;height:1368px\" src=\"" + site.base + "\"></iframe>'");
+      await wait(3000);
+      const bad = [];
+      for (let w = 1300; w > 320; w -= 1) { const x = await t.run("$('frame').style.width = '" + w + "px'; const c = $('frame').contentDocument.querySelector('.cmd code'); return c.scrollWidth - c.clientWidth;"); if (x > 1) bad.push([w, x]); }
+      console.log("cut off at", JSON.stringify(bad));
+    }
+    await b.stop().catch(() => {});
   }
 }
 if (which === "windows") {

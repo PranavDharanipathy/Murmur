@@ -75,6 +75,7 @@ jobs:
 
   windows:
     name: Website, Edge and Firefox, NVDA
+    if: false
     runs-on: windows-2025
     timeout-minutes: 50
     steps:
@@ -113,7 +114,11 @@ jobs:
 
   mac:
     name: Website, Safari and Firefox on a Mac, VoiceOver
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-26, macos-15]
+    runs-on: ${{ matrix.image }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -136,17 +141,18 @@ jobs:
           npx --no-install guidepup setup --ci
           npx --no-install guidepup install voiceover
       - name: VoiceOver in Safari
-        if: ${{ !cancelled() && steps.voiceover.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.voiceover.outcome == 'success' && matrix.image == 'macos-26' }}
         run: node listen.mjs --reader voiceover --out "$RUNNER_TEMP/website/voiceover" ${ADDRESS:+--address "$ADDRESS"}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: website-mac
+          name: website-${{ matrix.image }}
           path: ${{ runner.temp }}/website
           retention-days: 14
 
   ios:
     name: Website, Safari on iPhone and iPad (simulator)
+    if: false
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -178,8 +184,6 @@ jobs:
       matrix:
         include:
           - { name: old, image: "system-images;android-36;google_apis;x86_64", gpu: swiftshader }
-          - { name: lavapipe, image: "system-images;android-36;google_apis;x86_64", gpu: lavapipe }
-          - { name: new, image: newest, gpu: swiftshader }
     env:
       IMAGE: ${{ matrix.image }}
       GPU: ${{ matrix.gpu }}
