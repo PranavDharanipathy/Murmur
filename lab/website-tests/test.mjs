@@ -215,6 +215,8 @@ test("the logo opens into the features", async () => {
   await quiet();
 });
 
+// The three colours of docs/website.md
+const LIME = "rgb(163, 230, 53)", WHITE = "rgb(247, 249, 245)", CHARCOAL = "rgb(37, 43, 39)";
 const COPY = "#install-program .copy", COMMAND = "irm https://pranavdharanipathy.github.io/Murmur/install.ps1 | iex";
 test("copying: the tick, the ring, and what happens if it is refused", async () => {
   await open();
@@ -336,7 +338,7 @@ test("the recording plays", async () => {
   is(await t.js(face), [true, "Pause", false], "while it plays");
   const long = await t.js(`$("sound").duration`);
   ok(long > 10.8 && long < 11.3, "the length of the recording: " + long);
-  ok(await t.js(`parseFloat(one(".phrase").style.getPropertyValue("--sound")) < 100`), "the yellow does not follow the sound");
+  ok(await t.js(`parseFloat(one(".phrase").style.getPropertyValue("--sound")) < 100`), "the colour does not follow the sound");
   ok(await t.js(`Math.abs(parseFloat($("clock").textContent) - $("sound").currentTime) < .4`), "the clock does not follow the sound");
   await shot("recording");
   await t.click("#play");
@@ -508,7 +510,7 @@ test("without scripts the page is complete", async () => {
 test("an address that does not exist", async () => {
   await t.go(base + "not-there/at-all");
   await t.until(`document.readyState === "complete"`);
-  is(await t.js(`[document.title, one("h1").textContent.replace(/\\s+/g, " "), getComputedStyle(document.body).backgroundColor]`), ["Page not found | Murmur", "Nothing here", "rgb(247, 207, 61)"], "the page");
+  is(await t.js(`[document.title, one("h1").textContent.replace(/\\s+/g, " "), getComputedStyle(document.body).backgroundColor]`), ["Page not found | Murmur", "Nothing here", LIME], "the page");
   is(await t.js(`document.documentElement.scrollWidth - document.documentElement.clientWidth`), 0, "sideways");
   await shot("not-found");
   if (site) is(site.log.filter(x => x.path.includes("not-there/at-all")).map(x => x.status), [404], "the answer of the server");
@@ -525,12 +527,12 @@ const PAPER = `(() => {
 const colours = async () => { for (const [css, ink, paper] of await t.js(PAPER)) ok(contrast(ink, paper) >= 4.5, `${css} has a contrast of only ${contrast(ink, paper).toFixed(2)}`); };
 test("light", async () => {
   await open();
-  is(await t.js(`["body", ".opening"].map(s => getComputedStyle(one(s)).backgroundColor)`), ["rgb(255, 255, 255)", "rgb(247, 207, 61)"], "paper and band");
+  is(await t.js(`["body", ".opening"].map(s => getComputedStyle(one(s)).backgroundColor)`), [WHITE, LIME], "paper and band");
   await colours();
 });
 test("dark", async () => {
   await open();
-  is(await t.js(`["body", ".opening"].map(s => getComputedStyle(one(s)).backgroundColor)`), ["rgb(21, 20, 15)", "rgb(21, 20, 15)"], "paper and band");
+  is(await t.js(`["body", ".opening"].map(s => getComputedStyle(one(s)).backgroundColor)`), [CHARCOAL, CHARCOAL], "paper and band");
   await colours();
   for (const id of ["main", "example", "install", "text"]) { await bring("#" + id); await shot("dark-" + id); }
   await glass();
@@ -548,8 +550,10 @@ test("forced colours: real boxes and visible shapes", async () => {
   await open();
   is(await t.js(`[getComputedStyle($("did-1")).opacity, getComputedStyle(one(".box svg")).display]`), ["1", "none"], "the browser's own box");
   is(await t.js(`all(".long i").filter(e => getComputedStyle(e).backgroundColor === getComputedStyle(document.body).backgroundColor).length`), 0, "bars that cannot be seen");
-  is(await t.js(`[".first svg", ".phrase svg", ".seam", ".giant-mark", ".name .mark"].filter(s => getComputedStyle(one(s)).fill !== getComputedStyle(document.body).color)`), [], "drawings that do not take the colour of the text");
-  for (const id of ["main", "install", "speed"]) { await bring("#" + id); await shot("forced-" + id); }
+  is(await t.js(`[".first svg", ".seam", ".giant-mark", ".name .mark"].filter(s => getComputedStyle(one(s)).fill !== getComputedStyle(document.body).color)`), [], "drawings that do not take the colour of the text");
+  // The waves of the example keep their own two colours, so these must differ from each other
+  ok(contrast(...await t.js(`(c => [c.fill, c.backgroundColor].map(x => x.match(/[\\d.]+/g).slice(0, 3).map(Number)))(getComputedStyle(one(".phrase svg")))`)) >= 3, "the waves of the example cannot be seen on their ground");
+  for (const id of ["main", "example", "install", "speed"]) { await bring("#" + id); await shot("forced-" + id); }
 }, "forced");
 
 test("the printed page", async () => {
