@@ -636,6 +636,7 @@ function enter() { options()[Math.max(chosen, 0)]?.querySelector("a").click(); }
 // A click between the results leaves the focus in the field. The scroll bar keeps its click.
 sheet.addEventListener("mousedown", e => { if (!e.target.closest("a, button") && e.offsetX < e.target.clientWidth) e.preventDefault(); });
 hits.addEventListener("pointermove", e => {
+  if (!e.movementX && !e.movementY) return;   // the results have moved below a mouse that rests
   const n = options().indexOf(e.target.closest("[role=option]"));
   if (n >= 0 && n !== chosen) choose(n, false);
 });
