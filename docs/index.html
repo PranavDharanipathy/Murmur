@@ -9,7 +9,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="preload" href="site/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=0bf32d6a">
+<link rel="stylesheet" href="style.css?v=a2f32d90">
 <link rel="alternate" type="text/plain" href="llms.txt" title="Murmur for language models">
 <meta name="theme-color" content="#a3e635" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#252b27" media="(prefers-color-scheme: dark)">
@@ -50,7 +50,7 @@
   "sameAs": "https://github.com/PranavDharanipathy/Murmur"
 }
 </script>
-<script src="site/page.js?v=7c653fea" defer></script>
+<script src="site/page.js?v=0bf8ed13" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -154,8 +154,8 @@
   <div class="player" id="player">
     <audio id="sound" controls preload="none" src="site/kennedy-1961.mp3" aria-label="The recording, 11 seconds"></audio>
     <button type="button" class="play" id="play" hidden><span class="swap" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4v16l14-8z"/></svg><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></span><span class="word">Play the recording</span></button>
-    <input type="range" id="seek" min="0" max="11" step="0.1" value="11" aria-label="Position in the recording" hidden>
-    <output id="clock" for="seek" hidden>11.0 s</output>
+    <input type="range" id="seek" min="0" max="11" step="0.1" value="11" aria-label="Position in the recording" aria-valuetext="11.0 of 11 seconds" hidden>
+    <output id="clock" for="seek" aria-live="off" hidden>11.0 s</output>
     <p class="trouble" id="mute" hidden></p>
   </div>
   <p class="small">The clip is well known and easy, so it says little about your own recordings. The sound and the words were lined up by hand for this page. Murmur itself gives a start and an end time for each piece of speech, not for each word. The recording is in the public domain.</p>
@@ -169,18 +169,18 @@
     <li id="transcribe" data-find="file files audio video">
       <div><h3>Transcribe a recording</h3>
       <p>Of any length. Murmur reads WAV files directly, and mp3, m4a, aac, flac, wma and mp4 through Windows. Give it several files at once and it loads only once.</p></div>
-      <pre tabindex="0" aria-label="Example command"><code>murmur transcribe talk.mp3 --output talk.txt</code></pre>
+      <pre tabindex="0" role="group" aria-label="Example command"><code>murmur transcribe talk.mp3 --output talk.txt</code></pre>
     </li>
     <li id="dictate" data-find="mic voice typing">
       <div><h3>Take dictation</h3>
       <p>The text appears in the console window while you speak. The microphone is off until you press Enter, and off again when you press Enter a second time.</p></div>
-      <pre tabindex="0" aria-label="Example command and its first line"><code>murmur dictate
+      <pre tabindex="0" role="group" aria-label="Example command and its first line"><code>murmur dictate
 <span>The microphone is off. Press Enter to start it, or q and Enter to quit.</span></code></pre>
     </li>
     <li id="names" data-find="vocabulary spelling">
       <div><h3>Expect certain names</h3>
       <p>List the names you expect, with the pronunciation if it is not obvious. Murmur writes one where it hears something that sounds like it. That can also go wrong, so list only names that are likely to come up.</p></div>
-      <pre tabindex="0" aria-label="Example of a names file and the command that uses it"><code>murmur transcribe talk.mp3 --names names.txt
+      <pre tabindex="0" role="group" aria-label="Example of a names file and the command that uses it"><code>murmur transcribe talk.mp3 --names names.txt
 
 <span>names.txt</span>
 Kaliko
@@ -189,7 +189,7 @@ Caoimhe = kweeva, keeva</code></pre>
     <li id="json" data-find="timestamps script">
       <div><h3>Feed other programs</h3>
       <p>With <code>--json</code>, each piece of speech is one line of JSON with its start and end in seconds. The meaning of the exit codes will not change.</p></div>
-      <pre tabindex="0" aria-label="Example command and its first line of output"><code>murmur transcribe speech.wav --json
+      <pre tabindex="0" role="group" aria-label="Example command and its first line of output"><code>murmur transcribe speech.wav --json
 <span>{"end":11.0,"file":"speech.wav","schema":1,"start":0.35,"text":"And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.","type":"segment"}</span></code></pre>
     </li>
   </ul>

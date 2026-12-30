@@ -251,7 +251,7 @@ html.finding { scroll-padding-top: 0; }   /* the field is in the bar: the page n
 .group { padding: 8px 12px 4px; color: var(--g-soft); }
 #hits > div + div { margin-top: 8px; }
 .sheet li a, #hits a { position: relative; display: block; padding: 9px 12px; color: inherit; text-decoration: none; font-size: 1.15rem; line-height: 1.35; }
-.sheet li a { font-weight: 590; }
+.sheet li a { font-weight: 590; min-height: 44px; }
 #hits b { font-weight: 590; }
 #hits b + i { margin-left: .6em; font-style: normal; font-size: 1rem; color: var(--g-soft); }
 #hits small { display: block; overflow: hidden; font-size: 1rem; white-space: nowrap; text-overflow: ellipsis; color: var(--g-soft); }
@@ -606,20 +606,14 @@ footer h2 { font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); }
 .install .found { color: var(--box-in); background-image: linear-gradient(var(--box), var(--box)); }
 @media (prefers-reduced-motion: no-preference) { .found { animation: found var(--open) var(--out); } @keyframes found { from { background-size: 0 100%; } } }
 
-/* Sections far below are laid out when they come near. Not the example, the install steps or the speed: graphics leave their boxes. */
-#does, #limits, #text, #privacy, #help, #contribute { content-visibility: auto; contain-intrinsic-size: auto var(--tall); }
-#does { --tall: 1195px; } #limits { --tall: 955px; } #text { --tall: 1050px; } #privacy { --tall: 840px; } #help { --tall: 745px; } #contribute { --tall: 645px; }
-@media (max-width: 47.5rem) { #does { --tall: 1805px; } #limits { --tall: 1325px; } #text { --tall: 985px; } #privacy { --tall: 1370px; } #help { --tall: 640px; } #contribute { --tall: 870px; } }
-
 @media print {
   .copy, .player, nav, .skip, .find, .seam, .giant-mark, .box, .tick, .count, .kept, .caret, .word-head, #word { display: none !important; }
   .closeup[hidden] { display: grid !important; }
   .top { position: static; }
-  main > section { content-visibility: visible !important; }
 }
 @media (forced-colors: active) {
   .long i, .track i { background: CanvasText !important; forced-color-adjust: none; }
-  .first svg, .phrase svg, .name .mark, .seam, .giant-mark { fill: CanvasText; }
+  .first h1 svg, .phrase svg, .name .mark, .heard > .seam, .giant-mark { fill: CanvasText; }
   .go, .play, .copy { border: 1px solid; }
   .tick input { opacity: 1; }
   .box > *, .box::before, .box::after { display: none; }
