@@ -329,6 +329,7 @@ html.finding { scroll-padding-top: 0; }   /* the field is in the bar: the page n
   .first h1 svg, .lost h1 svg { fill: CanvasText; }
   .phrase svg { forced-color-adjust: none; fill: var(--charcoal) !important; background-color: var(--rest) !important; }
   .sample mark, .closeup mark { color: CanvasText !important; }
+  #overview code, #hits :is(i, small) { color: CanvasText; }   /* not the colour of a link beside a title without it */
 }
 @media (forced-colors: active) { .pane { background: Canvas; color: CanvasText; border: 2px solid CanvasText; box-shadow: none; } }
 @media (forced-colors: active) { #overview { border: 2px solid CanvasText; } #overview li a:is(:hover, :focus-visible), .pane li a:is(:hover, :focus-visible), #hits [aria-selected="true"] a { forced-color-adjust: none; background: Highlight; color: HighlightText; } #overview li a:is(:hover, :focus-visible) *, #hits [aria-selected="true"] a * { color: HighlightText; } #hits [aria-selected="true"] a mark { background: HighlightText; color: Highlight; } }
