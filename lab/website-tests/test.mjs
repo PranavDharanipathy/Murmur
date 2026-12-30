@@ -242,6 +242,24 @@ test("the logo opens into the features", async () => {
   await quiet();
 });
 
+test("the page stays in its place while a sheet opens and closes", async () => {
+  await open();
+  await bring("#speed");
+  await drawn();
+  const at = await t.js("scrollY");
+  // At a point of the window: a click on an element would let the driver scroll
+  const hit = async css => t.phone ? t.click(css) : t.press(...await t.js(`(r => [r.x + r.width / 2, r.y + r.height / 2])(one("${css}").getBoundingClientRect())`));
+  for (const [css, state] of [[".name", SHEET], ["#open", FINDING]]) {
+    for (const now of [state, `!${state}`]) {
+      await hit(css);
+      await t.until(now);
+      await still();
+      const y = await t.js("scrollY");
+      ok(Math.abs(y - at) <= 1, `${css}, ${now === state ? "open" : "closed"}: the page has moved from ${at} to ${y}`);
+    }
+  }
+});
+
 // The three colours of docs/website.md
 const LIME = "rgb(163, 230, 53)", WHITE = "rgb(247, 249, 245)", CHARCOAL = "rgb(37, 43, 39)";
 const COPY = "#install-program .copy", COMMAND = "irm https://pranavdharanipathy.github.io/Murmur/install.ps1 | iex";
@@ -369,6 +387,8 @@ test("the recording plays", async () => {
   ok(await t.js(`parseFloat(one(".phrase").style.getPropertyValue("--sound")) < 100`), "the colour does not follow the sound");
   ok(await t.js(`Math.abs(parseFloat($("clock").textContent) - $("sound").currentTime) < .4`), "the clock does not follow the sound");
   await shot("recording");
+  const [bar, line, paper] = await t.js(`(c => [c.appearance || c.webkitAppearance, c.getPropertyValue("--soft").trim(), getComputedStyle(document.body).backgroundColor])(getComputedStyle($("seek")))`), hex = [1, 3, 5].map(i => parseInt(line.slice(i, i + 2), 16));
+  ok(bar === "none" && contrast(hex, paper.match(/\d+/g).map(Number)) >= 3, `the bar of the recording is hard to see: ${bar}, ${line} on ${paper}`);
   await t.click("#play");
   await t.until(`$("sound").paused`);
   is(await t.js(face), [false, "Play the recording", true], "after pause");
@@ -417,14 +437,20 @@ async function readable(css, where) {
   await t.run(`one("${css} .inside").style.visibility = "hidden"`);
   await drawn();
   await wait(200);
+  // Safari on a phone adds what lies below its bars. A dot in the corner of the page shows where the page begins.
+  if (t.phone) await t.run(`const d = document.createElement("i"); d.id = "dot"; d.style.cssText = "position:fixed;left:0;top:0;width:6px;height:6px;z-index:99;background:#f0f"; document.body.append(d);`);
+  await drawn();
+  await wait(100);
   const picture = pixels(await t.png());
+  let above = 0;
+  if (t.phone) { const dot = ([r, g, b]) => r > 200 && g < 90 && b > 200; while (above < picture.height && !dot(picture.at(2, above))) above++; await t.run(`$("dot").remove()`); if (above === picture.height) return ok(false, "the page is not where it should be in the picture"); }
   const [x, y, w, h, wide, inks] = await t.js(`(r => [r.x, r.y, r.width, Math.min(r.bottom, innerHeight) - r.y, innerWidth, ["--g-ink", "--g-soft"].map(v => getComputedStyle(one("${css}")).getPropertyValue(v).trim())])(one("${css}").getBoundingClientRect())`);
   await t.run(`one("${css} .inside").style.visibility = ""`);
   const scale = picture.width / wide;
   let worst = 99;
   for (const ink of inks) {
     const colour = [1, 3, 5].map(i => parseInt(ink.slice(i, i + 2), 16));
-    for (let a = Math.ceil((x + 9) * scale); a < (x + w - 9) * scale; a += 3) for (let b = Math.ceil((y + 9) * scale); b < (y + h - 9) * scale && b < picture.height; b += 3) worst = Math.min(worst, contrast(colour, picture.at(a, b)));
+    for (let a = Math.ceil((x + 9) * scale); a < (x + w - 9) * scale; a += 3) for (let b = above + Math.ceil((y + 9) * scale); b < above + (y + h - 9) * scale && b < picture.height; b += 3) worst = Math.min(worst, contrast(colour, picture.at(a, b)));
   }
   ok(worst >= 4.5, `words on ${css} over ${where} have a contrast of only ${worst.toFixed(2)}`);
 }
@@ -709,7 +735,7 @@ for (const { name, run, look } of chosen) {
     if (/crashed|invalid session/.test(e.message)) await browser.again();   // the other tests can still say something
   }
   if (over) break;
-  if (t?.scripted?.length) missing(`a finger on ${[...new Set(t.scripted.splice(0))].join(", ")}: the simulator brought no tap to the page, so a script clicked`);
+  if (t?.scripted?.length) missing(`a finger on ${[...new Set(t.scripted.splice(0))].join(", ")}: the simulator did not bring it to the page, so a script did it`);
   now.seconds = Math.round((Date.now() - start) / 100) / 10;
   now.state = now.faults.length ? "FAILED" : now.checks ? "passed" : "not tested";
   results.push(now);

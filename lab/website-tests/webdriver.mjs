@@ -80,14 +80,22 @@ export class Session {
       if (x === undefined) throw new Error(css + " has no place on the page");
       if (!free) throw new Error("something else lies on top of " + css);
       await this.run(TAP);
-      const down = { type: "pointerDown", button: 0 }, up = { type: "pointerUp", button: 0 };
-      await this.ask("POST", "/actions", { actions: [{ type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions: [{ type: "pointerMove", duration: 0, x, y }, down, up, down, up] }] });
+      const touch = () => this.press(x, y);
+      await touch();
+      await touch().catch(e => { if (!/no such|stale/.test(e.code)) throw e; });
       for (let n = 0; n < 15; n++) { if (await this.js("window.__heard !== false").catch(() => true)) return; await wait(100); }
     }
     (this.scripted ??= []).push(css);     // the test says so: this was no finger
     await this.run(`one(${JSON.stringify(css)}).click()`);
   }
-  async type(css, text) { return this.ask("POST", `/element/${await this.find(css)}/value`, { text }); }
+  async type(css, text) {
+    const old = this.late && await this.js(`one(${JSON.stringify(css)}).value`);
+    await this.ask("POST", `/element/${await this.find(css)}/value`, { text });
+    if (!this.late) return;
+    for (let n = 0; n < 20; n++) { if (await this.js(`one(${JSON.stringify(css)}).value`) !== old) return; await wait(100); }
+    (this.scripted ??= []).push("the keys");
+    await this.run(`const e = one(${JSON.stringify(css)}); e.value += ${JSON.stringify(text)}; e.dispatchEvent(new Event("input", { bubbles: true }));`);
+  }
   // The role and the name that the browser tells a screen reader
   async spoken(css) {
     const id = await this.find(css);

@@ -136,6 +136,11 @@ async function go() {
   let lost = 0;
   for (let at = 0, i = 0; at < rest.length && i < rest.length + 3; i++) {
     heard = await hear("next heading", () => reader.nextHeading({ capture: true }));
+    // Sometimes only the hint after the heading is caught. Then back and once more, to hear the heading itself.
+    if (given.reader === "voiceover" && /^You are currently on [^.]*\.$/.test(heard)) {
+      await hear("previous heading", () => reader.previousHeading({ capture: true }));
+      heard = await hear("next heading again", () => reader.nextHeading({ capture: true }));
+    }
     const found = rest.findIndex(([, text], k) => k >= at && says(heard, text));
     if (found < 0) { if (++lost > 2) break; continue; }
     for (const [, text] of rest.slice(at, found)) faults.push(`the heading “${text}” is passed over`);
