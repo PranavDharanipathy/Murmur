@@ -424,7 +424,7 @@ function slips(a, b, most) {
 // Entries: [page, anchor, title, excerpt, other words]. Page 0 is this one. Before a | stand the words of data-find.
 function ready({ p: pages, e: entries }) {
   const where = new Map();             // word -> Map(entry -> weight of its best field)
-  entries.forEach((e, n) => [[e[2], 8], [/^[^|]*(?=\|)/.exec(e[4])?.[0] || "", 6], [e[3], 2], [e[4], 1]].forEach(([text, weight]) => {
+  entries.forEach((e, n) => [[e[2], 8], [/^[^|]*(?=\|)/.exec(e[4])?.[0] || "", 9], [/^[^ |]+(?=.*\|)/.exec(e[4])?.[0] || "", 12], [e[3], 2], [e[4], 1]].forEach(([text, weight]) => {
     for (const w of cut(text)) {
       if (!where.has(w)) where.set(w, new Map());
       const found = where.get(w);

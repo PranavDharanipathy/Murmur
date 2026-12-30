@@ -613,7 +613,7 @@ footer h2 { font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem); }
 }
 @media (forced-colors: active) {
   .long i, .track i { background: CanvasText !important; forced-color-adjust: none; }
-  .first h1 svg, .phrase svg, .name .mark, .heard > .seam, .giant-mark { fill: CanvasText; }
+  .first h1 svg, .lost h1 svg, .phrase svg, .name .mark, .heard > .seam, .giant-mark { fill: CanvasText; }
   .go, .play, .copy { border: 1px solid; }
   .tick input { opacity: 1; }
   .box > *, .box::before, .box::after { display: none; }
