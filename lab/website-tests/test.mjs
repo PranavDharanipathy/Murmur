@@ -495,7 +495,9 @@ test("no sideways scrolling at any width", async () => {
     const head = await t.run(IN(`const r = s => { const b = q(s).getBoundingClientRect(); return [b.left, b.right]; }; return [r(".name"), r("#links"), r("#open")].filter(x => x[1] > x[0]);`));
     ok(head.every((x, i) => !i || x[0] >= head[i - 1][1] - 1), `the header overlaps at ${width}: ${JSON.stringify(head)}`);
     for (const [css, act, shut] of [["#overview", `q("#overview").showPopover()`, `q("#overview").hidePopover()`], ["#sheet", `q("#open").click()`, `q("#open").click()`]]) {
-      const [left, right] = await t.run(IN(`${act}; const r = q("${css}").getBoundingClientRect(); const x = [r.left, r.right]; ${shut}; return x;`));
+      await t.run(IN(act));
+      await t.until(`$("frame").contentDocument.querySelector("${css}").getBoundingClientRect().width > 0`, 2000);   // Safari on a phone may need a moment
+      const [left, right] = await t.run(IN(`const r = q("${css}").getBoundingClientRect(); const x = [r.left, r.right]; ${shut}; return x;`));
       ok(left >= 0 && right <= width && right - left > 250, `${css} at ${width}: from ${left} to ${right}`);
     }
   }
@@ -707,7 +709,7 @@ for (const { name, run, look } of chosen) {
     if (/crashed|invalid session/.test(e.message)) await browser.again();   // the other tests can still say something
   }
   if (over) break;
-  if (t?.repeated) { console.log(`           taps made again, because they had become long presses: ${t.repeated}`); t.repeated = 0; }
+  if (t?.scripted?.length) missing(`a finger on ${[...new Set(t.scripted.splice(0))].join(", ")}: the simulator brought no tap to the page, so a script clicked`);
   now.seconds = Math.round((Date.now() - start) / 100) / 10;
   now.state = now.faults.length ? "FAILED" : now.checks ? "passed" : "not tested";
   results.push(now);

@@ -10,6 +10,17 @@ const KEYS = {
 // Every script gets these three. The page's own variables cannot be seen from here in all browsers.
 const SHORT = "const $ = id => document.getElementById(id), one = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];\n";
 
+const TAP = `window.__heard = false; window.__tap = "wait";
+  if (!window.__taps) {
+    window.__taps = true;
+    const eat = e => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }, on = (kind, run) => addEventListener(kind, run, { capture: true, passive: false });
+    on("pointerdown", e => { if (__tap === "done") eat(e); });
+    on("touchstart", e => { if (__tap === "done") eat(e); else __tap = "down"; });
+    on("pointerup", e => { if (__tap !== "down") eat(e); });
+    on("touchend", e => { if (__tap === "down") __tap = "done"; else eat(e); });
+    on("click", () => { window.__heard = true; });
+  }`;
+
 export const wait = ms => new Promise(done => setTimeout(done, ms));
 
 export async function call(url, method = "GET", body, limit = 60_000) {
@@ -53,17 +64,28 @@ export class Session {
 
   async find(css) { return (await this.ask("POST", "/element", { using: "css selector", value: css }))[ELEMENT]; }
   // A real click or tap: the browser scrolls there, and refuses if something else lies on top
-  async click(css) {
-    const click = async () => this.ask("POST", `/element/${await this.find(css)}/click`);
-    if (!this.slow) return click();
-    // On a slow simulator the finger may stay down so long that the tap becomes a long press, and the page hears no click
-    for (let i = 1; ; i++) {
-      await this.run("window.__heard = false; addEventListener('click', () => { window.__heard = true; }, { capture: true, once: true });");
-      await click();
-      for (let n = 0; n < 20; n++) { if (await this.js("window.__heard !== false").catch(() => true)) return; await wait(100); }
-      if (i === 5) throw new Error(`five taps on ${css}, and the page has heard none`);
-      this.repeated = (this.repeated || 0) + 1;
+  async click(css) { return this.late ? this.tap(css) : this.ask("POST", `/element/${await this.find(css)}/click`); }
+  /* The simulator of iOS 26 gives a page every touch too late: the finger that goes up arrives only together with the next touch.
+     A tap alone therefore becomes a long press. So a second tap follows at once. It pushes the first one through, and the page
+     never hears of it: TAP takes it away before all others. */
+  async tap(css) {
+    await this.find(css);
+    for (let i = 0; i < 3; i++) {
+      const [x, y, free] = await this.js(`((e, first, inside) => {
+        if (!first()) return [];
+        if (!inside(first())) e.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+        const r = first(), x = (Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2, y = (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2, top = document.elementFromPoint(x, y);
+        return [Math.round(x), Math.round(y), !!top && (e.contains(top) || !!top.closest("label")?.contains(e))];
+      })(one(${JSON.stringify(css)}), () => one(${JSON.stringify(css)}).getClientRects()[0], r => r.top >= 0 && r.bottom <= innerHeight)`);
+      if (x === undefined) throw new Error(css + " has no place on the page");
+      if (!free) throw new Error("something else lies on top of " + css);
+      await this.run(TAP);
+      const down = { type: "pointerDown", button: 0 }, up = { type: "pointerUp", button: 0 };
+      await this.ask("POST", "/actions", { actions: [{ type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions: [{ type: "pointerMove", duration: 0, x, y }, down, up, down, up] }] });
+      for (let n = 0; n < 15; n++) { if (await this.js("window.__heard !== false").catch(() => true)) return; await wait(100); }
     }
+    (this.scripted ??= []).push(css);     // the test says so: this was no finger
+    await this.run(`one(${JSON.stringify(css)}).click()`);
   }
   async type(css, text) { return this.ask("POST", `/element/${await this.find(css)}/value`, { text }); }
   // The role and the name that the browser tells a screen reader

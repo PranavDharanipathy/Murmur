@@ -69,7 +69,7 @@ function boot(kind) {
   return udid;
 }
 const simulator = kind => ({
-  name: `Safari on ${kind} (iOS Simulator)`, phone: true, program: () => "/usr/bin/safaridriver", arguments: port => ["--port", port], fresh: true, follows: ["dark", "contrast"], slow: true,
+  name: `Safari on ${kind} (iOS Simulator)`, phone: true, program: () => "/usr/bin/safaridriver", arguments: port => ["--port", port], fresh: true, follows: ["dark", "contrast"], late: true,
   async prepare(options) {
     options.udid ||= boot(kind);
     // A new phone is busy with itself for some minutes. Until then a tap can take so long that it becomes a long press.
@@ -91,8 +91,6 @@ const simulator = kind => ({
 export const BROWSERS = {
   firefox: {
     name: "Firefox", program: () => driver("GECKOWEBDRIVER", "geckodriver"), arguments: port => ["--port", port], fresh: true, paste: true, follows: ["dark", "calm"], ...(SCREEN ? { window: [1000, 720], seen } : { flat: true }),
-    // Windows would lay its messages over the page
-    prepare() { if (SCREEN && process.platform === "win32") run("reg", "add", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications", "/v", "ToastEnabled", "/t", "REG_DWORD", "/d", "0", "/f"); },
     capabilities: (look, { show }) => ({
       browserName: "firefox",
       "moz:firefoxOptions": { args: show || SCREEN ? [] : ["-headless"], prefs: { "ui.systemUsesDarkTheme": 0, "ui.prefersReducedMotion": 0, ...FIREFOX[look] } },
@@ -183,7 +181,7 @@ export async function launch(which, options = {}) {
         await close();
         if (kind.fresh) await kind.look(look, options);
         t = await Session.start(base, kind.capabilities(look, options));
-        Object.assign(t, { phone: !!kind.phone, slow: !!kind.slow, tab: kind.tab || ["Tab"] });
+        Object.assign(t, { phone: !!kind.phone, late: !!kind.late, tab: kind.tab || ["Tab"] });
         if (kind.window) await t.size(...kind.window);
         if (kind.seen) t.seen = kind.seen;
         await kind.ready?.(t);
