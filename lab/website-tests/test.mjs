@@ -165,6 +165,32 @@ test("the search works with the keyboard", async () => {
   is(await t.js("localStorage.length"), 0, "nothing is kept when it is on");
 });
 
+test("the whole screen of the phone, with its keyboard and bars", async () => {
+  if (!browser.kind.screen) return missing("the whole screen: this browser has none, or nothing here can take its picture");
+  const screen = name => given.out && browser.screen(path.join(given.out, `${String(results.length + 1).padStart(2, "0")}-screen-${name}.png`));
+  await open();
+  await wait(1000);
+  screen("top");
+  await t.click(".name"); await t.until(SHEET); await still(); screen("logo"); await t.click(".name"); await t.until(`!${SHEET}`);
+  for (const place of ["", "#speed"]) {
+    if (place) await bring(place);
+    await search();
+    await query("murmur");
+    await wait(1500);
+    screen("search" + place.slice(1));
+    const [seen, all, top, low, head] = await t.js(`(b => [visualViewport.height, innerHeight, visualViewport.offsetTop, b.bottom, $("field").getBoundingClientRect().top])(one("#sheet .inside").getBoundingClientRect())`);
+    ok(head >= top - 1, `the field of the search is outside the visible part: ${head}, which starts at ${top}`);
+    if (seen > all - 100) missing("the keyboard on the glass: it did not come");
+    else ok(low <= top + seen + 1, `the keyboard covers results: they end at ${low}, the visible part at ${top + seen}`);
+    await t.run(`one("#sheet .inside").scrollTop = 1e6`);
+    await wait(300);
+    screen("search-end" + place.slice(1));
+    await t.click("#open");
+    await t.until(`!${FINDING}`);
+  }
+  await bring("#install"); await wait(500); screen("install");
+});
+
 test("the search says when its list does not come", async () => {
   if (!site) return missing("a missing list: only the local server can hold it back");
   const place = "/Murmur/site/find.json";
@@ -218,6 +244,7 @@ test("the logo opens into the features", async () => {
 // The three colours of docs/website.md
 const LIME = "rgb(163, 230, 53)", WHITE = "rgb(247, 249, 245)", CHARCOAL = "rgb(37, 43, 39)";
 const COPY = "#install-program .copy", COMMAND = "irm https://pranavdharanipathy.github.io/Murmur/install.ps1 | iex";
+const REFUSED = "The browser did not allow copying. " + (browser.kind.phone ? "Hold a finger on the command, then choose Copy." : `The command is selected, press ${process.platform === "darwin" ? "Cmd" : "Ctrl"}+C.`);
 test("copying: the tick, the ring, and what happens if it is refused", async () => {
   await open();
   if (!site) return missing("copying: without the local server it would change the real clipboard");
@@ -239,10 +266,10 @@ test("copying: the tick, the ring, and what happens if it is refused", async () 
   await t.until(`!one("${COPY}").classList.contains("on")`, 8000);
   is((await t.js(face))[1], "Copy", "the button some seconds later");
   is(await t.js(`all(".cmd").map(c => c.querySelectorAll(".copy").length)`), [1, 1, 1, 1], "a button at every command");
-  await t.run(`__copy = "refuse"`);
+  await t.run(`window.__copy = "refuse"`);   // with "window.": Firefox gives every script its own variables
   await t.click("#download-model .copy");
   await t.until(`!one("#download-model .trouble").hidden`);
-  is(await t.js(`[one("#download-model .copy").classList.contains("on"), String(getSelection()).trim(), /did not allow copying/.test($("told").textContent)]`), [false, "murmur setup", true], "a refused copy");
+  is(await t.js(`[one("#download-model .copy").classList.contains("on"), String(getSelection()).trim(), $("told").textContent, one("#download-model .trouble").textContent]`), [false, "murmur setup", REFUSED, REFUSED], "a refused copy");
   await shot("copy-refused");
 });
 
@@ -349,7 +376,12 @@ test("the recording plays", async () => {
   await t.click("#play");
   await t.until(`$("sound").ended`, 15_000);
   await t.until(`$("clock").textContent === "11.0 s"`);
-  is(await t.js(face), [false, "Play the recording", true], "at the end");
+  await t.until(`!$("play").classList.contains("on")`);
+  is(await t.js(`${face}.slice(0, 2)`), [false, "Play the recording"], "at the end");
+  await t.click("#play");
+  await t.until(`!$("sound").paused && !$("sound").ended && $("sound").currentTime > .2 && $("sound").currentTime < 5`);
+  is(await t.js(face), [true, "Pause", false], "played once more");
+  await t.click("#play");
   await quiet();
   if (!site) return missing("a missing recording: only the local server can hold it back");
   const place = "/Murmur/site/kennedy-1961.mp3";
@@ -450,7 +482,7 @@ const OUT = `
     for (const r of n.getClientRects()) if (r.width && (r.right > wide + 1 || r.left < -1)) { put(e, "text outside"); break; }
   }
   for (const e of d.querySelectorAll("button, .go, .tick, #seek")) { const r = e.getBoundingClientRect(); if (r.width && (r.right > wide + 1 || r.left < -1)) put(e, "control outside"); }
-  for (const e of d.querySelectorAll("button, .cmd code")) if (e.clientWidth && e.scrollWidth > e.clientWidth + 1) put(e, "cut off");`;
+  for (const e of d.querySelectorAll("button, .cmd code")) if (e.clientWidth && e.scrollWidth > e.clientWidth + 1) put(e, "cut off by " + (e.scrollWidth - e.clientWidth));`;
 test("no sideways scrolling at any width", async () => {
   await frame(320, 900);
   await t.run(IN(`d.querySelectorAll("main > section").forEach(s => { s.style.contentVisibility = "visible"; }); d.querySelectorAll("details").forEach(x => { x.open = true; });`));
@@ -663,6 +695,7 @@ for (const { name, run, look } of chosen) {
   } catch (e) {
     now.faults.push("stopped: " + e.message);
     await shot("stopped").catch(() => {});
+    if (/crashed|invalid session/.test(e.message)) await browser.again();   // the other tests can still say something
   }
   if (over) break;
   now.seconds = Math.round((Date.now() - start) / 100) / 10;

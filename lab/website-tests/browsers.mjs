@@ -40,6 +40,8 @@ const FIREFOX = {
 const simctl = (...all) => run("xcrun", "simctl", ...all);
 // Starts the plainest device of the newest iOS that is installed
 function boot(kind) {
+  // The keyboard on the glass comes only if the simulator does not use that of the computer
+  if (process.env.CI) run("defaults", "write", "com.apple.iphonesimulator", "ConnectHardwareKeyboard", "-bool", "false");
   const { devices } = JSON.parse(simctl("list", "devices", "available", "--json")), number = runtime => Number(/iOS-(\d+)-(\d+)/.exec(runtime)?.slice(1).map(n => n.padStart(3, "0")).join(""));
   const newest = Object.keys(devices).filter(r => number(r) && devices[r].some(d => d.name.startsWith(kind))).sort((a, b) => number(b) - number(a))[0];
   if (!newest) throw new Error(`no ${kind} is installed in the simulator`);
@@ -59,6 +61,7 @@ const simulator = kind => ({
     set("EnhancedBackgroundContrastEnabled", look === "solid");
   },
   clipboard: ({ udid }) => simctl("pbpaste", udid),
+  screen: ({ udid }, file) => simctl("io", udid, "screenshot", file),
 });
 
 export const BROWSERS = {
@@ -100,6 +103,7 @@ export const BROWSERS = {
     capabilities: () => ({ browserName: "chrome", "goog:chromeOptions": { androidPackage: "com.android.chrome", args: CHROMIUM } }),
     reach: port => run("adb", "reverse", `tcp:${port}`, `tcp:${port}`),   // localhost of the phone is this computer
     look: emulated("goog"),
+    screen: (_, file) => fs.writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { timeout: 60_000, maxBuffer: 1e8 })),
   },
   // Without a driver, for a computer that has only the browser. Close to the real thing, but not a proof of it.
   "chrome-bridge": { name: "Chrome (by our own bridge)", bridge: "chrome", follows: ALL, capabilities: () => ({}), look: emulated("goog") },
@@ -136,6 +140,8 @@ export async function launch(which, options = {}) {
   const close = async () => { const old = t; t = undefined; if (old) await old.end(); };
   return {
     kind, version: () => [t.got.browserName, t.got.browserVersion, t.got.platformName, t.got["safari:platformVersion"], os.release()].filter(Boolean).join(" "),
+    screen: file => kind.screen(options, file),
+    async again() { const old = t; t = undefined; await old?.end().catch(() => {}); },
     clipboard: kind.clipboard && (() => kind.clipboard(options)),
     async look(look) {
       if (t && look === now) return t;

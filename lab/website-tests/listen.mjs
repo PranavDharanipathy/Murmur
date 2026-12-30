@@ -6,6 +6,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { front, picture } from "./desktop.mjs";
 import { parseArgs } from "node:util";
 import { DOCS, serve } from "./serve.mjs";
 import { wait } from "./webdriver.mjs";
@@ -32,7 +33,7 @@ async function begin() {
     return reader.open(base);
   }
   const guidepup = await import("./screen-readers/node_modules/@guidepup/guidepup/lib/index.js");
-  const { nvda, voiceOver, orca, windowsActivate, macOSActivate } = guidepup.default ?? guidepup;
+  const { nvda, voiceOver, orca, macOSActivate } = guidepup.default ?? guidepup;
   if (given.reader === "nvda") child = spawn(EDGE, ["--no-first-run", "--no-default-browser-check", "--mute-audio", "--start-maximized", "--force-renderer-accessibility", "--user-data-dir=" + profile, base], { stdio: "ignore" });
   if (given.reader === "orca") {
     // Without the windows that greet a new profile: they would lie over the page
@@ -43,21 +44,36 @@ async function begin() {
   if (site) for (const end = Date.now() + 60_000; !site.log.some(x => x.path.endsWith("/page.js")); await wait(100)) if (Date.now() > end) throw new Error("the browser did not open the page");
   await wait(3000);                     // the window has to be there; nothing tells us when
   reader = { nvda, voiceover: voiceOver, orca }[given.reader];
-  await reader.start({ capture: true });
-  if (given.reader === "nvda") await windowsActivate(EDGE, TITLE);
+  await reader.start({ capture: true, ...(given.reader === "nvda" && { settings: { general: { loggingLevel: "IO" } } }) });
+  if (given.reader === "nvda") console.log("in front: " + front("msedge", TITLE));
   if (given.reader === "voiceover") await macOSActivate("Safari");
   if (given.reader === "orca") spawnSync("xdotool", ["search", "--sync", "--onlyvisible", "--class", "firefox", "windowfocus"], { timeout: 20_000 });
 }
 // Does something and gives all that was said since
 async function hear(what, act) {
+  if (given.reader === "voiceover" && /^(waits|types|Space)/.test(what)) return follow(what, act);
   const before = (await reader.spokenPhraseLog()).length;
   await act();
   const heard = (await reader.spokenPhraseLog()).slice(before).join(" | ");
   done.push([what, heard]);
   return heard;
 }
-const press = key => hear(key, () => reader.press(key, { capture: true }));
-const type = text => hear(`types "${text}"`, () => reader.type(text, { capture: true }));
+// VoiceOver tells only its last sentence. So where several come after each other, it is asked again and again.
+async function follow(what, act) {
+  const heard = [], start = Date.now();
+  let last = await reader.lastSpokenPhrase();
+  await act();
+  while (Date.now() - start < 4000) {
+    const now = await reader.lastSpokenPhrase();
+    if (now !== last) heard.push(now);
+    last = now;
+    await wait(30);
+  }
+  done.push([what, heard.join(" | ")]);
+  return heard.join(" | ");
+}
+const press = key => hear(key, () => reader.press(key, { capture: given.reader !== "voiceover" || key !== "Space" }));
+const type = text => hear(`types "${text}"`, () => reader.type(text, { capture: given.reader !== "voiceover" }));
 // What comes a moment later, such as the number of results
 const later = ms => hear("waits", () => reader.capture(() => wait(ms), { capture: true }));
 const tab = () => press(given.reader === "voiceover" ? "Alt+Tab" : "Tab");      // in Safari, Tab alone passes over links and buttons
@@ -70,6 +86,7 @@ async function go() {
   // Into the page: its first stop is the link that leads past the header
   let heard = "";
   for (let i = 0; i < 15 && !says(heard, "Skip to content"); i++) heard = await tab();
+  if (given.out) picture(path.join(given.out, "desktop.png"));
   if (!says(heard, "Skip to content")) throw new Error("did not get into the page: heard no “Skip to content”");
   ok(/link/i.test(heard), `“Skip to content” is not called a link: ${heard}`);
 
@@ -138,6 +155,7 @@ async function finish() {
   const end = `${name}: ${faults.length ? faults.length + " failed" : "passed"}`;
   console.log(`\n${end}${faults.map(f => "\n  FAILED: " + f).join("")}`);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${end}\n\n${faults.map(f => `- **failed**: ${f.replaceAll("`", "'")}\n`).join("")}\n`);
+  if (given.reader === "nvda" && given.out) try { fs.copyFileSync(path.join(os.tmpdir(), "nvda.log"), path.join(given.out, "nvda.log")); } catch { console.log("no log of NVDA"); }
   await Promise.race([Promise.resolve(reader?.stop()).catch(() => {}), wait(20_000)]);
   child?.kill();
   site?.close();
