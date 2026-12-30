@@ -61,11 +61,12 @@ async function hear(what, act) {
 // VoiceOver tells only its last sentence. So where several come after each other, it is asked again and again.
 async function follow(what, act) {
   const heard = [], start = Date.now();
-  let last = await reader.lastSpokenPhrase();
+  const say = () => spawnSync("osascript", ["-e", 'tell application "VoiceOver" to return content of last phrase'], { encoding: "utf8", timeout: 5000 }).stdout.trim();
+  let last = say();
   await act();
   while (Date.now() - start < 4000) {
-    const now = await reader.lastSpokenPhrase();
-    if (now !== last) heard.push(now);
+    const now = say();
+    if (now && now !== last) heard.push(now);
     last = now;
     await wait(30);
   }

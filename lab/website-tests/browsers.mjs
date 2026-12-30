@@ -7,7 +7,7 @@ import path from "node:path";
 import { bridge } from "./bridge.mjs";
 import { call, Session, wait } from "./webdriver.mjs";
 
-const run = (program, ...all) => execFileSync(program, all, { encoding: "utf8", timeout: 60_000, stdio: ["ignore", "pipe", "pipe"] });
+const run = (program, ...all) => execFileSync(program, all, { encoding: "utf8", timeout: 180_000, stdio: ["ignore", "pipe", "pipe"] });
 // The browser may play sound without a click only where a test starts it, and never aloud
 const CHROMIUM = ["--mute-audio", "--no-first-run", "--no-default-browser-check", "--disable-search-engine-choice-screen"];
 const WANTED = {
@@ -20,6 +20,9 @@ const WANTED = {
 };
 // The media query that is true if the browser has followed a wish
 export const proof = look => Object.entries(WANTED[look]).map(([name, value]) => `(${name}: ${value})`)[0] || "all";
+
+// If neither a wish nor its opposite is true, the browser has never heard of it
+export const known = look => Object.keys(WANTED[look]).map(name => `["${name}: ${name === "forced-colors" ? "none" : name === "prefers-color-scheme" ? "light" : "no-preference"}", "${name}: ${WANTED[look][name]}"].some(q => matchMedia("(" + q + ")").matches)`)[0];
 
 // follows: the looks that a browser is known to follow. If it does not, that is a fault and not "not tested".
 const ALL = Object.keys(WANTED);
@@ -50,8 +53,13 @@ function boot(kind) {
   return udid;
 }
 const simulator = kind => ({
-  name: `Safari on ${kind} (iOS Simulator)`, phone: true, program: () => "/usr/bin/safaridriver", arguments: port => ["--port", port], fresh: true, follows: ["dark"],
-  prepare(options) { options.udid ||= boot(kind); },
+  name: `Safari on ${kind} (iOS Simulator)`, phone: true, program: () => "/usr/bin/safaridriver", arguments: port => ["--port", port], fresh: true, follows: ["dark", "contrast"], slow: true,
+  async prepare(options) {
+    options.udid ||= boot(kind);
+    // A new phone is busy with itself for some minutes. Until then a tap can take so long that it becomes a long press.
+    for (const end = Date.now() + 5 * 60_000; process.env.CI && os.loadavg()[0] > os.cpus().length * 1.5 && Date.now() < end;) await wait(5000);
+    console.log(`${kind}: load ${os.loadavg()[0].toFixed(1)} on ${os.cpus().length} processors`);
+  },
   capabilities: (_, { udid }) => ({ browserName: "Safari", platformName: "iOS", "safari:useSimulator": true, "safari:deviceUDID": udid }),
   look(look, { udid }) {
     simctl("ui", udid, "appearance", look === "dark" ? "dark" : "light");
@@ -84,15 +92,21 @@ export const BROWSERS = {
     look: emulated("ms"),
   },
   safari: {
-    name: "Safari", program: () => "/usr/bin/safaridriver", arguments: port => ["--port", port], fresh: true, tab: ["Alt", "Tab"],
+    name: "Safari", program: () => "/usr/bin/safaridriver", arguments: port => ["--port", port], fresh: true, tab: ["Alt", "Tab"], window: [1280, 800], follows: ["dark", "calm", "contrast"],
     capabilities: () => ({ browserName: "safari" }),
     look(look) {                       // changes the whole computer, so only on a machine that is thrown away
       if (!process.env.CI) return;
       try { run("killall", "Safari"); } catch { /* it was not running */ }
       const set = (...all) => { try { run("defaults", ...all); } catch { /* the page will say that nothing has changed */ } };
-      set(...(look === "dark" ? ["write", "-g", "AppleInterfaceStyle", "Dark"] : ["delete", "-g", "AppleInterfaceStyle"]));
+      // The setting of the whole Mac, as in System Settings
+      try { run("osascript", "-e", `tell application "System Events" to tell appearance preferences to set dark mode to ${look === "dark"}`); } catch (e) { console.error("dark: " + e.message.split("\n")[0]); }
+      set("write", "com.apple.universalaccess", "increaseContrast", "-bool", String(look === "contrast"));
       set("write", "com.apple.universalaccess", "reduceMotion", "-bool", String(look === "calm"));
       set("write", "com.apple.universalaccess", "reduceTransparency", "-bool", String(look === "solid"));
+      // On GitHub's Macs, which have no real graphics card, Safari leaves the content of every page blank, also of a page with
+      // nothing but a heading. It draws them if the processor does the drawing.
+      for (const name of ["UseGPUProcessForDOMRenderingEnabled", "AcceleratedDrawingEnabled", "UseCGDisplayListsForDOMRendering"])
+        for (const key of ["WebKitPreferences." + name[0].toLowerCase() + name.slice(1), "WebKitExperimental" + name, "WebKitInternal" + name]) set("write", "com.apple.Safari", key, "-bool", "false");
     },
     clipboard: () => run("pbpaste"),
   },
@@ -119,7 +133,7 @@ const freePort = () => new Promise((done, fail) => {
 export async function launch(which, options = {}) {
   const kind = BROWSERS[which];
   if (!kind) throw new Error(`no browser "${which}". There are: ${Object.keys(BROWSERS).join(", ")}`);
-  kind.prepare?.(options);
+  await kind.prepare?.(options);
   let base, stopDriver;
   if (kind.bridge) ({ base, stop: stopDriver } = await bridge(kind.bridge, { ...options, phone: kind.phone }));
   else {
@@ -129,7 +143,7 @@ export async function launch(which, options = {}) {
     child.once("error", e => { broken = e; }).once("exit", code => { broken ??= new Error(`the driver has ended with ${code}`); });
     base = `http://localhost:${port}`;
     stopDriver = async () => { child.kill(); };
-    for (const end = Date.now() + 30_000; ;) {
+    for (const end = Date.now() + 180_000; ;) {
       if (broken) throw broken;
       try { if ((await call(base + "/status", "GET", null, 5000)).ready !== false) break; } catch (e) { if (Date.now() > end) { child.kill(); throw e; } }
       await wait(100);
@@ -149,12 +163,13 @@ export async function launch(which, options = {}) {
         await close();
         if (kind.fresh) await kind.look(look, options);
         t = await Session.start(base, kind.capabilities(look, options));
-        Object.assign(t, { phone: !!kind.phone, tab: kind.tab || ["Tab"] });
+        Object.assign(t, { phone: !!kind.phone, slow: !!kind.slow, tab: kind.tab || ["Tab"] });
+        if (kind.window) await t.size(...kind.window);
       }
       if (!kind.fresh) await kind.look(t, look);
       now = look;
       return t;
     },
-    async stop() { try { await close(); } finally { await stopDriver(); } },
+    async stop() { try { await close(); if (kind.fresh) await kind.look("light", options); } finally { await stopDriver(); } },
   };
 }

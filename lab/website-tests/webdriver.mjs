@@ -53,7 +53,18 @@ export class Session {
 
   async find(css) { return (await this.ask("POST", "/element", { using: "css selector", value: css }))[ELEMENT]; }
   // A real click or tap: the browser scrolls there, and refuses if something else lies on top
-  async click(css) { return this.ask("POST", `/element/${await this.find(css)}/click`); }
+  async click(css) {
+    const click = async () => this.ask("POST", `/element/${await this.find(css)}/click`);
+    if (!this.slow) return click();
+    // On a slow simulator the finger may stay down so long that the tap becomes a long press, and the page hears no click
+    for (let i = 1; ; i++) {
+      await this.run("window.__heard = false; addEventListener('click', () => { window.__heard = true; }, { capture: true, once: true });");
+      await click();
+      for (let n = 0; n < 20; n++) { if (await this.js("window.__heard !== false").catch(() => true)) return; await wait(100); }
+      if (i === 5) throw new Error(`five taps on ${css}, and the page has heard none`);
+      this.repeated = (this.repeated || 0) + 1;
+    }
+  }
   async type(css, text) { return this.ask("POST", `/element/${await this.find(css)}/value`, { text }); }
   // The role and the name that the browser tells a screen reader
   async spoken(css) {

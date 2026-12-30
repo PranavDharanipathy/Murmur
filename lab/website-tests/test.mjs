@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { launch, proof } from "./browsers.mjs";
+import { known, launch, proof } from "./browsers.mjs";
 import { contrast, pixels } from "./png.mjs";
 import { DOCS, serve } from "./serve.mjs";
 import { wait } from "./webdriver.mjs";
@@ -76,7 +76,7 @@ test("the page loads without errors", async () => {
     ok(!got.some(x => /find\.json|\.mp3/.test(x.path)), "the search list or the recording is loaded before anybody asks for it");
   } else missing("failed requests: only the local server writes them down");
   await shot("top");
-  for (const id of ["example", "does", "limits", "install", "speed", "text", "privacy", "help", "contribute", "credits"]) { await bring("#" + id); await shot(id); }
+  for (const id of ["example", "does", "limits", "install", "speed", "text", "privacy", "help", "contribute", "credits"]) { await bring("#" + id); await drawn(); await wait(250); await shot(id); }
   await open();
   await t.run(`scrollTo(0, document.documentElement.scrollHeight)`);
   await search();
@@ -559,6 +559,10 @@ const PAPER = `(() => {
 const colours = async () => { for (const [css, ink, paper] of await t.js(PAPER)) ok(contrast(ink, paper) >= 4.5, `${css} has a contrast of only ${contrast(ink, paper).toFixed(2)}`); };
 test("light", async () => {
   await open();
+  // Every check that looks at a picture is worth nothing if the browser gives empty ones
+  const picture = pixels(await t.png()), inks = new Set();
+  for (let x = 4; x < picture.width; x += 4) for (let y = 4; y < picture.height; y += 4) inks.add(picture.at(x, y).map(v => v >> 3).join());
+  ok(inks.size > 8, `the pictures of this browser do not show the page: only ${inks.size} colours`);
   is(await t.js(`["body", ".opening"].map(s => getComputedStyle(one(s)).backgroundColor)`), [WHITE, LIME], "paper and band");
   await colours();
 });
@@ -566,7 +570,7 @@ test("dark", async () => {
   await open();
   is(await t.js(`["body", ".opening"].map(s => getComputedStyle(one(s)).backgroundColor)`), [CHARCOAL, CHARCOAL], "paper and band");
   await colours();
-  for (const id of ["main", "example", "install", "text"]) { await bring("#" + id); await shot("dark-" + id); }
+  for (const id of ["main", "example", "does", "limits", "install", "speed", "text", "privacy", "help", "contribute", "credits"]) { await bring("#" + id); await drawn(); await wait(250); await shot("dark-" + id); }
   await glass();
 }, "dark");
 test("reduced motion: everything happens at once", async () => {
@@ -691,13 +695,14 @@ for (const { name, run, look } of chosen) {
     await t.run("localStorage.clear()");
     if (look === "light" || await t.js(`matchMedia("${proof(look)}").matches`)) await run();
     else if (browser.kind.follows?.includes(look)) ok(false, "this browser did not follow the wish to look like this, although it can");
-    else missing("this browser could not be told to look like this");
+    else missing(await t.js(known(look)) ? "this browser could not be told to look like this" : "this browser does not know this wish, so nobody can have it here");
   } catch (e) {
     now.faults.push("stopped: " + e.message);
     await shot("stopped").catch(() => {});
     if (/crashed|invalid session/.test(e.message)) await browser.again();   // the other tests can still say something
   }
   if (over) break;
+  if (t?.repeated) { console.log(`           taps made again, because they had become long presses: ${t.repeated}`); t.repeated = 0; }
   now.seconds = Math.round((Date.now() - start) / 100) / 10;
   now.state = now.faults.length ? "FAILED" : now.checks ? "passed" : "not tested";
   results.push(now);

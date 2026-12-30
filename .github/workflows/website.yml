@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: website-try-${{ github.run_id }}   # TEMPORARY
+  group: website-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -42,7 +42,6 @@ jobs:
   # The rules for main wait for checks named "Windows" and "Linux", so no job here may have one of these names.
   linux:
     name: Website, Firefox and Chrome, Orca
-    if: false
     runs-on: ubuntu-26.04
     timeout-minutes: 50
     steps:
@@ -75,7 +74,6 @@ jobs:
 
   windows:
     name: Website, Edge and Firefox, NVDA
-    if: false
     runs-on: windows-2025
     timeout-minutes: 50
     steps:
@@ -88,10 +86,9 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Edge
-        if: false
         run: node test.mjs --browser edge --clipboard --out "$RUNNER_TEMP/website/edge" ${ADDRESS:+--address "$ADDRESS"}
       - name: Firefox
-        if: false
+        if: ${{ !cancelled() }}
         run: node test.mjs --browser firefox --clipboard --out "$RUNNER_TEMP/website/firefox" ${ADDRESS:+--address "$ADDRESS"}
       - name: Get NVDA
         id: nvda
@@ -114,11 +111,7 @@ jobs:
 
   mac:
     name: Website, Safari and Firefox on a Mac, VoiceOver
-    strategy:
-      fail-fast: false
-      matrix:
-        image: [macos-26, macos-15]
-    runs-on: ${{ matrix.image }}
+    runs-on: macos-26
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -127,9 +120,9 @@ jobs:
       - name: Safari
         run: |
           sudo safaridriver --enable
-          node try.mjs safari "$RUNNER_TEMP/website/try"
+          node test.mjs --browser safari --clipboard --out "$RUNNER_TEMP/website/safari" ${ADDRESS:+--address "$ADDRESS"}
       - name: Firefox
-        if: false
+        if: ${{ !cancelled() }}
         run: node test.mjs --browser firefox --clipboard --out "$RUNNER_TEMP/website/firefox" ${ADDRESS:+--address "$ADDRESS"}
       - name: Get VoiceOver ready
         id: voiceover
@@ -141,18 +134,17 @@ jobs:
           npx --no-install guidepup setup --ci
           npx --no-install guidepup install voiceover
       - name: VoiceOver in Safari
-        if: ${{ !cancelled() && steps.voiceover.outcome == 'success' && matrix.image == 'macos-26' }}
+        if: ${{ !cancelled() && steps.voiceover.outcome == 'success' }}
         run: node listen.mjs --reader voiceover --out "$RUNNER_TEMP/website/voiceover" ${ADDRESS:+--address "$ADDRESS"}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: website-${{ matrix.image }}
+          name: website-mac
           path: ${{ runner.temp }}/website
           retention-days: 14
 
   ios:
     name: Website, Safari on iPhone and iPad (simulator)
-    if: false
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -176,17 +168,16 @@ jobs:
           retention-days: 14
 
   android:
-    name: Website, Chrome on Android (emulator)
+    name: Website, Chrome on Android ${{ matrix.android }} (emulator)
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: old, image: "system-images;android-36;google_apis;x86_64", gpu: swiftshader }
+        # Android 16 brings Chrome 133, Android 17 Chrome 149. Many people have an old one, and it once crashed on this site.
+        android: ["36", "37.2"]
     env:
-      IMAGE: ${{ matrix.image }}
-      GPU: ${{ matrix.gpu }}
+      IMAGE: system-images;android-${{ matrix.android }};google_apis;x86_64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -203,13 +194,10 @@ jobs:
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/website"
           tools=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | tail -1)
-          "$tools/sdkmanager" --list 2>/dev/null | grep -oE "system-images;android-[^ ]*x86_64" | sort -uV | tail -40
-          [ "$IMAGE" != newest ] || IMAGE=$("$tools/sdkmanager" --list 2>/dev/null | grep -oE "system-images;android-[0-9.]+;google_apis;x86_64" | sort -uV | tail -1)
-          echo "image $IMAGE"
           "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" < /dev/null > /dev/null
           echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_7
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu $GPU -no-snapshot -no-audio -no-boot-anim -memory 4096 > "$RUNNER_TEMP/website/emulator.log" 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -memory 4096 > "$RUNNER_TEMP/website/emulator.log" 2>&1 &
           timeout 420 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
       - name: Get the driver for the Chrome of the phone
         timeout-minutes: 5
@@ -222,10 +210,14 @@ jobs:
           unzip -q "$RUNNER_TEMP/driver.zip" -d "$RUNNER_TEMP/driver"
           echo "ANDROID_CHROMEDRIVER=$RUNNER_TEMP/driver/chromedriver-linux64/chromedriver" >> "$GITHUB_ENV"
       - name: Chrome
-        run: node try.mjs android "$RUNNER_TEMP/website/try"
+        run: node test.mjs --browser android --clipboard --out "$RUNNER_TEMP/website/android" ${ADDRESS:+--address "$ADDRESS"}
+      - name: What the phone wrote down
+        if: ${{ !cancelled() }}
+        timeout-minutes: 2
+        run: adb logcat -d -v time -b main,system,crash > "$RUNNER_TEMP/website/logcat.txt" || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: website-android-${{ matrix.name }}
+          name: website-android-${{ matrix.android }}
           path: ${{ runner.temp }}/website
           retention-days: 14
