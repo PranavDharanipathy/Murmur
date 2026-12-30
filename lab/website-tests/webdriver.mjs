@@ -10,7 +10,7 @@ const KEYS = {
 // Every script gets these three. The page's own variables cannot be seen from here in all browsers.
 const SHORT = "const $ = id => document.getElementById(id), one = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];\n";
 
-const TAP = `window.__heard = false; window.__tap = "wait";
+const TAP = `window.__heard = window.__script = false; window.__tap = "wait";
   if (!window.__taps) {
     window.__taps = true;
     const eat = e => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }, on = (kind, run) => addEventListener(kind, run, { capture: true, passive: false });
@@ -18,7 +18,7 @@ const TAP = `window.__heard = false; window.__tap = "wait";
     on("touchstart", e => { if (__tap === "done") eat(e); else __tap = "down"; });
     on("pointerup", e => { if (__tap !== "down") eat(e); });
     on("touchend", e => { if (__tap === "down") __tap = "done"; else eat(e); });
-    on("click", () => { window.__heard = true; });
+    on("click", e => { if (__script && e.isTrusted) eat(e); else window.__heard = true; });
   }`;
 
 export const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -86,7 +86,8 @@ export class Session {
       for (let n = 0; n < 15; n++) { if (await this.js("window.__heard !== false").catch(() => true)) return; await wait(100); }
     }
     (this.scripted ??= []).push(css);     // the test says so: this was no finger
-    await this.run(`one(${JSON.stringify(css)}).click()`);
+    // From now on a finger that comes late after all is taken away, so that nothing is pressed twice
+    await this.run(`window.__tap = "done"; window.__script = true; one(${JSON.stringify(css)}).click()`);
   }
   async type(css, text) {
     const old = this.late && await this.js(`one(${JSON.stringify(css)}).value`);

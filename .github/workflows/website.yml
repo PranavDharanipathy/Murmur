@@ -145,6 +145,9 @@ jobs:
 
   ios:
     name: Website, Safari on iPhone and iPad (simulator)
+    # After the other Mac: GitHub has few of them, and cancels a job that waits too long for one
+    needs: mac
+    if: ${{ !cancelled() }}
     runs-on: macos-26
     timeout-minutes: 75
     steps:

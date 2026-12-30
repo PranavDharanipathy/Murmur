@@ -18,8 +18,8 @@ changed, or by hand (Actions, Website, Run workflow). By hand they can also test
 | iOS | Safari in Apple's simulator, on an iPhone and an iPad | |
 | Android | Chrome in Google's emulator, on two phones: Android 16 with the old Chrome 133, Android 17 with Chrome 149 | |
 
-Each job keeps its pictures, the printed page, what the Android phones wrote down (`logcat.txt`), `results.json` and everything that the screen reader said
-(`spoken-*.txt`) for 14 days. The page of the run lists what has failed and what was not tested.
+Each job keeps its pictures, the printed page, `results.json`, what the Android phones
+wrote down (`logcat.txt`) and everything that the screen reader said (`spoken-*.txt`) for 14 days. The page of the run lists what has failed and what was not tested.
 
 - **passed** means that every check of the test was made and was right.
 - **not tested** means that this browser cannot do it, or could not be told to. It is never counted as passed.
@@ -66,6 +66,9 @@ does not notice one. Run it after a change to the tests. It takes some minutes.
   Macs leaves every page blank, even one with only a heading, until it is told to draw without the graphics card.
 - Dark, more contrast and less motion are the settings of the whole Mac or simulated phone, because Safari has no other way.
 - On the phones the whole screen is looked at too: the bars of the browser, and the keyboard over the results of the search.
+- The simulator of iOS 26 brings a touch to the page too late: the finger goes up only with the next touch, so a tap becomes a
+  long press. `tap()` in `webdriver.mjs` gets around that. Where even that fails, a script clicks or types, and the test names it
+  under "not tested". The keyboard on the glass does not come there at all; the Android phones show it.
 - `screen-readers` pins [Guidepup](https://github.com/guidepup/guidepup), which starts the screen readers and
   writes down what they say. `listen.mjs` compares by meaning (name, role, state), not word by word.
 
@@ -74,7 +77,7 @@ does not notice one. Run it after a change to the tests. It takes some minutes.
 - Whether movements look good: whether they stutter, and whether faint stripes show in the glass while a sheet
   closes. GitHub's machines have no real graphics card. The picture `logo-sheet-closing` shows one moment.
 - How the recording sounds. The tests play it without sound, and see only that it goes on until the end.
-- Real fingers, turning the phone, the bars of the browser that come and go, and the notch while the phone lies on its side.
+- Real fingers above all on an iPhone, its keyboard, turning the phone, the bars of the browser that come and go, and the notch while the phone lies on its side.
 - VoiceOver on an iPhone, TalkBack on Android, and JAWS. The simulators cannot run them for a test.
 - Whether what a screen reader says is pleasant to follow. Read `spoken-*.txt`, or better, ask somebody who uses one.
 - Older versions of the browsers. GitHub's machines have the newest ones, except on Android. An old one is worth a look: Chrome 133
