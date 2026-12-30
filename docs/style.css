@@ -222,8 +222,10 @@ button.name { cursor: pointer; }
 .open { position: absolute; right: var(--side); width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; border: 2px solid; background: none; color: inherit; cursor: pointer; }
 .open .swap { width: calc(var(--tap) / 2); height: calc(var(--tap) / 2); }
 .open .swap svg { stroke-width: 2.4; }
-.open:hover { background: var(--band-ink); color: var(--band); }
-.past .open:hover { background: var(--ink); color: var(--paper); }
+@media (hover: hover) {                /* on a phone the last tap would stay visible */
+  .open:hover { background: var(--band-ink); color: var(--band); }
+  .past .open:hover { background: var(--ink); color: var(--paper); }
+}
 html.finding { scroll-padding-top: 0; }   /* the field is in the bar: the page need not move to show it */
 .finding .open { border-color: transparent; }
 .finding .top .open { background: none; color: var(--ink); }
@@ -255,10 +257,10 @@ html.finding { scroll-padding-top: 0; }   /* the field is in the bar: the page n
 #hits > div + div { margin-top: 8px; }
 .sheet li a, #hits a { position: relative; display: block; padding: 9px 12px; color: inherit; text-decoration: none; font-size: 1.15rem; line-height: 1.35; }
 .sheet li a { font-weight: 590; min-height: 44px; }
-#hits b { font-weight: 590; }
-#hits b + i { margin-left: .6em; font-style: normal; font-size: 1rem; color: var(--g-soft); }
-#hits small { display: block; overflow: hidden; font-size: 1rem; white-space: nowrap; text-overflow: ellipsis; color: var(--g-soft); }
-#hits .here small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }   /* an answer, not only a place */
+#hits b { margin-right: .3em; font-weight: 590; }   /* here and not at the next word, which may stand on a new line */
+#hits b + i { font-style: normal; font-size: 1rem; color: var(--g-soft); }
+#hits small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; font-size: 1rem; color: var(--g-soft); }
+#hits .here small { -webkit-line-clamp: 2; }   /* an answer, not only a place */
 @media (max-width: 47.5rem) { #hits .here small { -webkit-line-clamp: 3; } }
 #hits [aria-selected="true"] a, .sheet li a:hover, .sheet li a:focus-visible { background: var(--pick); color: var(--pick-ink); box-shadow: inset 4px 0 var(--pick-mark); outline: 0; }
 #hits [aria-selected="true"] :is(i, small) { color: var(--pick-ink); }
@@ -423,7 +425,7 @@ main > section { scroll-margin-top: -1rem; }   /* they have their own space abov
 .cmd .whole { display: inline-block; }   /* Safari does not always break the line before one that only is `nowrap` */
 .cmd code { flex: 1; min-width: 0; font-size: clamp(1rem, .9rem + .18vw, 1.15rem); line-height: 1.5; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .copy { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .45em; min-height: 2.75rem; padding: 0 .5rem 0 1.5rem; border: 0; background: var(--lime); color: var(--charcoal); font: 590 1rem/1 "Instrument Sans", "Instrument Stand-in", "Segoe UI", system-ui, sans-serif; cursor: pointer; }
-.copy:hover { background: var(--white); }
+@media (hover: hover) { .copy:hover { background: var(--white); } }
 .copy .word::after { content: "Selected"; }
 .cmd :focus-visible { outline-color: var(--white); }
 details { margin-top: 1.5rem; }
@@ -551,7 +553,7 @@ mark { background: var(--mark); color: var(--charcoal); }
 .word-head p { color: var(--soft); }
 .turn { min-height: 44px; padding: .4rem 1rem; border: 2px solid; background: none; color: inherit; font: 590 1rem/1.3 "Instrument Sans", "Instrument Stand-in", "Segoe UI", system-ui, sans-serif; cursor: pointer; }
 .turn::after { content: "Show what Murmur wrote"; display: block; height: 0; overflow: hidden; visibility: hidden; }   /* keeps its width */
-.turn:hover { background: var(--ink); color: var(--paper); }
+@media (hover: hover) { .turn:hover { background: var(--ink); color: var(--paper); } }
 /* One wrong word as wide as the page. Lime runs in under what Murmur heard; a line of ink stands under each wrong letter. */
 .giant { position: relative; width: max-content; max-width: 100%; overflow-wrap: anywhere; margin: .12em 0 .24em; font-size: min(100cqi / 5.75, 15.5rem); line-height: 1; font-weight: 520; letter-spacing: -.03em; z-index: 0; }
 .giant::before { content: ""; position: absolute; inset: -.06em -.1em -.13em -.01em; z-index: -1; background: var(--mark); transform: scaleX(0); transform-origin: 0 50%; }
