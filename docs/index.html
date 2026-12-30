@@ -9,7 +9,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="preload" href="site/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=f6fc37ed">
+<link rel="stylesheet" href="style.css?v=5d767d9a">
 <link rel="alternate" type="text/plain" href="llms.txt" title="Murmur for language models">
 <meta name="theme-color" content="#a3e635" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#252b27" media="(prefers-color-scheme: dark)">
@@ -169,7 +169,7 @@
     <li id="transcribe" data-find="file files audio video">
       <div><h3>Transcribe a recording</h3>
       <p>Of any length. Murmur reads WAV files directly, and mp3, m4a, aac, flac, wma and mp4 through Windows. Give it several files at once and it loads only once.</p></div>
-      <pre tabindex="0" role="group" aria-label="Example command"><code>murmur transcribe talk.mp3 --output talk.txt</code></pre>
+      <pre tabindex="0" role="group" aria-label="Example command"><code>murmur transcribe talk.mp3 <span class="whole">--output talk.txt</span></code></pre>
     </li>
     <li id="dictate" data-find="mic voice typing">
       <div><h3>Take dictation</h3>
@@ -180,7 +180,7 @@
     <li id="names" data-find="vocabulary spelling">
       <div><h3>Expect certain names</h3>
       <p>List the names you expect, with the pronunciation if it is not obvious. Murmur writes one where it hears something that sounds like it. That can also go wrong, so list only names that are likely to come up.</p></div>
-      <pre tabindex="0" role="group" aria-label="Example of a names file and the command that uses it"><code>murmur transcribe talk.mp3 --names names.txt
+      <pre tabindex="0" role="group" aria-label="Example of a names file and the command that uses it"><code>murmur transcribe talk.mp3 <span class="whole">--names names.txt</span>
 
 <span>names.txt</span>
 Kaliko
