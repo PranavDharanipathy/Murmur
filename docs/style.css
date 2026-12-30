@@ -132,7 +132,7 @@ section.wrap { padding-block: clamp(3.5rem, 7vw, 7.5rem) 0; }
 .intro { margin-top: 1.2rem; max-width: 40rem; font-size: clamp(1.1rem, 1.02rem + .35vw, 1.3rem); }
 .after { margin-top: 2rem; max-width: 44rem; }
 .small { font-size: 1rem; color: var(--soft); max-width: 44rem; }
-.whole { white-space: nowrap; }
+.whole, :is(p, th) > code { white-space: nowrap; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .wide { container-type: inline-size; }
 .plainly { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .2em; cursor: pointer; }
@@ -392,7 +392,7 @@ html.finding { scroll-padding-top: 0; }   /* the field is in the bar: the page n
 .features p { margin-top: .6rem; max-width: 34rem; }
 pre code { font-size: 1em; }
 .features pre { background: var(--code); padding: 1.1rem 1.25rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.6; align-self: start; }
-.features pre span { color: var(--soft); }
+.features pre span:not(.whole) { color: var(--soft); }
 @media (max-width: 58rem) { .features li { grid-template-columns: minmax(0, 1fr); } }
 
 /* Your computer */
@@ -417,6 +417,7 @@ main > section { scroll-margin-top: -1rem; }   /* they have their own space abov
 .do { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.5rem; margin-top: 1rem; }
 .do .cmd { flex: 0 0 100%; }
 .cmd { display: flex; align-items: center; gap: 1rem; background: var(--well); color: var(--white); padding: .85rem .85rem .85rem 1.25rem; min-height: 4.5rem; }
+.cmd .whole { display: inline-block; }   /* Safari does not always break the line before one that only is `nowrap` */
 .cmd code { flex: 1; min-width: 0; font-size: clamp(1rem, .9rem + .18vw, 1.15rem); line-height: 1.5; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .copy { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .45em; min-height: 2.75rem; padding: 0 .5rem 0 1.5rem; border: 0; background: var(--lime); color: var(--charcoal); font: 590 1rem/1 "Instrument Sans", "Instrument Stand-in", "Segoe UI", system-ui, sans-serif; cursor: pointer; }
 .copy:hover { background: var(--white); }
