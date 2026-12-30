@@ -37,7 +37,7 @@
   --pick: var(--charcoal);   /* the chosen row on glass, its words, and the mark at its left end */
   --pick-ink: var(--white);
   --pick-mark: var(--lime);
-  --side: clamp(1.15rem, 4vw, 5rem);
+  --side: max(clamp(1.15rem, 4vw, 5rem), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));   /* beside the notch too */
   /* In px at the usual size of text, and larger for people who have set a larger one */
   --bar: max(72px, 4.5rem);  /* height of the header */
   --tap: max(44px, 2.75rem); /* the search button and its field */
@@ -246,7 +246,7 @@ html.finding { scroll-padding-top: 0; }   /* the field is in the bar: the page n
 .pane .inside { scrollbar-width: thin; scrollbar-color: var(--g-soft) transparent; }
 .sheet { display: none; top: var(--bar); right: var(--side); width: var(--wide); }
 .finding .sheet { display: block; }
-.sheet .inside { max-height: min(70dvh, 34rem); padding: 14px 12px 8px; overflow: auto; overscroll-behavior: contain; }
+.sheet .inside { max-height: min(70dvh, 34rem, max(9rem, var(--seen, 100dvh) - var(--bar) - 12px)); padding: 14px 12px 8px; overflow: auto; overscroll-behavior: contain; }
 .sheet ul { list-style: none; }
 .group { padding: 8px 12px 4px; color: var(--g-soft); }
 #hits > div + div { margin-top: 8px; }
@@ -298,26 +298,25 @@ html.finding { scroll-padding-top: 0; }   /* the field is in the bar: the page n
   }
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  @media not all and (prefers-reduced-transparency: reduce) {
-    @media not all and (prefers-contrast: more) {
-      @media not all and (forced-colors: active) {
-        .pane { background: none; box-shadow: none; }
-        .glass, .glass::before, .glass::after, .glass i, .glass i::before { display: block; position: absolute; inset: 0; pointer-events: none; }
-        .glass::before, .glass::after, .glass i::before { content: ""; }
-        /* 1. the edge: nearly clear, a little brighter, so shapes stay sharp in it */
-        .glass::before { background: var(--g-rim); -webkit-backdrop-filter: blur(2px) brightness(1.06); backdrop-filter: blur(2px) brightness(1.06); }
-        /* 2. the body: clipped here, sampled 32px further out */
-        .glass i { inset: var(--g-edge); overflow: hidden; }
-        .glass i::before { inset: -32px; background: var(--g-tint); -webkit-backdrop-filter: blur(16px) saturate(1.35) contrast(.45) brightness(1.3); backdrop-filter: blur(16px) saturate(1.35) contrast(.45) brightness(1.3); }
-        /* 3. light on the edge, and the shadow */
-        .glass::after { box-shadow: inset 0 1px 0 var(--g-top), inset 0 -1px 0 var(--g-low), 0 0 0 1px var(--g-line), 0 2px 6px var(--g-shade), 0 22px 48px -14px var(--g-shade); }
-      }
-    }
-  }
+  .pane { background: none; box-shadow: none; }
+  .glass, .glass::before, .glass::after, .glass i, .glass i::before { display: block; position: absolute; inset: 0; pointer-events: none; }
+  .glass::before, .glass::after, .glass i::before { content: ""; }
+  /* 1. the edge: nearly clear, a little brighter, so shapes stay sharp in it */
+  .glass::before { background: var(--g-rim); -webkit-backdrop-filter: blur(2px) brightness(1.06); backdrop-filter: blur(2px) brightness(1.06); }
+  /* 2. the body: clipped here, sampled 32px further out */
+  .glass i { inset: var(--g-edge); overflow: hidden; }
+  .glass i::before { inset: -32px; background: var(--g-tint); -webkit-backdrop-filter: blur(16px) saturate(1.35) contrast(.45) brightness(1.3); backdrop-filter: blur(16px) saturate(1.35) contrast(.45) brightness(1.3); }
+  /* 3. light on the edge, and the shadow */
+  .glass::after { box-shadow: inset 0 1px 0 var(--g-top), inset 0 -1px 0 var(--g-low), 0 0 0 1px var(--g-line), 0 2px 6px var(--g-shade), 0 22px 48px -14px var(--g-shade); }
 }
 @media (prefers-color-scheme: dark) {
   .glass::before { -webkit-backdrop-filter: blur(2px) brightness(1.25); backdrop-filter: blur(2px) brightness(1.25); }
   .glass i::before { -webkit-backdrop-filter: blur(16px) saturate(1.5) contrast(.6) brightness(.7); backdrop-filter: blur(16px) saturate(1.5) contrast(.6) brightness(.7); }
+}
+/* Never as `not (...)`: a browser that does not know such a wish would then lose its glass */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .pane { background: var(--g-solid); box-shadow: 0 0 0 1px var(--g-line); }
+  .glass { display: none; }
 }
 @media (prefers-contrast: more) { .pane { box-shadow: 0 0 0 2px var(--g-ink); --g-soft: var(--g-ink); } }
 /* The colours of a high-contrast theme. The waves of the example keep their own, on a filled ground. */
@@ -579,7 +578,7 @@ mark { background: var(--mark); color: var(--charcoal); }
 }
 
 /* 404 */
-.lost { min-height: 100vh; background: var(--band); color: var(--band-ink); }
+.lost { min-height: 100vh; min-height: 100dvh; background: var(--band); color: var(--band-ink); }
 .lost main { padding: clamp(3rem, 14vh, 9rem) var(--side); }
 .lost h1 { display: flex; flex-wrap: wrap; align-items: center; column-gap: .24em; font-size: min(8.3vw, 11.5rem); line-height: 1.06; }
 .lost h1 svg { flex: 1 1 28%; min-width: 0; height: .82em; fill: var(--wave); }

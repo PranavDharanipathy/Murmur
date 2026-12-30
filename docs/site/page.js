@@ -5,6 +5,7 @@
 const $ = id => document.getElementById(id);
 const root = document.documentElement, told = $("told");
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const mac = /Mac/.test(navigator.platform), finger = matchMedia("(hover: none) and (pointer: coarse)");
 const dark = () => matchMedia("(prefers-color-scheme: dark)").matches;
 const style = getComputedStyle(root);
 const settle = style.getPropertyValue("--settle").trim(), land = style.getPropertyValue("--land").trim();
@@ -181,7 +182,8 @@ for (const box of document.querySelectorAll(".cmd")) {
       getSelection().selectAllChildren(code);
       show("Selected", false);
       if (!near) tick?.classList.remove("near");
-      told.textContent = trouble.textContent = "The browser did not allow copying. The command is selected, press Ctrl+C.";
+      told.textContent = trouble.textContent = "The browser did not allow copying. "
+        + (finger.matches ? "Hold a finger on the command, then choose Copy." : `The command is selected, press ${mac ? "Cmd" : "Ctrl"}+C.`);
       trouble.hidden = false;
     }
     timer = setTimeout(() => { show("Copy", false); told.textContent = ""; }, 4000);
@@ -262,7 +264,7 @@ function show(seconds) {
   seek.setAttribute("aria-valuetext", place.toFixed(1) + " of 11 seconds");
 }
 function follow() {
-  if (sound.paused) return;
+  if (sound.paused || sound.ended) return;
   show(sound.currentTime);
   requestAnimationFrame(follow);
 }
@@ -292,7 +294,7 @@ play.addEventListener("click", async () => {
 });
 sound.addEventListener("play", () => { face(true); follow(); });
 sound.addEventListener("pause", () => face(false));
-sound.addEventListener("ended", () => show(length));
+sound.addEventListener("ended", () => { face(false); show(length); });   // not every browser says "pause" at the end
 seek.addEventListener("input", () => {
   show(+seek.value);
   if (sound.readyState) sound.currentTime = place;
@@ -374,6 +376,7 @@ if (overview.showPopover) {
     overview.hidePopover();
     if (link.hash && link.host === location.host && jump(link.hash)) e.preventDefault();
   });
+  logo.addEventListener("click", () => logo.focus({ preventScroll: true }));   // Safari does not do it, and Escape gives the focus back to where it was
   addEventListener("focusin", e => { if (!overview.contains(e.target) && e.target !== logo && overview.matches(":popover-open")) overview.hidePopover(); });
 } else {                               // an old browser: the logo leads to the top
   logo.setAttribute("aria-label", "Murmur, to the top of the page");
@@ -545,7 +548,7 @@ function draw() {
       for (const { href, title, text, guide } of of) {
         const link = make("a", { href, tabIndex: -1 }, make("b", {}, ...marked(title, answer)));
         if (guide) link.append(" ", make("i", { textContent: guide }));
-        if (text) link.append(make("small", {}, ...marked(text, answer)));
+        if (text) link.append(" ", make("small", {}, ...marked(text, answer)));
         const option = make("div", { id: "hit-" + n++ }, link);
         option.setAttribute("role", "option");
         group.append(option);
@@ -566,6 +569,10 @@ function draw() {
     if (finding()) told.textContent = answer ? answer.sum ? answer.sum + (answer.sum > 1 ? " results" : " result") : notice.firstChild.textContent : notice.firstChild.textContent;
   }, 500);
 }
+// The keyboard of a phone covers the page without making it smaller: the results end above it
+const seen = window.visualViewport;
+function fit() { if (finding()) sheet.style.setProperty("--seen", Math.round(seen.height * seen.scale) + "px"); }
+seen?.addEventListener("resize", fit);
 let waiting;
 function wait() {                      // only a list that takes long is worth a word
   clearTimeout(waiting);
@@ -590,6 +597,7 @@ function atOnce(e, change) {           // without movement
 function grow() {
   if (overview.showPopover && overview.matches(":popover-open")) atOnce(overview, () => overview.hidePopover());
   state(true);
+  if (seen) fit();
   ask.focus();
   ask.select();
   entered = "";
@@ -654,7 +662,7 @@ for (const change of ["popstate", "hashchange"]) addEventListener(change, () => 
 let key = kept.get("murmur-slash") !== "off";
 function named() {
   slash.textContent = key ? "Turn off the / key" : "Turn on the / key";
-  open.title = key ? "Search (/ or Ctrl+K)" : "Search (Ctrl+K)";
+  open.title = `Search (${key ? "/ or " : ""}${mac ? "Cmd" : "Ctrl"}+K)`;
 }
 slash.addEventListener("click", () => {
   key = !key;
