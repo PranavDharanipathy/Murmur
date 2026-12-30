@@ -42,7 +42,6 @@ jobs:
   # The rules for main wait for checks named "Windows" and "Linux", so no job here may have one of these names.
   linux:
     name: Website, Firefox and Chrome, Orca
-    if: false
     runs-on: ubuntu-26.04
     timeout-minutes: 50
     steps:
@@ -75,7 +74,6 @@ jobs:
 
   windows:
     name: Website, Edge and Firefox, NVDA
-    if: false
     runs-on: windows-2025
     timeout-minutes: 50
     steps:
@@ -113,7 +111,6 @@ jobs:
 
   mac:
     name: Website, Safari and Firefox on a Mac, VoiceOver
-    if: false
     runs-on: macos-26
     timeout-minutes: 50
     steps:
@@ -149,6 +146,8 @@ jobs:
   ios:
     name: Website, Safari on iPhone and iPad (simulator)
     # After the other Mac: GitHub has few of them, and cancels a job that waits too long for one
+    needs: mac
+    if: ${{ !cancelled() }}
     runs-on: macos-26
     timeout-minutes: 75
     steps:
@@ -158,10 +157,9 @@ jobs:
       - name: iPhone
         run: |
           sudo safaridriver --enable
-          node test.mjs --browser iphone --minutes 25 --clipboard --out "$RUNNER_TEMP/website/iphone" || true
-          for i in 1 2 3 4 5; do node test.mjs --browser iphone --minutes 5 --only "whole screen" --only "leads to its place" --out "$RUNNER_TEMP/website/again$i" || true; done
+          node test.mjs --browser iphone --minutes 25 --clipboard --out "$RUNNER_TEMP/website/iphone" ${ADDRESS:+--address "$ADDRESS"}
       - name: iPad
-        if: false
+        if: ${{ !cancelled() }}
         run: |
           xcrun simctl shutdown all
           node test.mjs --browser ipad --minutes 25 --clipboard --out "$RUNNER_TEMP/website/ipad" ${ADDRESS:+--address "$ADDRESS"}
@@ -174,7 +172,6 @@ jobs:
 
   android:
     name: Website, Chrome on Android ${{ matrix.android }} (emulator)
-    if: false
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     strategy:
