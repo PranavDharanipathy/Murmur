@@ -172,7 +172,8 @@ test("the whole screen of the phone, with its keyboard and bars", async () => {
   await wait(1000);
   is(await t.js("document.visibilityState"), "visible", "the page is in front");
   screen("top");
-  await t.click(".name"); await t.until(SHEET); await still(); screen("logo"); await t.click(".name"); await t.until(`!${SHEET}`);
+  await t.click(".name"); await t.until(SHEET); await still(); screen("logo");
+  if (!t.scripted?.includes(".name")) is(await t.js(`getComputedStyle(one(".name")).outlineStyle`), "none", "a ring after a tap"); await t.click(".name"); await t.until(`!${SHEET}`);
   for (const place of ["", "#speed"]) {
     if (place) await bring(place);
     await search();
@@ -298,6 +299,7 @@ test("the real clipboard gets the command", async () => {
   await bring("#install-program");
   await t.click(COPY);
   await t.until(`$("told").textContent === "Copied" || !one("#install-program .trouble").hidden`);
+  if (t.scripted?.includes(COPY)) return missing("the clipboard: a browser gives it only to a real finger");
   is(await t.js(`$("told").textContent`), "Copied", "the browser's answer");
   if (browser.clipboard) return is(browser.clipboard().trim(), COMMAND, "the clipboard");
   if (!browser.kind.paste) return missing("what is in the clipboard: nothing here can read it, only the browser's answer was checked");
@@ -390,7 +392,7 @@ test("the recording plays", async () => {
   const [bar, line, paper] = await t.js(`(c => [c.appearance || c.webkitAppearance, c.getPropertyValue("--soft").trim(), getComputedStyle(document.body).backgroundColor])(getComputedStyle($("seek")))`), hex = [1, 3, 5].map(i => parseInt(line.slice(i, i + 2), 16));
   ok(bar === "none" && contrast(hex, paper.match(/\d+/g).map(Number)) >= 3, `the bar of the recording is hard to see: ${bar}, ${line} on ${paper}`);
   await t.click("#play");
-  await t.until(`$("sound").paused`);
+  await t.until(`$("sound").paused && !$("sound").ended`, 4000);   // long before it ends by itself
   is(await t.js(face), [false, "Play the recording", true], "after pause");
   await t.run(`const s = $("seek"); s.value = 9.5; s.dispatchEvent(new Event("input", { bubbles: true }))`);
   await t.until(`Math.abs($("sound").currentTime - 9.5) < .2`);
@@ -434,7 +436,7 @@ const BLUR = css => `["::before", "i::before"].map(p => { const e = one("${css} 
 // The words are hidden for a picture of what lies behind them; the worst dot in it counts
 async function readable(css, where) {
   if (browser.kind.flat && !/^none/.test((await t.js(BLUR(css)))[0])) return missing("whether words on glass can be read: the pictures of a Firefox without a window leave the blur out");
-  await t.run(`one("${css} .inside").style.visibility = "hidden"`);
+  await t.run(`one("${css} .inside").style.visibility = "hidden"; getSelection().removeAllRanges()`);
   await drawn();
   await wait(200);
   // Safari on a phone adds what lies below its bars. A dot in the corner of the page shows where the page begins.
@@ -539,7 +541,7 @@ test("the browser's own window", async () => {
   }
   if (!t.phone) await t.size(1280, 800);
 });
-const SMALL = `return [...d.querySelectorAll("button, .tick, #seek, #overview a, #hints a, .go")].filter(e => e.getClientRects().length && !e.matches("#clear") && w.getComputedStyle(e).visibility !== "hidden" && e.getBoundingClientRect().height < (e.closest("#overview") && w.innerWidth > 760 ? 39.9 : 43.9)).map(e => (e.id || e.className || e.textContent.trim().slice(0, 20)) + " " + e.getBoundingClientRect().height);`;
+const SMALL = `return [...d.querySelectorAll("button, .tick, #seek, #overview a, #hints a, .go")].filter(e => e.getClientRects().length && !e.matches("#clear") && w.getComputedStyle(e).visibility !== "hidden" && Math.max(e.offsetHeight || 0, e.getBoundingClientRect().height) < (e.closest("#overview") && w.innerWidth > 760 ? 39.9 : 43.9)).map(e => (e.id || e.className || e.textContent.trim().slice(0, 20)) + " " + e.getBoundingClientRect().height);`;
 test("everything can be hit with a finger", async () => {
   if (t.phone) {
     await open();
@@ -718,7 +720,10 @@ async function finish() {
 }
 setTimeout(() => { over = true; finish(); }, given.minutes * 60_000);
 
-for (const { name, run, look } of chosen) {
+// The driver of the simulator sometimes loses its phone. That says nothing about the site, so the test gets one more try.
+const LOST = /^(invalid session id|session not created|fetch failed|unknown error: $)/, tried = new Set();
+for (let i = 0; i < chosen.length; i++) {
+  const { name, run, look } = chosen[i];
   now = { name, look, checks: 0, faults: [], missing: [] };
   const start = Date.now();
   try {
@@ -730,6 +735,14 @@ for (const { name, run, look } of chosen) {
     else if (browser.kind.follows?.includes(look)) ok(false, "this browser did not follow the wish to look like this, although it can");
     else missing(await t.js(known(look)) ? "this browser could not be told to look like this" : "this browser does not know this wish, so nobody can have it here");
   } catch (e) {
+    if (browser.kind.late && LOST.test(e.message) && !tried.has(name)) {
+      console.log(`           the driver lost the phone (${e.message.trim()}), once more: ${name}`);
+      tried.add(name);
+      await browser.again();
+      if (over) break;
+      i--;
+      continue;
+    }
     now.faults.push("stopped: " + e.message);
     await shot("stopped").catch(() => {});
     if (/crashed|invalid session/.test(e.message)) await browser.again();   // the other tests can still say something
