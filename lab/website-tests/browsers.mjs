@@ -100,12 +100,12 @@ export const BROWSERS = {
     look() {},
   },
   chrome: {
-    name: "Chrome", program: () => driver("CHROMEWEBDRIVER", "chromedriver"), arguments: port => ["--port=" + port], paste: true, follows: ALL,
+    name: "Chrome", program: () => driver("CHROMEWEBDRIVER", "chromedriver"), arguments: port => ["--port=" + port], paste: true, follows: ALL, window: [1280, 800],
     capabilities: (_, { show }) => ({ browserName: "chrome", "goog:chromeOptions": { args: [...CHROMIUM, ...(show ? [] : ["--headless=new"])] } }),
     look: emulated("goog"),
   },
   edge: {
-    name: "Edge", program: () => driver("EDGEWEBDRIVER", "msedgedriver"), arguments: port => ["--port=" + port], paste: true, follows: ALL,
+    name: "Edge", program: () => driver("EDGEWEBDRIVER", "msedgedriver"), arguments: port => ["--port=" + port], paste: true, follows: ALL, window: [1280, 800],
     capabilities: (_, { show }) => ({ browserName: "MicrosoftEdge", "ms:edgeOptions": { args: [...CHROMIUM, ...(show ? [] : ["--headless=new"])] } }),
     look: emulated("ms"),
   },
