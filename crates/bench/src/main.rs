@@ -5,7 +5,7 @@ use bench::first::{self, Roles};
 use bench::load::{KINDS, LIMIT, Load, burn_card, burn_processor, wait_for_quiet};
 use bench::report::{Session, split};
 use bench::session::{self, Contestant, Pause, Plan, Pool, Results};
-use bench::sets::{Lists, Set};
+use bench::sets::{Lists, Set, build_set};
 use bench::util::{Fallible, now, read_lines};
 use bench::watch::Watch;
 use bench::worker;
@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 const USAGE: &str = "usage, from the root of the repository:
   bench run SET...         times faster-whisper and Murmur phrase by phrase
   bench load SET...        the same with the processor, the card and both busy
+  bench set FOLDER WAV=TXT makes a benchmark set from 16 kHz mono WAV files and transcripts
   bench report FILE        the tables of a result file
   bench csv FILE           its times, one line for each phrase and run, without any words
   bench first FILE         the first-text table from the lines of `live replay`
@@ -248,6 +249,25 @@ fn work() -> Fallible<()> {
     match (&command[..], &plain[..]) {
         ("run", _) => run(&args, false),
         ("load", _) => run(&args, true),
+        ("set", [folder, pairs @ ..]) => {
+            let items: Vec<(PathBuf, PathBuf)> = pairs
+                .iter()
+                .map(|pair| {
+                    let (wav, txt) = pair.split_once('=').ok_or("write FILE.wav=TEXT.txt")?;
+                    if wav.is_empty() || txt.is_empty() {
+                        return Err("write FILE.wav=TEXT.txt".into());
+                    }
+                    Ok((PathBuf::from(wav), PathBuf::from(txt)))
+                })
+                .collect::<Fallible<_>>()?;
+            let set = build_set(Path::new(folder), &items)?;
+            println!(
+                "wrote {} recording(s) ({} phrase(s)) to {folder}",
+                set.recordings.len(),
+                set.phrases().len()
+            );
+            Ok(())
+        }
         ("report", [file]) => each_session(&args, file, |s| {
             println!("{}", s.write());
             Ok(())

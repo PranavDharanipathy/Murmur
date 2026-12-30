@@ -5,10 +5,11 @@
 
 use crate::engines::Config;
 use crate::util::Fallible;
-use serde_json::Value;
+use nano::voice::{BLOCK, Detector};
+use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::ops::Range;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use words::names::NameLists;
 use words::normalizer::normalize;
 
@@ -89,6 +90,159 @@ impl Set {
     pub fn refs(&self) -> Vec<String> {
         self.recordings.iter().map(|r| normalize(&r.text)).collect()
     }
+}
+
+/// Builds a benchmark set (`audio.bin` and `set.json`) from 16 kHz mono WAV and transcript pairs.
+/// Refuses to write inside a git repository so transcripts are not committed by accident.
+pub fn build_set(folder: &Path, items: &[(PathBuf, PathBuf)]) -> Fallible<Set> {
+    if items.is_empty() {
+        return Err("name at least one FILE.wav=TEXT.txt pair".into());
+    }
+    let folder = ensure_outside_repo(folder)?;
+    let mut detector = Detector::open()?;
+    let mut audio: Vec<f32> = Vec::new();
+    let mut json_recordings = Vec::with_capacity(items.len());
+    for (wav_path, text_path) in items {
+        let samples = read_wav_16k_mono(wav_path)?;
+        let text = std::fs::read_to_string(text_path)
+            .map_err(|e| format!("{}: {e}", text_path.display()))?;
+        let id = wav_path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("{}: invalid recording file name", wav_path.display()))?
+            .to_string();
+        let start = audio.len();
+        let phrases = detect_phrases(&mut detector, &samples);
+        audio.extend_from_slice(&samples);
+        json_recordings.push(json!({
+            "id": id,
+            "start": start,
+            "samples": samples.len(),
+            "text": text.trim(),
+            "phrases": phrases.into_iter().map(|r| [r.start, r.end]).collect::<Vec<_>>(),
+        }));
+    }
+    let name = folder.file_name().and_then(|s| s.to_str()).unwrap_or("set").to_string();
+    let json = json!({ "set": name, "recordings": json_recordings });
+    let error = |path: &Path, e: std::io::Error| format!("{}: {e}", path.display());
+    std::fs::create_dir_all(&folder).map_err(|e| error(&folder, e))?;
+    let audio_path = folder.join("audio.bin");
+    let mut bytes = Vec::with_capacity(audio.len() * 4);
+    for sample in &audio {
+        bytes.extend_from_slice(&sample.to_le_bytes());
+    }
+    std::fs::write(&audio_path, &bytes).map_err(|e| error(&audio_path, e))?;
+    let set_path = folder.join("set.json");
+    let body = serde_json::to_string_pretty(&json).map_err(|e| e.to_string())?;
+    std::fs::write(&set_path, body).map_err(|e| error(&set_path, e))?;
+    Set::from_json(&json).ok_or_else(|| "could not verify written set.json".into())
+}
+
+fn ensure_outside_repo(folder: &Path) -> Fallible<PathBuf> {
+    let error = |e: std::io::Error| format!("{}: {e}", folder.display());
+    let abs = std::path::absolute(folder).map_err(error)?;
+    let mut existing = abs.as_path();
+    while !existing.exists() {
+        existing = existing
+            .parent()
+            .ok_or_else(|| format!("{}: no existing parent folder", folder.display()))?;
+    }
+    let real = existing.canonicalize().map_err(error)?;
+    if real.ancestors().any(|f| f.join(".git").exists()) {
+        return Err(
+            "benchmark sets hold transcripts, so they must be outside the repository".into()
+        );
+    }
+    Ok(abs)
+}
+
+fn read_wav_16k_mono(path: &Path) -> Fallible<Vec<f32>> {
+    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let err = |msg: &str| Err(format!("{}: {msg}", path.display()));
+    if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return err("not a RIFF/WAVE file");
+    }
+    let mut fmt: Option<(u16, u16, u32, u16)> = None;
+    let mut data: Option<&[u8]> = None;
+    let mut pos = 12;
+    while pos + 8 <= bytes.len() {
+        let id = &bytes[pos..pos + 4];
+        let size = u32::from_le_bytes(bytes[pos + 4..pos + 8].try_into().unwrap()) as usize;
+        let body_start = pos + 8;
+        let Some(body_end) = body_start.checked_add(size) else {
+            return err("truncated WAV chunk");
+        };
+        if body_end > bytes.len() {
+            return err("truncated WAV chunk");
+        }
+        let chunk = &bytes[body_start..body_end];
+        if id == b"fmt " {
+            if chunk.len() < 16 {
+                return err("invalid WAV fmt chunk");
+            }
+            let format = u16::from_le_bytes(chunk[0..2].try_into().unwrap());
+            let channels = u16::from_le_bytes(chunk[2..4].try_into().unwrap());
+            let sample_rate = u32::from_le_bytes(chunk[4..8].try_into().unwrap());
+            let bits = u16::from_le_bytes(chunk[14..16].try_into().unwrap());
+            fmt = Some((format, channels, sample_rate, bits));
+        } else if id == b"data" {
+            data = Some(chunk);
+        }
+        pos = body_end.saturating_add(size & 1);
+    }
+    let Some((format, channels, sample_rate, bits)) = fmt else {
+        return err("missing WAV fmt chunk");
+    };
+    let Some(data) = data else {
+        return err("missing WAV data chunk");
+    };
+    if channels != 1 || sample_rate != RATE as u32 {
+        return err(&format!(
+            "expected 16 kHz mono WAV, got {sample_rate} Hz and {channels} channel(s)"
+        ));
+    }
+    match (format, bits) {
+        (1, 16) if data.len().is_multiple_of(2) => Ok(data
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|b| f32::from(i16::from_le_bytes(*b)) / 32768.0)
+            .collect()),
+        (3, 32) if data.len().is_multiple_of(4) => {
+            Ok(data.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect())
+        }
+        _ => err(&format!("unsupported WAV format {format} with {bits}-bit samples")),
+    }
+}
+
+fn detect_phrases(detector: &mut Detector, samples: &[f32]) -> Vec<Range<usize>> {
+    detector.reset();
+    let mut phrases = Vec::new();
+    let mut open: Option<usize> = None;
+    let mut block = [0f32; BLOCK];
+    for from in (0..samples.len()).step_by(BLOCK) {
+        let len = (samples.len() - from).min(BLOCK);
+        block[..len].copy_from_slice(&samples[from..from + len]);
+        block[len..].fill(0.0);
+        let prob = detector.speech(&block);
+        match open {
+            None if prob >= 0.5 => open = Some(from),
+            Some(start) if prob < 0.35 => {
+                if start < from {
+                    phrases.push(start..from);
+                }
+                open = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(start) = open
+        && start < samples.len()
+    {
+        phrases.push(start..samples.len());
+    }
+    phrases
 }
 
 /// The names that an engine gets.
@@ -187,5 +341,91 @@ mod tests {
         assert_eq!(as_piece("fire"), "Ġfire");
         assert_eq!(as_piece("né"), "ĠnÃ©");
         assert_eq!(as_piece("\u{ad}"), "ĠÂŃ");
+    }
+
+    fn write_wav(path: &Path, sample_rate: u32, channels: u16, samples: &[f32], float: bool) {
+        let (format, bits, data): (u16, u16, Vec<u8>) = if float {
+            (3, 32, samples.iter().flat_map(|s| s.to_le_bytes()).collect())
+        } else {
+            let pcm = samples.iter().flat_map(|s| {
+                let v = (s.clamp(-1.0, 1.0) * 32767.0) as i16;
+                v.to_le_bytes()
+            });
+            (1, 16, pcm.collect())
+        };
+        let block_align = channels * (bits / 8);
+        let byte_rate = sample_rate * u32::from(block_align);
+        let mut out = Vec::with_capacity(44 + data.len());
+        out.extend_from_slice(b"RIFF");
+        out.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+        out.extend_from_slice(b"WAVEfmt ");
+        out.extend_from_slice(&16u32.to_le_bytes());
+        out.extend_from_slice(&format.to_le_bytes());
+        out.extend_from_slice(&channels.to_le_bytes());
+        out.extend_from_slice(&sample_rate.to_le_bytes());
+        out.extend_from_slice(&byte_rate.to_le_bytes());
+        out.extend_from_slice(&block_align.to_le_bytes());
+        out.extend_from_slice(&bits.to_le_bytes());
+        out.extend_from_slice(b"data");
+        out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        out.extend_from_slice(&data);
+        std::fs::write(path, out).unwrap();
+    }
+
+    fn synthetic_voice(blocks: usize) -> Vec<f32> {
+        let near = |f: f64, at: f64, wide: f64| (-((f - at) / wide).powi(2)).exp();
+        (0..blocks * BLOCK)
+            .map(|i| {
+                let t = i as f64 / RATE;
+                if (16..26).contains(&(i / BLOCK)) {
+                    return 0.0;
+                }
+                let pitch = std::f64::consts::TAU * (120.0 * t + 1.5 * (4.0 * t).sin());
+                let (one, two) =
+                    (500.0 + 250.0 * (9.0 * t).sin(), 1500.0 + 500.0 * (7.0 * t).cos());
+                let tone = |k: i32| {
+                    let f = 120.0 * f64::from(k);
+                    (near(f, one, 150.0) + 0.6 * near(f, two, 200.0)) * (pitch * f64::from(k)).sin()
+                };
+                ((1..30).map(tone).sum::<f64>() * 0.08) as f32
+            })
+            .collect()
+    }
+
+    #[test]
+    fn builds_a_set_that_open_accepts_and_refuses_repositories() {
+        let base = std::env::temp_dir().join(format!("bench-build-set-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let wav = base.join("clip.wav");
+        let txt = base.join("clip.txt");
+        let out = base.join("demo-set");
+        let sound = synthetic_voice(40);
+        write_wav(&wav, 16000, 1, &sound, false);
+        std::fs::write(&txt, "Hello world.\n").unwrap();
+
+        let built = build_set(&out, &[(wav.clone(), txt.clone())]).unwrap();
+        assert_eq!(built.name, "demo-set");
+        assert_eq!(built.recordings.len(), 1);
+        assert!(!built.recordings[0].phrases.is_empty());
+
+        let reopened = Set::open(&out).unwrap();
+        assert_eq!(reopened.recordings[0].text, "Hello world.");
+        assert_eq!(reopened.recordings[0].phrases, built.recordings[0].phrases);
+        assert!(!reopened.sound(&reopened.recordings[0].phrases[0]).is_empty());
+
+        // Float32 WAV and invalid sample-rate/channel checks.
+        let wav_f32 = base.join("clip32.wav");
+        write_wav(&wav_f32, 16000, 1, &sound, true);
+        assert_eq!(read_wav_16k_mono(&wav_f32).unwrap().len(), sound.len());
+        let bad = base.join("bad.wav");
+        write_wav(&bad, 8000, 2, &sound, false);
+        assert!(read_wav_16k_mono(&bad).unwrap_err().contains("16 kHz mono"));
+
+        let inside = Path::new(env!("CARGO_MANIFEST_DIR")).join("never-create-this-set");
+        assert!(build_set(&inside, &[(wav, txt)]).unwrap_err().contains("outside"));
+        assert!(!inside.exists());
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
