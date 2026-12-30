@@ -498,7 +498,7 @@ details p { margin-block: .6rem 1rem; }
   .work { grid-template-columns: minmax(0, 1fr); row-gap: 1.5rem; }
   .answer, .beside { grid-area: auto; }
   .answer { padding-bottom: 0; }
-  .stay { --u: 1.95vw; position: static; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; }
+  .stay { --u: 1.95vw; position: static; display: grid; column-gap: 2rem; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; }
   .count { margin-top: 0; }
   .giant-mark { grid-area: 1 / 2 / 3; }
   .beside { padding-bottom: 3rem; }
