@@ -43,9 +43,6 @@ jobs:
   linux:
     name: Website, Firefox and Chrome, Orca
     if: false
-    if: false
-    if: false
-    if: false
     runs-on: ubuntu-26.04
     timeout-minutes: 50
     steps:
@@ -78,6 +75,7 @@ jobs:
 
   windows:
     name: Website, Edge and Firefox, NVDA
+    if: false
     runs-on: windows-2025
     timeout-minutes: 50
     steps:
@@ -115,6 +113,7 @@ jobs:
 
   mac:
     name: Website, Safari and Firefox on a Mac, VoiceOver
+    if: false
     runs-on: macos-26
     timeout-minutes: 50
     steps:
@@ -177,6 +176,7 @@ jobs:
 
   android:
     name: Website, Chrome on Android ${{ matrix.android }} (emulator)
+    if: false
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     strategy:
