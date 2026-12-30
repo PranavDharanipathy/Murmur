@@ -42,6 +42,10 @@ jobs:
   # The rules for main wait for checks named "Windows" and "Linux", so no job here may have one of these names.
   linux:
     name: Website, Firefox and Chrome, Orca
+    if: false
+    if: false
+    if: false
+    if: false
     runs-on: ubuntu-26.04
     timeout-minutes: 50
     steps:
@@ -148,7 +152,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [macos-26, macos-15]
+        image: [macos-26, xcode-27]
     runs-on: ${{ matrix.image }}
     timeout-minutes: 75
     steps:

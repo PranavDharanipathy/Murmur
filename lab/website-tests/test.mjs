@@ -170,6 +170,7 @@ test("the whole screen of the phone, with its keyboard and bars", async () => {
   const screen = name => given.out && browser.screen(path.join(given.out, `${String(results.length + 1).padStart(2, "0")}-screen-${name}.png`));
   await open();
   await wait(1000);
+  is(await t.js("document.visibilityState"), "visible", "the page is in front");
   screen("top");
   await t.click(".name"); await t.until(SHEET); await still(); screen("logo"); await t.click(".name"); await t.until(`!${SHEET}`);
   for (const place of ["", "#speed"]) {
@@ -587,6 +588,7 @@ test("reduced motion: everything happens at once", async () => {
 }, "calm");
 test("forced colours: real boxes and visible shapes", async () => {
   await open();
+  if (await t.run(`const e = document.createElement("p"); e.style.color = "rgb(1, 2, 3)"; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c;`) === "rgb(1, 2, 3)") return missing("this browser only says that the colours are forced, and draws those of the page");
   is(await t.js(`[getComputedStyle($("did-1")).opacity, getComputedStyle(one(".box svg")).display]`), ["1", "none"], "the browser's own box");
   is(await t.js(`all(".long i").filter(e => getComputedStyle(e).backgroundColor === getComputedStyle(document.body).backgroundColor).length`), 0, "bars that cannot be seen");
   is(await t.js(`[".first svg", ".seam", ".giant-mark", ".name .mark"].filter(s => getComputedStyle(one(s)).fill !== getComputedStyle(document.body).color)`), [], "drawings that do not take the colour of the text");

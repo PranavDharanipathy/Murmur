@@ -91,6 +91,8 @@ const simulator = kind => ({
 export const BROWSERS = {
   firefox: {
     name: "Firefox", program: () => driver("GECKOWEBDRIVER", "geckodriver"), arguments: port => ["--port", port], fresh: true, paste: true, follows: ["dark", "calm"], ...(SCREEN ? { window: [1000, 720], seen } : { flat: true }),
+    // Windows would lay its messages over the page
+    prepare() { if (SCREEN && process.platform === "win32") run("reg", "add", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications", "/v", "ToastEnabled", "/t", "REG_DWORD", "/d", "0", "/f"); },
     capabilities: (look, { show }) => ({
       browserName: "firefox",
       "moz:firefoxOptions": { args: show || SCREEN ? [] : ["-headless"], prefs: { "ui.systemUsesDarkTheme": 0, "ui.prefersReducedMotion": 0, ...FIREFOX[look] } },
@@ -131,6 +133,8 @@ export const BROWSERS = {
   android: {
     name: "Chrome on Android (emulator)", phone: true, program: () => process.env.ANDROID_CHROMEDRIVER || "chromedriver", arguments: port => ["--port=" + port], follows: ALL,
     capabilities: () => ({ browserName: "chrome", "goog:chromeOptions": { androidPackage: "com.android.chrome", args: CHROMIUM } }),
+    // An old Chrome may show the list of its tabs instead of the page, which then stands still
+    async ready(t) { for (let i = 0; i < 4 && !await t.js(`document.visibilityState === "visible"`); i++) { run("adb", "shell", "input", "keyevent", "KEYCODE_BACK"); await wait(2000); } },
     reach: port => run("adb", "reverse", `tcp:${port}`, `tcp:${port}`),   // localhost of the phone is this computer
     look: emulated("goog"),
     screen: (_, file) => fs.writeFileSync(file, execFileSync("adb", ["exec-out", "screencap", "-p"], { timeout: 60_000, maxBuffer: 1e8 })),
@@ -182,6 +186,7 @@ export async function launch(which, options = {}) {
         Object.assign(t, { phone: !!kind.phone, slow: !!kind.slow, tab: kind.tab || ["Tab"] });
         if (kind.window) await t.size(...kind.window);
         if (kind.seen) t.seen = kind.seen;
+        await kind.ready?.(t);
       }
       if (!kind.fresh) await kind.look(t, look);
       now = look;
