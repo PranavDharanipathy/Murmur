@@ -381,7 +381,8 @@ if (overview.showPopover) {
     overview.hidePopover();
     if (link.hash && link.host === location.host && jump(link.hash)) e.preventDefault();
   });
-  logo.addEventListener("click", () => logo.focus({ preventScroll: true }));   // Safari does not do it, and Escape gives the focus back to where it was
+  // Safari does not do it, and Escape gives the focus back to where it was. A finger or a mouse needs no ring.
+  logo.addEventListener("click", e => { if (document.activeElement !== logo) logo.focus({ preventScroll: true, focusVisible: !e.detail }); });
   addEventListener("focusin", e => { if (!overview.contains(e.target) && e.target !== logo && overview.matches(":popover-open")) overview.hidePopover(); });
 } else {                               // an old browser: the logo leads to the top
   logo.setAttribute("aria-label", "Murmur, to the top of the page");
@@ -611,15 +612,15 @@ function grow() {
   wait();
   draw();
 }
-function shut(back) {                  // the field and its results; `back`: the focus goes to the button
+function shut(back, ring = true) {      // the field and its results; `back`: the focus goes to the button
   if (!finding()) return;
   state(false);
   ask.setAttribute("aria-expanded", "false");
   clearTimeout(spoken);
-  if (back) open.focus({ preventScroll: true });
+  if (back) open.focus({ preventScroll: true, focusVisible: ring });
 }
 if (!navigator.connection?.saveData) for (const reach of ["pointerenter", "focus", "pointerdown"]) open.addEventListener(reach, () => { need(); });
-open.addEventListener("click", () => finding() ? shut(true) : grow());
+open.addEventListener("click", e => finding() ? shut(true, !e.detail) : grow());
 ask.addEventListener("input", () => { drawn ||= requestAnimationFrame(draw); });
 ask.addEventListener("keydown", e => {
   if (e.isComposing) return;
