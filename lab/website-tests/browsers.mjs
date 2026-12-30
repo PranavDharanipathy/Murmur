@@ -5,6 +5,8 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { bridge } from "./bridge.mjs";
+import { front, picture } from "./desktop.mjs";
+import { pixels } from "./png.mjs";
 import { call, Session, wait } from "./webdriver.mjs";
 
 const run = (program, ...all) => execFileSync(program, all, { encoding: "utf8", timeout: 180_000, stdio: ["ignore", "pipe", "pipe"] });
@@ -38,8 +40,22 @@ const FIREFOX = {
   dark: { "ui.systemUsesDarkTheme": 1 },
   calm: { "ui.prefersReducedMotion": 1 },
   solid: { "ui.prefersReducedTransparency": 1, "layout.css.prefers-reduced-transparency.enabled": true },   // Firefox has it, but turned off
+  contrast: { "ui.useAccessibilityTheme": 1, "browser.display.document_color_use": 1 },
   forced: { "browser.display.document_color_use": 2 },
 };
+// The pictures that Firefox gives to a driver leave out the blur of the glass. So on machines that are thrown away it gets a real
+// window, and the picture is cut out of that of the whole screen. On Linux there is no screen.
+const SCREEN = !!process.env.CI && process.platform !== "linux";
+async function seen(t) {
+  if (process.platform === "win32") front("firefox", "");
+  const [x, y, w, h, scale] = await t.js("[mozInnerScreenX, mozInnerScreenY, innerWidth, innerHeight, devicePixelRatio]");
+  const name = path.join(os.tmpdir(), "website-screen.png");
+  await wait(150);
+  picture(name);
+  const all = pixels(fs.readFileSync(name)), box = [x, y, w, h].map(v => Math.round(v * scale));
+  if (box[0] < 0 || box[1] < 0 || box[0] + box[2] > all.width || box[1] + box[3] > all.height) return null;   // larger than the screen
+  return all.cut(...box);
+}
 const simctl = (...all) => run("xcrun", "simctl", ...all);
 // Starts the plainest device of the newest iOS that is installed
 function boot(kind) {
@@ -74,10 +90,10 @@ const simulator = kind => ({
 
 export const BROWSERS = {
   firefox: {
-    name: "Firefox", program: () => driver("GECKOWEBDRIVER", "geckodriver"), arguments: port => ["--port", port], fresh: true, paste: true, follows: ["dark", "calm"],
+    name: "Firefox", program: () => driver("GECKOWEBDRIVER", "geckodriver"), arguments: port => ["--port", port], fresh: true, paste: true, follows: ["dark", "calm"], ...(SCREEN ? { window: [1000, 720], seen } : { flat: true }),
     capabilities: (look, { show }) => ({
       browserName: "firefox",
-      "moz:firefoxOptions": { args: show ? [] : ["-headless"], prefs: { "ui.systemUsesDarkTheme": 0, "ui.prefersReducedMotion": 0, ...FIREFOX[look] } },
+      "moz:firefoxOptions": { args: show || SCREEN ? [] : ["-headless"], prefs: { "ui.systemUsesDarkTheme": 0, "ui.prefersReducedMotion": 0, ...FIREFOX[look] } },
     }),
     look() {},
   },
@@ -165,6 +181,7 @@ export async function launch(which, options = {}) {
         t = await Session.start(base, kind.capabilities(look, options));
         Object.assign(t, { phone: !!kind.phone, slow: !!kind.slow, tab: kind.tab || ["Tab"] });
         if (kind.window) await t.size(...kind.window);
+        if (kind.seen) t.seen = kind.seen;
       }
       if (!kind.fresh) await kind.look(t, look);
       now = look;

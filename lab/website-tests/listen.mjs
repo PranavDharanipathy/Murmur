@@ -74,7 +74,9 @@ async function follow(what, act) {
   return heard.join(" | ");
 }
 const press = key => hear(key, () => reader.press(key, { capture: given.reader !== "voiceover" || key !== "Space" }));
-const type = text => hear(`types "${text}"`, () => reader.type(text, { capture: given.reader !== "voiceover" }));
+const all = (text, capture) => hear(`types "${text}"`, () => reader.type(text, { capture }));
+// All but the last letter as slowly as somebody who listens to each. After the last one VoiceOver is followed closely.
+const type = async text => given.reader !== "voiceover" ? all(text, true) : [await hear(`slowly types "${text.slice(0, -1)}"`, () => reader.type(text.slice(0, -1), { capture: true })), await all(text.at(-1), false)].join(" | ");
 // What comes a moment later, such as the number of results
 const later = ms => hear("waits", () => reader.capture(() => wait(ms), { capture: true }));
 const tab = () => press(given.reader === "voiceover" ? "Alt+Tab" : "Tab");      // in Safari, Tab alone passes over links and buttons

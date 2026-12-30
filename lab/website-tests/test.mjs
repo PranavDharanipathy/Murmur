@@ -412,7 +412,10 @@ async function sheets(run) {
 const BLUR = css => `["::before", "i::before"].map(p => { const e = one("${css} .glass" + (p[0] === "i" ? " i" : "")), c = getComputedStyle(e, "::before"); return c.display === "none" || getComputedStyle(one("${css} .glass")).display === "none" ? "none" : c.backdropFilter || c.webkitBackdropFilter || "none"; })`;
 // The words are hidden for a picture of what lies behind them; the worst dot in it counts
 async function readable(css, where) {
+  if (browser.kind.flat && !/^none/.test((await t.js(BLUR(css)))[0])) return missing("whether words on glass can be read: the pictures of a Firefox without a window leave the blur out");
   await t.run(`one("${css} .inside").style.visibility = "hidden"`);
+  await drawn();
+  await wait(200);
   const picture = pixels(await t.png());
   const [x, y, w, h, wide, inks] = await t.js(`(r => [r.x, r.y, r.width, Math.min(r.bottom, innerHeight) - r.y, innerWidth, ["--g-ink", "--g-soft"].map(v => getComputedStyle(one("${css}")).getPropertyValue(v).trim())])(one("${css}").getBoundingClientRect())`);
   await t.run(`one("${css} .inside").style.visibility = ""`);

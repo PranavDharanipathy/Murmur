@@ -1,5 +1,5 @@
 // Reads the PNG files that browsers make of a page: 8 bits a channel, with or without alpha, not interlaced.
-import { inflateSync } from "node:zlib";
+import { crc32, deflateSync, inflateSync } from "node:zlib";
 
 export function pixels(file) {
   const parts = [];
@@ -24,7 +24,15 @@ export function pixels(file) {
       all[to + x] = raw[from + x] + guess;
     }
   }
-  return { width, height, at: (x, y) => { const i = (y * width + x) * channels; return [all[i], all[i + 1], all[i + 2]]; } };
+  // A part of the picture as a PNG file
+  const cut = (left, top, w, h) => {
+    const rows = Buffer.alloc((w * 3 + 1) * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) rows[y * (w * 3 + 1) + 1 + x * 3 + c] = all[((top + y) * width + left + x) * channels + c];
+    const part = (kind, data) => { const b = Buffer.concat([Buffer.alloc(4), Buffer.from(kind), data, Buffer.alloc(4)]); b.writeUInt32BE(data.length, 0); b.writeUInt32BE(crc32(b.subarray(4, -4)), b.length - 4); return b; };
+    const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 2;
+    return Buffer.concat([file.subarray(0, 8), part("IHDR", head), part("IDAT", deflateSync(rows)), part("IEND", Buffer.alloc(0))]);
+  };
+  return { width, height, cut, at: (x, y) => { const i = (y * width + x) * channels; return [all[i], all[i + 1], all[i + 2]]; } };
 }
 export function light([r, g, b]) {
   const [x, y, z] = [r, g, b].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);

@@ -83,7 +83,7 @@ export class Session {
 
   size(width, height) { return this.ask("POST", "/window/rect", { width, height }); }
   async png(name) {
-    const png = Buffer.from(await this.ask("GET", "/screenshot"), "base64");
+    const png = await this.seen?.(this) || Buffer.from(await this.ask("GET", "/screenshot"), "base64");
     if (name) {
       fs.mkdirSync(path.dirname(name), { recursive: true });
       fs.writeFileSync(name, png);

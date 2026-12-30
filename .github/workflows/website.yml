@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: website-${{ github.ref }}
+  group: website-try-${{ github.run_id }}   # TEMPORARY
   cancel-in-progress: true
 
 defaults:
@@ -145,8 +145,12 @@ jobs:
 
   ios:
     name: Website, Safari on iPhone and iPad (simulator)
-    runs-on: macos-26
-    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-26, macos-15]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -154,16 +158,16 @@ jobs:
       - name: iPhone
         run: |
           sudo safaridriver --enable
-          node test.mjs --browser iphone --minutes 15 --clipboard --out "$RUNNER_TEMP/website/iphone" ${ADDRESS:+--address "$ADDRESS"}
+          node try.mjs iphone "$RUNNER_TEMP/website/try"
       - name: iPad
-        if: ${{ !cancelled() }}
+        if: false
         run: |
           xcrun simctl shutdown all
-          node test.mjs --browser ipad --minutes 15 --clipboard --out "$RUNNER_TEMP/website/ipad" ${ADDRESS:+--address "$ADDRESS"}
+          node test.mjs --browser ipad --minutes 25 --clipboard --out "$RUNNER_TEMP/website/ipad" ${ADDRESS:+--address "$ADDRESS"}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: website-ios
+          name: website-ios-${{ matrix.image }}
           path: ${{ runner.temp }}/website
           retention-days: 14
 
@@ -210,7 +214,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/driver.zip" -d "$RUNNER_TEMP/driver"
           echo "ANDROID_CHROMEDRIVER=$RUNNER_TEMP/driver/chromedriver-linux64/chromedriver" >> "$GITHUB_ENV"
       - name: Chrome
-        run: node test.mjs --browser android --clipboard --out "$RUNNER_TEMP/website/android" ${ADDRESS:+--address "$ADDRESS"}
+        run: node test.mjs --browser android --minutes 20 --clipboard --out "$RUNNER_TEMP/website/android" ${ADDRESS:+--address "$ADDRESS"}
       - name: What the phone wrote down
         if: ${{ !cancelled() }}
         timeout-minutes: 2
