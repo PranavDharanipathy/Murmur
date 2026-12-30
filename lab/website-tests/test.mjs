@@ -177,7 +177,13 @@ test("the whole screen of the phone, with its keyboard and bars", async () => {
   for (const place of ["", "#speed"]) {
     if (place) await bring(place);
     await search();
-    await query("murmur");
+    const found = await query("murmur");
+    if (!found.length) {               // what the page says, whether the list was asked for, and how a request of our own fares
+      const asked = site?.log.filter(x => x.path.endsWith("/find.json")).slice(-3).map(x => [x.status, x.url.split("?")[1], Date.now() - x.at + " ms ago"]);
+      await t.run(`window.__own = "no answer"; const from = performance.now(); fetch(one("#find").dataset.index + "&own").then(r => r.text()).then(x => { window.__own = x.length + " letters after " + Math.round(performance.now() - from) + " ms"; }, e => { window.__own = String(e); })`);
+      await wait(4000);
+      ok(false, `"murmur" finds nothing: ${JSON.stringify([await t.js(`$("notice").textContent`), asked, await t.js("__own"), await t.js(`performance.getEntriesByType("resource").filter(e => /find.json/.test(e.name)).map(e => [e.name.split("?")[1], Math.round(e.startTime), Math.round(e.duration)])`)])}`);
+    }
     await wait(1500);
     screen("search" + place.slice(1));
     const [seen, all, top, low, head] = await t.js(`(b => [visualViewport.height, innerHeight, visualViewport.offsetTop, b.bottom, $("field").getBoundingClientRect().top])(one("#sheet .inside").getBoundingClientRect())`);

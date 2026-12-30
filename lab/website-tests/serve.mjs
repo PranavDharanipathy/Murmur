@@ -36,12 +36,12 @@ function watch() {
 }
 
 export async function serve({ docs = DOCS, port = 0 } = {}) {
-  const log = [];       // every answer: { status, path, url }
+  const log = [];       // every answer: { status, path, url, at }
   const change = {};    // change[path] = (send, real) => ... takes the place of an answer
   const server = http.createServer((ask, answer) => {
     const { pathname, searchParams } = new URL(ask.url, "http://here");
     const send = (status, body, head = {}) => {
-      log.push({ status, path: pathname, url: ask.url });
+      log.push({ status, path: pathname, url: ask.url, at: Date.now() });
       answer.writeHead(status, { "cache-control": "max-age=600", ...head });
       answer.end(ask.method === "HEAD" ? undefined : body);
     };
