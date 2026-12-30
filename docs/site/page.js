@@ -264,6 +264,7 @@ function show(seconds) {
     p.style.setProperty("--words", part(+start, +end));
   }
   seek.value = place;
+  seek.style.setProperty("--at", 100 * place / length + "%");
   clock.textContent = place.toFixed(1) + " s";
   seek.setAttribute("aria-valuetext", place.toFixed(1) + " of 11 seconds");
 }
